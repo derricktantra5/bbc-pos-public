@@ -2,11 +2,11 @@
 // AI INSTRUCTION: When starting a prompt, read this file to understand the current progress. Check off [x] when a sub-task is verified and working.
 
 ## Phase 1: Foundation & Database Setup
-- [ ] Initialize Next.js App Router project with Tailwind CSS.
-- [ ] Setup Prisma ORM and MySQL connection.
-- [ ] Apply `database_schema_rules.md` to `schema.prisma` and run migration.
-- [ ] Create Database Seeders (Dummy Location, Products, Ingredients, Admin User).
-- [ ] Setup basic Layouts: 1 for Backoffice (Sidebar), 1 for POS (No Sidebar).
+- [x] Initialize Next.js App Router project with Tailwind CSS.
+- [x] Setup Prisma ORM and MySQL connection.
+- [x] Apply `database_schema_rules.md` to `schema.prisma` and run migration.
+- [x] Create Database Seeders (Dummy Location, Products, Ingredients, Admin User).
+- [x] Setup basic Layouts: 1 for Backoffice (Sidebar), 1 for POS (No Sidebar).
 
 ## Phase 2: Master Data Management (Backoffice)
 - [ ] CRUD Kategori & Product (Include Ojol markup field).

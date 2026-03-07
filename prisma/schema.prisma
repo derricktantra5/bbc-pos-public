@@ -1,0 +1,230 @@
+// BBC Micro-ERP Prisma Schema
+// Source of truth: docs/2_database_schema_rules.md
+// DO NOT modify models without updating the docs file first.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// LOCATION & INVENTORY
+// ============================================
+
+model Location {
+  id   String @id @default(uuid())
+  name String // e.g., "Gudang Utama", "Cafe Serpong"
+  type String // "WAREHOUSE", "CAFE"
+
+  stocks       Stock[]
+  transfersIn  StockTransfer[] @relation("TransferTo")
+  transfersOut StockTransfer[] @relation("TransferFrom")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("locations")
+}
+
+model InventoryItem {
+  id          String @id @default(uuid())
+  name        String
+  type        String // "RAW", "SEMI_FINISHED"
+  unit        String // "gram", "ml", "pcs"
+  averageCost Float  @default(0) @map("average_cost") // Moving Average Cost
+
+  stocks        Stock[]
+  recipeDetails RecipeDetail[]
+  transferItems TransferItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("inventory_items")
+}
+
+model Stock {
+  id              String @id @default(uuid())
+  locationId      String @map("location_id")
+  inventoryItemId String @map("inventory_item_id")
+  quantity        Float  @default(0) // Physical stock
+  bufferLimit     Float  @default(0) @map("buffer_limit") // Trigger for WA Fonnte / Auto PO
+
+  location      Location      @relation(fields: [locationId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([locationId, inventoryItemId])
+  @@map("stocks")
+}
+
+// ============================================
+// STOCK TRANSFERS
+// ============================================
+
+model StockTransfer {
+  id             String @id @default(uuid())
+  fromLocationId String @map("from_location_id")
+  toLocationId   String @map("to_location_id")
+  status         String @default("PENDING") // "PENDING", "IN_TRANSIT", "RECEIVED"
+
+  fromLocation Location       @relation("TransferFrom", fields: [fromLocationId], references: [id])
+  toLocation   Location       @relation("TransferTo", fields: [toLocationId], references: [id])
+  items        TransferItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("stock_transfers")
+}
+
+model TransferItem {
+  id              String @id @default(uuid())
+  transferId      String @map("transfer_id")
+  inventoryItemId String @map("inventory_item_id")
+  quantity        Float
+
+  transfer      StockTransfer @relation(fields: [transferId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@map("transfer_items")
+}
+
+// ============================================
+// PRODUCTS & RECIPES (BOM)
+// ============================================
+
+model Product {
+  id         String @id @default(uuid())
+  name       String
+  category   String // "Coffee", "Non-Coffee", "Pastry"
+  basePrice  Float  @map("base_price")
+  grabMarkup Float  @default(0) @map("grab_markup") // Markup for Ojol display
+
+  recipes RecipeDetail[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("products")
+}
+
+model RecipeDetail {
+  id              String @id @default(uuid())
+  productId       String @map("product_id")
+  inventoryItemId String @map("inventory_item_id")
+  quantityNeeded  Float  @map("quantity_needed")
+
+  product       Product       @relation(fields: [productId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@map("recipe_details")
+}
+
+// ============================================
+// MEMBERS & LOYALTY
+// ============================================
+
+model Member {
+  id       String @id @default(uuid())
+  name     String
+  phone    String @unique
+  cupCount Int    @default(0) @map("cup_count")
+
+  transactions Transaction[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("members")
+}
+
+// ============================================
+// TRANSACTIONS (POS)
+// ============================================
+
+model Transaction {
+  id            String   @id @default(uuid())
+  date          DateTime @default(now())
+  totalGross    Float    @map("total_gross") // Tagihan kotor (bisa harga grab/normal)
+  paymentMethod String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
+  cogsTotal     Float    @default(0) @map("cogs_total") // Snapshot saat checkout
+  memberId      String?  @map("member_id")
+
+  member Member? @relation(fields: [memberId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("transactions")
+}
+
+// ============================================
+// EMPLOYEES, ATTENDANCE & KASBON
+// ============================================
+
+model Employee {
+  id         String @id @default(uuid())
+  name       String
+  baseSalary Float  @map("base_salary")
+  kasbonBal  Float  @default(0) @map("kasbon_bal")
+
+  attendances Attendance[]
+  kasbons     Kasbon[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("employees")
+}
+
+model Attendance {
+  id         String   @id @default(uuid())
+  employeeId String   @map("employee_id")
+  clockIn    DateTime @map("clock_in")
+  photoUrl   String   @map("photo_url")
+  geotag     String
+  isLate     Boolean  @default(false) @map("is_late")
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("attendances")
+}
+
+model Kasbon {
+  id         String @id @default(uuid())
+  employeeId String @map("employee_id")
+  amount     Float
+  status     String @default("UNPAID") // "UNPAID", "PAID"
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("kasbons")
+}
+
+// ============================================
+// EXPENSES (OPEX)
+// ============================================
+
+model Expense {
+  id          String   @id @default(uuid())
+  date        DateTime @default(now())
+  ledgerGroup String   @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
+  accountName String   @map("account_name")
+  amount      Float
+  description String   @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("expenses")
+}
