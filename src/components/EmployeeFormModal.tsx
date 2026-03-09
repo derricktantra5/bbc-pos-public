@@ -1,0 +1,114 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { X } from "lucide-react";
+
+export interface EmployeeFormData {
+    id?: string;
+    name: string;
+    baseSalary: number;
+    kasbonBal?: number;
+}
+
+interface EmployeeFormModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    onSaved: () => void;
+    initialData?: EmployeeFormData | null;
+}
+
+export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialData }: EmployeeFormModalProps) {
+    const [formData, setFormData] = useState<EmployeeFormData>({
+        name: "",
+        baseSalary: 0,
+    });
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (initialData) {
+            setFormData(initialData);
+        } else {
+            setFormData({ name: "", baseSalary: 0 });
+        }
+    }, [initialData, isOpen]);
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({
+            ...prev,
+            [name]: name === "baseSalary" ? Number(value) : value,
+        }));
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+
+        try {
+            const url = formData.id ? `/api/employees/${formData.id}` : "/api/employees";
+            const method = formData.id ? "PUT" : "POST";
+
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(formData),
+            });
+
+            if (!res.ok) throw new Error("Failed to save employee");
+
+            onSaved();
+            onClose();
+        } catch (error) {
+            console.error(error);
+            alert("Error saving employee");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white bg-texture-light rounded-xl shadow-lg border border-gray-300 w-full max-w-md p-6">
+                <div className="flex justify-between items-center mb-6 border-b border-gray-200 pb-4">
+                    <h2 className="font-open-sauce font-bold text-xl text-bbc-primary">
+                        {formData.id ? "Edit Employee" : "Add New Employee"}
+                    </h2>
+                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Employee Name</label>
+                        <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Base Salary (Rp)</label>
+                        <input required type="number" name="baseSalary" value={formData.baseSalary || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                    </div>
+
+                    {formData.id && (
+                        <div className="bg-orange-50 p-3 rounded-lg border border-orange-100 flex justify-between items-center">
+                            <span className="text-sm text-orange-800 font-medium">Kasbon Balance</span>
+                            <span className="font-bold text-orange-900">Rp {(formData.kasbonBal || 0).toLocaleString("id-ID")}</span>
+                            {/* Note: Kasbon is not editable here directly */}
+                        </div>
+                    )}
+
+                    <div className="pt-4 flex justify-end gap-3 border-t border-gray-200 mt-6">
+                        <button type="button" onClick={onClose} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-bold shadow-sm hover:bg-gray-50 active:scale-95 transition-all duration-150">
+                            Cancel
+                        </button>
+                        <button type="submit" disabled={loading} className="px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50">
+                            {loading ? "Saving..." : "Save Employee"}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}

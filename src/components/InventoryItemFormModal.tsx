@@ -1,0 +1,116 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { X } from "lucide-react";
+
+export interface InventoryItemFormData {
+    id?: string;
+    name: string;
+    type: string;
+    unit: string;
+    averageCost: number;
+}
+
+interface InventoryItemFormModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    onSaved: () => void;
+    initialData?: InventoryItemFormData | null;
+}
+
+const UNIT_OPTIONS = ["gram", "ml", "pcs", "liter", "kg"];
+const TYPE_OPTIONS = [
+    { value: "RAW", label: "RAW — Bahan Baku Mentah" },
+    { value: "SEMI_FINISHED", label: "SEMI_FINISHED — Barang Jadi Setengah" },
+];
+
+export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initialData }: InventoryItemFormModalProps) {
+    const [formData, setFormData] = useState<InventoryItemFormData>({
+        name: "", type: "RAW", unit: "gram", averageCost: 0,
+    });
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (initialData) {
+            setFormData(initialData);
+        } else {
+            setFormData({ name: "", type: "RAW", unit: "gram", averageCost: 0 });
+        }
+    }, [initialData, isOpen]);
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({
+            ...prev,
+            [name]: name === "averageCost" ? Number(value) : value,
+        }));
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            const url = formData.id ? `/api/inventory/${formData.id}` : "/api/inventory";
+            const method = formData.id ? "PUT" : "POST";
+            const res = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(formData),
+            });
+            if (!res.ok) throw new Error("Failed to save");
+            onSaved();
+            onClose();
+        } catch {
+            alert("Error saving inventory item");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white bg-texture-light rounded-xl shadow-lg border border-gray-300 w-full max-w-md p-6">
+                <div className="flex justify-between items-center mb-6 border-b border-gray-200 pb-4">
+                    <h2 className="font-open-sauce font-bold text-xl text-bbc-primary">
+                        {formData.id ? "Edit Inventory Item" : "Add Inventory Item"}
+                    </h2>
+                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Item Name</label>
+                        <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                    </div>
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Type</label>
+                        <select required name="type" value={formData.type} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                            {TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Unit</label>
+                            <select required name="unit" value={formData.unit} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                                {UNIT_OPTIONS.map(u => <option key={u} value={u}>{u}</option>)}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Avg Cost (Rp)</label>
+                            <input type="number" name="averageCost" value={formData.averageCost || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                        </div>
+                    </div>
+                    <div className="pt-4 flex justify-end gap-3 border-t border-gray-200 mt-4">
+                        <button type="button" onClick={onClose} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-bold shadow-sm hover:bg-gray-50 active:scale-95 transition-all duration-150">Cancel</button>
+                        <button type="submit" disabled={loading} className="px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50">
+                            {loading ? "Saving..." : "Save Item"}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}

@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 export default function PosTerminal() {
     return (
         <div className="h-full flex">
@@ -12,13 +14,13 @@ export default function PosTerminal() {
 
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     {/* Dummy Product Cards */}
-                    <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-bbc-primary transition-colors active:scale-95 duration-150">
+                    <div className="bg-white bg-texture-light p-4 rounded-xl border border-gray-300 shadow-md cursor-pointer hover:border-bbc-primary hover:shadow-lg transition-all active:scale-95 duration-150">
                         <div className="aspect-square bg-gray-100 rounded-lg mb-3"></div>
                         <h3 className="font-open-sauce font-bold text-gray-900 leading-tight">Iced Kopi Susu Aren</h3>
                         <p className="text-bbc-primary font-bold mt-1">Rp 20.000</p>
                     </div>
 
-                    <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-bbc-primary transition-colors active:scale-95 duration-150">
+                    <div className="bg-white bg-texture-light p-4 rounded-xl border border-gray-300 shadow-md cursor-pointer hover:border-bbc-primary hover:shadow-lg transition-all active:scale-95 duration-150">
                         <div className="aspect-square bg-gray-100 rounded-lg mb-3"></div>
                         <h3 className="font-open-sauce font-bold text-gray-900 leading-tight">Caramel Macchiato</h3>
                         <p className="text-bbc-primary font-bold mt-1">Rp 25.000</p>
@@ -27,21 +29,19 @@ export default function PosTerminal() {
             </div>
 
             {/* Cart / Checkout Area */}
-            <div className="w-96 bg-white border-l border-gray-200 flex flex-col shadow-[-4px_0_15px_-3px_rgba(0,0,0,0.05)] z-20">
+            <div className="w-96 bg-white bg-texture-light border-l border-gray-300 flex flex-col shadow-[-10px_0_30px_-5px_rgba(0,0,0,0.15)] z-20">
                 <div className="p-4 border-b border-gray-100 flex justify-between items-center">
                     <h2 className="font-bold text-lg">Current Order</h2>
                     <span className="text-xs font-bold bg-bbc-accent text-bbc-primary px-2 py-1 rounded-md">Order #001</span>
                 </div>
 
                 <div className="flex-1 p-4 flex items-center justify-center flex-col text-gray-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-12 h-12 mb-4 opacity-50">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
-                    </svg>
+                    <Image src="/assets/images/mascot_logo_dark.png" alt="Empty Cart Mascot" width={64} height={64} className="mb-4 opacity-50" />
                     <p>Cart is empty</p>
                 </div>
 
                 {/* Checkout Footer */}
-                <div className="p-4 bg-gray-50 border-t border-gray-200">
+                <div className="p-4 bg-gray-50 bg-texture-light border-t border-gray-300 shadow-[0_-4px_15px_-3px_rgba(0,0,0,0.05)]">
                     <div className="flex justify-between items-center mb-2">
                         <span className="text-gray-500 font-medium">Subtotal</span>
                         <span className="font-semibold text-gray-900">Rp 0</span>

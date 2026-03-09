@@ -52,6 +52,7 @@ model Product {
   category    String   // "Coffee", "Non-Coffee", "Pastry"
   base_price  Float
   grab_markup Float    // Percentage/Flat markup applied to base_price for Ojol display
+  image_url   String?  // Optional image path for POS display
   recipes     RecipeDetail[]
 }
 

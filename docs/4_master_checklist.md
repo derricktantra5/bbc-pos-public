@@ -7,13 +7,15 @@
 - [x] Apply `database_schema_rules.md` to `schema.prisma` and run migration.
 - [x] Create Database Seeders (Dummy Location, Products, Ingredients, Admin User).
 - [x] Setup basic Layouts: 1 for Backoffice (Sidebar), 1 for POS (No Sidebar).
+- [x] Integrate static brand assets (Logos, Mascots, Textures) into UI layouts.
+- [x] Standardize UI icons using `lucide-react` according to the new Component Standards.
 
 ## Phase 2: Master Data Management (Backoffice)
-- [ ] CRUD Kategori & Product (Include Ojol markup field).
-- [ ] CRUD InventoryItem (Raw & Semi-Finished) and configure Base Units.
-- [ ] Recipe Builder UI: Form to link Product to multiple InventoryItems with quantities.
-- [ ] CRUD Karyawan (Employee setup & Base Salary).
-- [ ] CRUD Member.
+- [x] CRUD Kategori & Product (Include Ojol markup field).
+- [x] CRUD InventoryItem (Raw & Semi-Finished) and configure Base Units.
+- [x] Recipe Builder UI: Form to link Product to multiple InventoryItems with quantities.
+- [x] CRUD Karyawan (Employee setup & Base Salary).
+- [x] CRUD Member.
 
 ## Phase 3: Inventory Engine (Supply Chain)
 - [ ] Backend logic: Moving Average Cost calculation on new PO entry.

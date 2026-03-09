@@ -1,0 +1,96 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Plus, Edit2, Trash2, Users } from "lucide-react";
+import EmployeeFormModal, { EmployeeFormData } from "@/components/EmployeeFormModal";
+
+export default function EmployeesPage() {
+    const [employees, setEmployees] = useState<EmployeeFormData[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [selected, setSelected] = useState<EmployeeFormData | null>(null);
+
+    const fetchEmployees = async () => {
+        setLoading(true);
+        try {
+            const res = await fetch("/api/employees");
+            const data = await res.json();
+            setEmployees(data);
+        } catch { /* ignore */ } finally { setLoading(false); }
+    };
+
+    useEffect(() => { fetchEmployees(); }, []);
+
+    const handleDelete = async (id: string | undefined) => {
+        if (!id || !confirm("Delete this employee?")) return;
+        await fetch(`/api/employees/${id}`, { method: "DELETE" });
+        fetchEmployees();
+    };
+
+    return (
+        <div className="space-y-6">
+            <header className="flex justify-between items-center">
+                <div>
+                    <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Employees</h1>
+                    <p className="text-gray-600 mt-1">Manage staff, payroll base, and view kasbon balance.</p>
+                </div>
+                <button onClick={() => { setSelected(null); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150">
+                    <Plus className="w-5 h-5" /> Add Employee
+                </button>
+            </header>
+
+            <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 overflow-hidden">
+                {loading ? (
+                    <div className="p-8 text-center text-gray-500 font-medium">Loading employees...</div>
+                ) : employees.length === 0 ? (
+                    <div className="p-12 flex flex-col items-center justify-center text-gray-400">
+                        <Users className="w-12 h-12 mb-4 opacity-50" />
+                        <p className="font-medium text-lg">No employees found</p>
+                        <p className="text-sm mt-1">Click &quot;Add Employee&quot; to register staff members.</p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                    <th className="px-6 py-4 font-semibold">Name</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Base Salary</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Kasbon Balance</th>
+                                    <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {employees.map((emp) => (
+                                    <tr key={emp.id} className="hover:bg-gray-50/50 transition-colors">
+                                        <td className="px-6 py-4 font-medium text-gray-900">{emp.name}</td>
+                                        <td className="px-6 py-4 text-right font-medium text-gray-700">Rp {emp.baseSalary?.toLocaleString("id-ID") || 0}</td>
+                                        <td className="px-6 py-4 text-right font-medium text-orange-600">
+                                            {emp.kasbonBal && emp.kasbonBal > 0 ? `Rp ${emp.kasbonBal.toLocaleString("id-ID")}` : "-"}
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center justify-center gap-2">
+                                                <button onClick={() => { setSelected(emp); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <Edit2 className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => handleDelete(emp.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            <EmployeeFormModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                initialData={selected}
+                onSaved={fetchEmployees}
+            />
+        </div>
+    );
+}

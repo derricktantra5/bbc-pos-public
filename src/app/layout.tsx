@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Lekton } from "next/font/google";
 import "./globals.css";
 
 const openSauceOne = localFont({
@@ -30,12 +29,7 @@ const openSauceOne = localFont({
   display: "swap",
 });
 
-const lekton = Lekton({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-lekton",
-  display: "swap",
-});
+
 
 export const metadata: Metadata = {
   title: "BBC Micro-ERP",
@@ -50,7 +44,7 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body
-        className={`${openSauceOne.variable} ${lekton.variable} font-lekton antialiased`}
+        className={`${openSauceOne.variable} font-sans antialiased`}
       >
         {children}
       </body>

@@ -1,0 +1,98 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Plus, Edit2, Trash2, Award } from "lucide-react";
+import MemberFormModal, { MemberFormData } from "@/components/MemberFormModal";
+
+export default function MembersPage() {
+    const [members, setMembers] = useState<MemberFormData[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [selected, setSelected] = useState<MemberFormData | null>(null);
+
+    const fetchMembers = async () => {
+        setLoading(true);
+        try {
+            const res = await fetch("/api/members");
+            const data = await res.json();
+            setMembers(data);
+        } catch { /* ignore */ } finally { setLoading(false); }
+    };
+
+    useEffect(() => { fetchMembers(); }, []);
+
+    const handleDelete = async (id: string | undefined) => {
+        if (!id || !confirm("Delete this member? Loyalty data will be lost.")) return;
+        await fetch(`/api/members/${id}`, { method: "DELETE" });
+        fetchMembers();
+    };
+
+    return (
+        <div className="space-y-6">
+            <header className="flex justify-between items-center">
+                <div>
+                    <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Members & Loyalty</h1>
+                    <p className="text-gray-600 mt-1">Manage customer membership and cup points.</p>
+                </div>
+                <button onClick={() => { setSelected(null); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150">
+                    <Plus className="w-5 h-5" /> Add Member
+                </button>
+            </header>
+
+            <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 overflow-hidden">
+                {loading ? (
+                    <div className="p-8 text-center text-gray-500 font-medium">Loading members...</div>
+                ) : members.length === 0 ? (
+                    <div className="p-12 flex flex-col items-center justify-center text-gray-400">
+                        <Award className="w-12 h-12 mb-4 opacity-50" />
+                        <p className="font-medium text-lg">No members found</p>
+                        <p className="text-sm mt-1">Click &quot;Add Member&quot; to register your first customer.</p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                    <th className="px-6 py-4 font-semibold">Name</th>
+                                    <th className="px-6 py-4 font-semibold">Phone Number</th>
+                                    <th className="px-6 py-4 font-semibold text-center">Cup Count</th>
+                                    <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {members.map((member) => (
+                                    <tr key={member.id} className="hover:bg-gray-50/50 transition-colors">
+                                        <td className="px-6 py-4 font-medium text-gray-900">{member.name}</td>
+                                        <td className="px-6 py-4 text-gray-600">{member.phone}</td>
+                                        <td className="px-6 py-4 text-center">
+                                            <span className="inline-block px-3 py-1 bg-bbc-primary/10 text-bbc-primary font-bold rounded-full text-sm">
+                                                {member.cupCount || 0} Cups
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center justify-center gap-2">
+                                                <button onClick={() => { setSelected(member); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <Edit2 className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => handleDelete(member.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            <MemberFormModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                initialData={selected}
+                onSaved={fetchMembers}
+            />
+        </div>
+    );
+}

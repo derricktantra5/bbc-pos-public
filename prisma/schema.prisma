@@ -101,11 +101,12 @@ model TransferItem {
 // ============================================
 
 model Product {
-  id         String @id @default(uuid())
+  id         String  @id @default(uuid())
   name       String
-  category   String // "Coffee", "Non-Coffee", "Pastry"
-  basePrice  Float  @map("base_price")
-  grabMarkup Float  @default(0) @map("grab_markup") // Markup for Ojol display
+  category   String  // "Coffee", "Non-Coffee", "Pastry"
+  basePrice  Float   @map("base_price")
+  grabMarkup Float   @default(0) @map("grab_markup") // Markup for Ojol display
+  imageUrl   String? @map("image_url") // Optional image path for POS display
 
   recipes RecipeDetail[]
 

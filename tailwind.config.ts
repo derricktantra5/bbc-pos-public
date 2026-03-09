@@ -16,8 +16,12 @@ const config: Config = {
         },
       },
       fontFamily: {
+        sans: ["var(--font-open-sauce)", "sans-serif"],
         "open-sauce": ["var(--font-open-sauce)", "sans-serif"],
-        lekton: ["var(--font-lekton)", "monospace"],
+      },
+      backgroundImage: {
+        "texture-light": "url('/assets/images/textured_bg_white.png')",
+        "texture-dark": "url('/assets/images/textured_bg_dark.png')",
       },
     },
   },

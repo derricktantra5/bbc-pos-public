@@ -1,0 +1,105 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Plus, Edit2, Trash2, FlaskConical } from "lucide-react";
+import InventoryItemFormModal, { InventoryItemFormData } from "@/components/InventoryItemFormModal";
+
+export default function InventoryPage() {
+    const [items, setItems] = useState<InventoryItemFormData[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [selected, setSelected] = useState<InventoryItemFormData | null>(null);
+
+    const fetchItems = async () => {
+        setLoading(true);
+        try {
+            const res = await fetch("/api/inventory");
+            const data = await res.json();
+            setItems(data);
+        } catch { /* ignore */ } finally { setLoading(false); }
+    };
+
+    useEffect(() => { fetchItems(); }, []);
+
+    const handleDelete = async (id: string | undefined) => {
+        if (!id || !confirm("Delete this item?")) return;
+        await fetch(`/api/inventory/${id}`, { method: "DELETE" });
+        fetchItems();
+    };
+
+    const TYPE_COLORS: Record<string, string> = {
+        RAW: "bg-orange-100 text-orange-700",
+        SEMI_FINISHED: "bg-blue-100 text-blue-700",
+    };
+
+    return (
+        <div className="space-y-6">
+            <header className="flex justify-between items-center">
+                <div>
+                    <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Inventory Items</h1>
+                    <p className="text-gray-600 mt-1">Manage raw materials and semi-finished ingredients.</p>
+                </div>
+                <button onClick={() => { setSelected(null); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150">
+                    <Plus className="w-5 h-5" /> Add Item
+                </button>
+            </header>
+
+            <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 overflow-hidden">
+                {loading ? (
+                    <div className="p-8 text-center text-gray-500 font-medium">Loading items...</div>
+                ) : items.length === 0 ? (
+                    <div className="p-12 flex flex-col items-center justify-center text-gray-400">
+                        <FlaskConical className="w-12 h-12 mb-4 opacity-50" />
+                        <p className="font-medium text-lg">No inventory items yet</p>
+                        <p className="text-sm mt-1">Click &quot;Add Item&quot; to create your first ingredient.</p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                    <th className="px-6 py-4 font-semibold">Name</th>
+                                    <th className="px-6 py-4 font-semibold">Type</th>
+                                    <th className="px-6 py-4 font-semibold">Unit</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Avg Cost</th>
+                                    <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {items.map((item) => (
+                                    <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
+                                        <td className="px-6 py-4 font-medium text-gray-900">{item.name}</td>
+                                        <td className="px-6 py-4">
+                                            <span className={`px-3 py-1 text-xs font-bold rounded-full ${TYPE_COLORS[item.type] || "bg-gray-100 text-gray-700"}`}>
+                                                {item.type}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 text-gray-600">{item.unit}</td>
+                                        <td className="px-6 py-4 text-right font-medium">Rp {item.averageCost.toLocaleString("id-ID")}</td>
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center justify-center gap-2">
+                                                <button onClick={() => { setSelected(item); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <Edit2 className="w-4 h-4" />
+                                                </button>
+                                                <button onClick={() => handleDelete(item.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+
+            <InventoryItemFormModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                initialData={selected}
+                onSaved={fetchItems}
+            />
+        </div>
+    );
+}
