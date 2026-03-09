@@ -11,8 +11,8 @@ export default function BackofficeLayout({
         <div className="flex h-screen bg-bbc-secondary bg-texture-light">
             {/* Sidebar Placeholder */}
             <aside className="w-64 bg-bbc-primary bg-texture-dark text-white flex flex-col">
-                <div className="p-4 border-b border-white/10 flex items-center justify-center">
-                    <Image src="/assets/images/bbc_logo_white.png" alt="BBC Logo" width={150} height={50} className="object-contain py-2" priority />
+                <div className="p-4 border-b border-white/10 flex items-center justify-center py-6">
+                    <Image src="/assets/images/mascot_traced.png" alt="BBC Mascot" width={80} height={80} className="object-contain" priority />
                 </div>
                 <nav className="flex-1 p-4 space-y-2">
                     {/* Menu items will go here */}

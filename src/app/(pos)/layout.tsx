@@ -11,7 +11,7 @@ export default function PosLayout({
             {/* Top Navigation Bar */}
             <header className="h-16 bg-white bg-texture-light border-b border-gray-300 flex items-center justify-between px-6 shadow-md z-10 shrink-0">
                 <div className="flex items-center gap-4">
-                    <Image src="/assets/images/bbc_logo_dark.png" alt="BBC Logo" width={40} height={40} className="object-contain" priority />
+                    <Image src="/assets/images/mascot_logo_dark.png" alt="BBC Logo" width={40} height={40} className="object-contain" priority />
                     <div>
                         <h1 className="font-open-sauce font-bold text-lg leading-tight text-gray-900">BBC POS</h1>
                         <p className="text-xs text-gray-500 font-medium">Cafe Serpong</p>
