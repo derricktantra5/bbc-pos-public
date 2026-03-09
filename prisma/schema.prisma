@@ -20,9 +20,10 @@ model Location {
   name String // e.g., "Gudang Utama", "Cafe Serpong"
   type String // "WAREHOUSE", "CAFE"
 
-  stocks       Stock[]
-  transfersIn  StockTransfer[] @relation("TransferTo")
-  transfersOut StockTransfer[] @relation("TransferFrom")
+  stocks         Stock[]
+  transfersIn    StockTransfer[] @relation("TransferTo")
+  transfersOut   StockTransfer[] @relation("TransferFrom")
+  purchaseOrders PurchaseOrder[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -40,6 +41,7 @@ model InventoryItem {
   stocks        Stock[]
   recipeDetails RecipeDetail[]
   transferItems TransferItem[]
+  purchaseItems PurchaseOrderItem[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -103,7 +105,7 @@ model TransferItem {
 model Product {
   id         String  @id @default(uuid())
   name       String
-  category   String  // "Coffee", "Non-Coffee", "Pastry"
+  category   String // "Coffee", "Non-Coffee", "Pastry"
   basePrice  Float   @map("base_price")
   grabMarkup Float   @default(0) @map("grab_markup") // Markup for Ojol display
   imageUrl   String? @map("image_url") // Optional image path for POS display
@@ -228,4 +230,39 @@ model Expense {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("expenses")
+}
+
+// ============================================
+// PURCHASE ORDERS & SUPPLY CHAIN
+// ============================================
+
+model PurchaseOrder {
+  id          String   @id @default(uuid())
+  locationId  String   @map("location_id")
+  supplier    String
+  date        DateTime @default(now())
+  status      String   @default("PENDING") // "PENDING", "COMPLETED"
+  totalAmount Float    @map("total_amount")
+
+  location Location            @relation(fields: [locationId], references: [id])
+  items    PurchaseOrderItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id              String @id @default(uuid())
+  purchaseOrderId String @map("purchase_order_id")
+  inventoryItemId String @map("inventory_item_id")
+  quantity        Float
+  unitPrice       Float  @map("unit_price")
+  subtotal        Float
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@map("purchase_order_items")
 }

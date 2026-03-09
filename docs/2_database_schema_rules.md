@@ -114,3 +114,27 @@ model Expense {
   amount         Float
   description    String
 }
+model PurchaseOrder {
+  id          String   @id @default(uuid())
+  supplier    String
+  date        DateTime @default(now())
+  status      String   // "PENDING", "COMPLETED"
+  totalAmount Float    @map("total_amount")
+
+  items       PurchaseOrderItem[]
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+}
+
+model PurchaseOrderItem {
+  id              String   @id @default(uuid())
+  purchaseOrderId String   @map("purchase_order_id")
+  inventoryItemId String   @map("inventory_item_id")
+  quantity        Float    // Inputted quantity (e.g. 10 kg)
+  unitPrice       Float    @map("unit_price") // Cost per unit in this PO
+  subtotal        Float
+
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+}

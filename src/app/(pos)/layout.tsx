@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { User } from "lucide-react";
+import Link from "next/link";
+import { User, Wrench } from "lucide-react";
 
 export default function PosLayout({
     children,
@@ -19,6 +20,10 @@ export default function PosLayout({
                 </div>
 
                 <div className="flex items-center gap-4">
+                    <Link href="/pos/tools" className="flex items-center gap-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition">
+                        <Wrench className="w-4 h-4" /> 
+                        <span className="hidden sm:inline">Tools</span>
+                    </Link>
                     <div className="text-right">
                         <p className="font-semibold text-sm text-gray-900">Budi Barista</p>
                         <p className="text-xs text-gray-500">Cashier</p>

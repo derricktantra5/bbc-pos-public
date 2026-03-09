@@ -1,0 +1,118 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function PUT(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const { id } = params;
+    const body = await request.json();
+    const { status } = body;
+
+    if (status !== "COMPLETED") {
+      // Currently only supporting moving to COMPLETED status
+      return NextResponse.json({ error: "Only status update to COMPLETED is supported right now" }, { status: 400 });
+    }
+
+    // Wrap almost everything in a Prisma Interactive Transaction 
+    // to ensure atomic operations (Update PO, Update Stocks, Update Average Costs, Create Expense)
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Fetch the existing PO
+      const po = await tx.purchaseOrder.findUnique({
+        where: { id },
+        include: { items: true },
+      });
+
+      if (!po) throw new Error("Purchase Order not found");
+      if (po.status === "COMPLETED") throw new Error("Purchase Order is already completed.");
+
+      // 2. Loop through items to recalculate MAC and update stock
+      for (const item of po.items) {
+        // Fetch current InventoryItem to get current averageCost
+        const invItem = await tx.inventoryItem.findUnique({
+          where: { id: item.inventoryItemId },
+        });
+
+        if (!invItem) throw new Error(`InventoryItem ${item.inventoryItemId} not found`);
+
+        // Fetch current overall stock regardless of location to calculate accurately 
+        // Or aggregate by total system quantity? Standard MAC implies system-wide average cost.
+        // Let's sum systemic stock for the MAC formula:
+        const totalSystemStockAggregate = await tx.stock.aggregate({
+          where: { inventoryItemId: item.inventoryItemId },
+          _sum: { quantity: true },
+        });
+
+        const oldStockQty = totalSystemStockAggregate._sum.quantity || 0;
+        const oldAvgCost = invItem.averageCost || 0;
+        
+        const poQty = item.quantity;
+        const poUnitPrice = item.unitPrice;
+
+        // Moving Average Cost Formula:
+        // MAC = ((OldStock * OldAvgCost) + (NewStock * NewPOPrice)) / (OldStock + NewStock)
+        const newTotalQty = oldStockQty + poQty;
+        // Avoid division by zero
+        let newAverageCost = oldAvgCost;
+        if (newTotalQty > 0) {
+          newAverageCost = ((oldStockQty * oldAvgCost) + (poQty * poUnitPrice)) / newTotalQty;
+        }
+
+        // 3. Update InventoryItem average cost
+        await tx.inventoryItem.update({
+          where: { id: item.inventoryItemId },
+          data: { averageCost: newAverageCost },
+        });
+
+        // 4. Upsert Stock to the targeted Location
+        // Fetch existing stock entry for this targeted location
+        const existingStock = await tx.stock.findUnique({
+          where: {
+            locationId_inventoryItemId: {
+              locationId: po.locationId,
+              inventoryItemId: item.inventoryItemId,
+            }
+          }
+        });
+
+        if (existingStock) {
+          await tx.stock.update({
+            where: { id: existingStock.id },
+            data: { quantity: existingStock.quantity + poQty },
+          });
+        } else {
+          await tx.stock.create({
+            data: {
+              locationId: po.locationId,
+              inventoryItemId: item.inventoryItemId,
+              quantity: poQty,
+              bufferLimit: 0, // default
+            }
+          });
+        }
+      }
+
+      // 5. Create Expense Record (Operating Cash out)
+      await tx.expense.create({
+        data: {
+          ledgerGroup: "OPERATIONAL", // POs typically impact the operational ledger initially
+          accountName: "Purchase Order",
+          amount: po.totalAmount,
+          description: `Payment for PO #${po.id.split("-")[0]} from ${po.supplier}`,
+        }
+      });
+
+      // 6. Mark PO as COMPLETED
+      const updatedPo = await tx.purchaseOrder.update({
+        where: { id },
+        data: { status: "COMPLETED" },
+      });
+
+      return updatedPo;
+    });
+
+    return NextResponse.json(result);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error("PUT Purchase Order Error:", error);
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
+  }
+}

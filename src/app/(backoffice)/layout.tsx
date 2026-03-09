@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Home, Package, Users, Warehouse, ChefHat, Award } from "lucide-react";
+import { Home, Package, Users, Warehouse, ChefHat, Award, Truck } from "lucide-react";
 
 export default function BackofficeLayout({
     children,
@@ -26,7 +26,11 @@ export default function BackofficeLayout({
                     </Link>
                     <Link href="/inventory" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Warehouse className="w-5 h-5 opacity-70" />
-                        <span>Inventory</span>
+                        <span>Inventory Items</span>
+                    </Link>
+                    <Link href="/inventory/purchase-orders" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                        <Truck className="w-5 h-5 opacity-70" />
+                        <span>Purchase Orders</span>
                     </Link>
                     <Link href="/recipes" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <ChefHat className="w-5 h-5 opacity-70" />
