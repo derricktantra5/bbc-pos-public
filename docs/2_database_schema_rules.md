@@ -16,6 +16,7 @@ model InventoryItem {
   type           String   // "RAW" (Susu, Biji Kopi), "SEMI_FINISHED" (Foam, Caramel)
   unit           String   // "gram", "ml", "pcs"
   average_cost   Float    // Moving Average Cost (diupdate saat PO diterima)
+  minStock       Float    @default(0) // Batas trigger WhatsApp Fonnte 
   stocks         Stock[]
   recipeDetails  RecipeDetail[]
 }
@@ -137,4 +138,19 @@ model PurchaseOrderItem {
 
   purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
   inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+}
+
+model StockOpname {
+  id              String   @id @default(uuid())
+  locationId      String   @map("location_id")
+  inventoryItemId String   @map("inventory_item_id")
+  systemQty       Float    @map("system_qty")
+  physicalQty     Float    @map("physical_qty")
+  difference      Float
+  date            DateTime @default(now())
+
+  location        Location      @relation(fields: [locationId], references: [id])
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@map("stock_opnames")
 }

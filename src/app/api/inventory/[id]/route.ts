@@ -8,7 +8,7 @@ export async function PUT(
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, type, unit, averageCost } = body;
+        const { name, type, unit, averageCost, minStock } = body;
 
         if (!name || !type || !unit) {
             return NextResponse.json({ error: "Name, type and unit are required" }, { status: 400 });
@@ -16,7 +16,13 @@ export async function PUT(
 
         const item = await prisma.inventoryItem.update({
             where: { id },
-            data: { name, type, unit, averageCost: Number(averageCost) || 0 },
+            data: { 
+                name, 
+                type, 
+                unit, 
+                averageCost: Number(averageCost) || 0,
+                minStock: Number(minStock) || 0 
+            },
         });
         return NextResponse.json(item);
     } catch (error) {

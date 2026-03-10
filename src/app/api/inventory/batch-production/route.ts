@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkAndAlertLowStock } from "@/lib/stockAlert";
 
 export async function POST(request: Request) {
   try {
@@ -104,8 +105,12 @@ export async function POST(request: Request) {
         });
       }
 
-      return { success: true, message: "Batch production successful", newAverageCost };
+      const deducredItemIds = inputs.map((i: any) => i.inputItemId);
+      return { success: true, message: "Batch production successful", newAverageCost, deducredItemIds };
     });
+
+    // Fire low stock check asynchronously
+    checkAndAlertLowStock(result.deducredItemIds);
 
     return NextResponse.json(result, { status: 201 });
   } catch (error: unknown) {

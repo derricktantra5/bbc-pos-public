@@ -22,28 +22,28 @@ export default function ToolsHubPage() {
             <p className="text-xs text-gray-500">Record production of semi-finished goods (e.g., Foam, Syrups) and auto-deduct raw materials.</p>
           </Link>
 
-          <Link href="#" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-green-500 hover:bg-green-50 transition-all">
+          <Link href="/pos/opname" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-green-500 hover:bg-green-50 transition-all">
             <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <ClipboardCopy className="w-8 h-8" />
             </div>
             <h3 className="font-bold text-gray-900 mb-1">Stock Opname</h3>
-            <p className="text-xs text-gray-500">Daily physical vs system stock checking. (Coming soon)</p>
+            <p className="text-xs text-gray-500">Daily physical vs system stock checking.</p>
           </Link>
 
-          <Link href="#" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-orange-500 hover:bg-orange-50 transition-all">
+          <Link href="/pos/transfer" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-orange-500 hover:bg-orange-50 transition-all">
             <div className="w-16 h-16 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <ArrowRightLeft className="w-8 h-8" />
             </div>
             <h3 className="font-bold text-gray-900 mb-1">Stock Transfer</h3>
-            <p className="text-xs text-gray-500">Request or receive stock from warehouse. (Coming soon)</p>
+            <p className="text-xs text-gray-500">Request or receive stock from warehouse.</p>
           </Link>
 
-          <Link href="#" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-all">
+          <Link href="/pos/attendance" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-all">
             <div className="w-16 h-16 bg-purple-100 text-purple-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <Camera className="w-8 h-8" />
             </div>
             <h3 className="font-bold text-gray-900 mb-1">Clock In/Out</h3>
-            <p className="text-xs text-gray-500">Attendance with selfie and Geotag. (Coming soon)</p>
+            <p className="text-xs text-gray-500">Attendance with selfie and Geotag.</p>
           </Link>
         </div>
       </div>

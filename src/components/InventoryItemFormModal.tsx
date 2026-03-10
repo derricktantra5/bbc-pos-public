@@ -9,6 +9,7 @@ export interface InventoryItemFormData {
     type: string;
     unit: string;
     averageCost: number;
+    minStock: number;
 }
 
 interface InventoryItemFormModalProps {
@@ -26,15 +27,18 @@ const TYPE_OPTIONS = [
 
 export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initialData }: InventoryItemFormModalProps) {
     const [formData, setFormData] = useState<InventoryItemFormData>({
-        name: "", type: "RAW", unit: "gram", averageCost: 0,
+        name: "", type: "RAW", unit: "gram", averageCost: 0, minStock: 0
     });
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
         if (initialData) {
-            setFormData(initialData);
+            setFormData({
+                ...initialData,
+                minStock: initialData.minStock ?? 0
+            });
         } else {
-            setFormData({ name: "", type: "RAW", unit: "gram", averageCost: 0 });
+            setFormData({ name: "", type: "RAW", unit: "gram", averageCost: 0, minStock: 0 });
         }
     }, [initialData, isOpen]);
 
@@ -42,7 +46,7 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,
-            [name]: name === "averageCost" ? Number(value) : value,
+            [name]: (name === "averageCost" || name === "minStock") ? Number(value) : value,
         }));
     };
 
@@ -100,8 +104,13 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
                         </div>
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-1">Avg Cost (Rp)</label>
-                            <input type="number" name="averageCost" value={formData.averageCost || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                            <input type="number" name="averageCost" value={formData.averageCost === 0 ? "" : formData.averageCost} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                         </div>
+                    </div>
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Batas Minimum Stok (Alert)</label>
+                        <input type="number" name="minStock" value={formData.minStock === 0 ? "" : formData.minStock} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" placeholder="Kosongkan jika tidak ada" />
+                        <p className="text-xs text-gray-500 mt-1">Sistem akan merespon via WhatsApp jika stok turun di bawah batas ini.</p>
                     </div>
                     <div className="pt-4 flex justify-end gap-3 border-t border-gray-200 mt-4">
                         <button type="button" onClick={onClose} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-bold shadow-sm hover:bg-gray-50 active:scale-95 transition-all duration-150">Cancel</button>

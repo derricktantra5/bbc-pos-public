@@ -18,12 +18,12 @@
 - [x] CRUD Member.
 
 ## Phase 3: Inventory Engine (Supply Chain)
-- [ ] Backend logic: Moving Average Cost calculation on new PO entry.
-- [ ] UI Backoffice: Generate Purchase Order (PO).
-- [ ] UI Mobile Karyawan: Fitur "Batch Production" (Buat Foam).
-- [ ] UI Mobile Karyawan: Fitur Stock Opname harian (Fisik vs Sistem).
-- [ ] UI Mobile Karyawan: Request Stock Transfer (Gudang <-> Cafe).
-- [ ] Integration: Fonnte WhatsApp alert triggered when Stock < Buffer_limit.
+- [x] Backend logic: Moving Average Cost calculation on new PO entry.
+- [x] UI Backoffice: Generate Purchase Order (PO).
+- [x] UI Mobile Karyawan: Fitur "Batch Production" (Buat Foam).
+- [x] UI Mobile Karyawan: Fitur Stock Opname harian (Fisik vs Sistem).
+- [x] UI Mobile Karyawan: Request Stock Transfer (Gudang <-> Cafe).
+- [x] Integration: Fonnte WhatsApp alert triggered when Stock < Buffer_limit.
 
 ## Phase 4: HR, Attendance, & Kasbon
 - [ ] UI Mobile Karyawan: Clock-In/Out page requesting HTML5 Geolocation & Camera (Selfie).

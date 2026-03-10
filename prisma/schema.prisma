@@ -24,6 +24,7 @@ model Location {
   transfersIn    StockTransfer[] @relation("TransferTo")
   transfersOut   StockTransfer[] @relation("TransferFrom")
   purchaseOrders PurchaseOrder[]
+  opnames        StockOpname[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -36,12 +37,14 @@ model InventoryItem {
   name        String
   type        String // "RAW", "SEMI_FINISHED"
   unit        String // "gram", "ml", "pcs"
+  minStock    Float  @default(0)
   averageCost Float  @default(0) @map("average_cost") // Moving Average Cost
 
   stocks        Stock[]
   recipeDetails RecipeDetail[]
   transferItems TransferItem[]
   purchaseItems PurchaseOrderItem[]
+  opnames       StockOpname[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -175,13 +178,15 @@ model Employee {
   id         String @id @default(uuid())
   name       String
   baseSalary Float  @map("base_salary")
-  kasbonBal  Float  @default(0) @map("kasbon_bal")
+  pin        String @default("1234")
 
-  attendances Attendance[]
-  kasbons     Kasbon[]
+  attendances  Attendance[]
+  cashAdvances CashAdvance[]
+  payrolls     Payroll[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  Kasbon    Kasbon[]
 
   @@map("employees")
 }
@@ -189,9 +194,11 @@ model Employee {
 model Attendance {
   id         String   @id @default(uuid())
   employeeId String   @map("employee_id")
-  clockIn    DateTime @map("clock_in")
-  photoUrl   String   @map("photo_url")
-  geotag     String
+  type       String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
+  timestamp  DateTime @default(now())
+  photoUrl   String?  @map("photo_url") @db.Text
+  latitude   Float?
+  longitude  Float?
   isLate     Boolean  @default(false) @map("is_late")
 
   employee Employee @relation(fields: [employeeId], references: [id])
@@ -265,4 +272,52 @@ model PurchaseOrderItem {
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
 
   @@map("purchase_order_items")
+}
+
+model StockOpname {
+  id              String   @id @default(uuid())
+  locationId      String   @map("location_id")
+  inventoryItemId String   @map("inventory_item_id")
+  systemQty       Float    @map("system_qty")
+  physicalQty     Float    @map("physical_qty")
+  difference      Float
+  date            DateTime @default(now())
+
+  location      Location      @relation(fields: [locationId], references: [id])
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@map("stock_opnames")
+}
+
+// ==========================================
+model CashAdvance {
+  id          String   @id @default(uuid())
+  employeeId  String   @map("employee_id")
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  amount      Float
+  status      String   @default("UNPAID") // "UNPAID", "PAID"
+  description String?  @db.Text
+  date        DateTime @default(now())
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("cash_advances")
+}
+
+model Payroll {
+  id                        String   @id @default(uuid())
+  employeeId                String   @map("employee_id")
+  employee                  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  periodStart               DateTime @map("period_start")
+  periodEnd                 DateTime @map("period_end")
+  baseSalary                Float    @map("base_salary")
+  totalLateDeduction        Float    @default(0) @map("total_late_deduction")
+  totalCashAdvanceDeduction Float    @default(0) @map("total_cash_advance_deduction")
+  netSalary                 Float    @map("net_salary")
+  date                      DateTime @default(now())
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("payrolls")
 }

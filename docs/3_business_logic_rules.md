@@ -20,3 +20,7 @@
 ## 4. Payroll Logic
 - `Net Payroll = Employee.base_salary + Bonuses - (Total Days Late * Fine Amount) - Sum(Kasbon where status == UNPAID)`.
 - Upon Payroll generation, change Kasbon status to `PAID` and reset Kasbon Balance.
+
+## 5. Stock Audit (Opname) & Alerts
+- **Stock Opname:** Replaces the system quantity with the physical quantity input by the employee and logs the absolute difference (`difference = physicalQty - systemQty`). 
+- **Fonnte WhatsApp Alerts:** Fired asynchronously `sendWhatsappMessage` in the background when any action (Opname, Transfer deduction) causes an item's current stock to fall below its `minStock` threshold.
