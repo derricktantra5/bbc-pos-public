@@ -141,16 +141,32 @@ export default function AttendancePage() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        setLocation({ lat, lng });
         setLoading(false);
+
+        // Calculate distance to Cafe purely for UI warning
+        const CAFE_LAT = -6.29054877320715;
+        const CAFE_LNG = 106.63303639560576;
+        const R = 6371e3; // meters
+        const dLat = (CAFE_LAT - lat) * Math.PI / 180;
+        const dLon = (CAFE_LNG - lng) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                  Math.cos(lat * Math.PI / 180) * Math.cos(CAFE_LAT * Math.PI / 180) *
+                  Math.sin(dLon/2) * Math.sin(dLon/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        const distance = R * c;
+
+        if (distance > 100) {
+            setMsg({ text: `Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, type: "error" });
+        }
       },
       (error) => {
         setMsg({ text: "Gagal mendapatkan lokasi: " + error.message, type: "error" });
         setLoading(false);
-      }
+      },
+      { enableHighAccuracy: true }
     );
   };
 

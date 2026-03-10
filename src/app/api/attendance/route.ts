@@ -1,6 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+const CAFE_LAT = -6.29054877320715;
+const CAFE_LNG = 106.63303639560576;
+
+function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const R = 6371e3; // meters
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -10,6 +24,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    let isOutOfRange = false;
+    if (latitude && longitude) {
+        const distance = getDistance(latitude, longitude, CAFE_LAT, CAFE_LNG);
+        if (distance > 100) {
+            isOutOfRange = true;
+        }
+    }
+
     const attendance = await prisma.attendance.create({
       data: {
         employeeId,
@@ -17,6 +39,7 @@ export async function POST(request: Request) {
         latitude,
         longitude,
         photoUrl,
+        isOutOfRange
       },
     });
 

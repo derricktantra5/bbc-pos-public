@@ -200,6 +200,7 @@ model Attendance {
   latitude   Float?
   longitude  Float?
   isLate     Boolean  @default(false) @map("is_late")
+  isOutOfRange Boolean @default(false) @map("is_out_of_range")
 
   employee Employee @relation(fields: [employeeId], references: [id])
 
