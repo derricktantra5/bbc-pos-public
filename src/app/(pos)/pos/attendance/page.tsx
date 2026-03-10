@@ -8,6 +8,7 @@ import Image from "next/image";
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   
   const [employees, setEmployees] = useState<any[]>([]);
   const [selectedPin, setSelectedPin] = useState("");
@@ -27,10 +28,34 @@ export default function AttendancePage() {
       .then(data => setEmployees(data))
       .catch(console.error);
 
-    startCamera();
+    let activeStream: MediaStream | null = null;
+
+    const initCamera = async () => {
+      try {
+        const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        activeStream = mediaStream;
+        setStream(mediaStream);
+        streamRef.current = mediaStream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      } catch (err) {
+        console.error("Camera access denied", err);
+        setMsg({ text: "Akses kamera ditolak atau kamera tidak ditemukan.", type: "error" });
+      }
+    };
+
+    initCamera();
 
     return () => {
-      stopCamera();
+      let isStopped = false;
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+        isStopped = true;
+      }
+      if (streamRef.current && !isStopped) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
     };
   }, []);
 
@@ -41,9 +66,14 @@ export default function AttendancePage() {
   }, [employee, stream, photo]);
 
   const startCamera = async () => {
+    // Keep this if needed for manual retries
     try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
       const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
       setStream(mediaStream);
+      streamRef.current = mediaStream;
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
       }
@@ -54,8 +84,8 @@ export default function AttendancePage() {
   };
 
   const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
     }
   };
 
