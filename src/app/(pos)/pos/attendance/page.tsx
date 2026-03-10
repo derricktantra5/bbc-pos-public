@@ -22,17 +22,26 @@ export default function AttendancePage() {
   const [msg, setMsg] = useState({ text: "", type: "" });
 
   useEffect(() => {
-    // Fetch Employees on load to pick by PIN
+    console.log("[Camera] Mounting component, initializing camera...");
     fetch("/api/employees")
       .then(res => res.json())
       .then(data => setEmployees(data))
       .catch(console.error);
 
     let activeStream: MediaStream | null = null;
+    let isUnmounted = false;
 
     const initCamera = async () => {
       try {
         const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        console.log("[Camera] Source stream acquired:", mediaStream.id);
+        
+        if (isUnmounted) {
+           console.log("[Camera] Component was already unmounted while waiting for permissions. Stopping stream.", mediaStream.id);
+           mediaStream.getTracks().forEach(track => track.stop());
+           return;
+        }
+        
         activeStream = mediaStream;
         setStream(mediaStream);
         streamRef.current = mediaStream;
@@ -40,7 +49,7 @@ export default function AttendancePage() {
           videoRef.current.srcObject = mediaStream;
         }
       } catch (err) {
-        console.error("Camera access denied", err);
+        console.error("[Camera] Camera access denied", err);
         setMsg({ text: "Akses kamera ditolak atau kamera tidak ditemukan.", type: "error" });
       }
     };
@@ -48,14 +57,32 @@ export default function AttendancePage() {
     initCamera();
 
     return () => {
-      let isStopped = false;
+      console.log("[Camera] Unmounting component... stopping tracks");
+      isUnmounted = true;
+      let stopCount = 0;
       if (activeStream) {
-        activeStream.getTracks().forEach(track => track.stop());
-        isStopped = true;
+        activeStream.getTracks().forEach(track => {
+            track.stop();
+            stopCount++;
+        });
+        console.log(`[Camera] Stopped ${stopCount} tracks from activeStream`);
       }
-      if (streamRef.current && !isStopped) {
-        streamRef.current.getTracks().forEach(track => track.stop());
+      if (streamRef.current && streamRef.current !== activeStream) {
+        streamRef.current.getTracks().forEach(track => {
+           track.stop();
+           console.log("[Camera] Stopped additional tracks from streamRef");
+        });
       }
+      if (stream) {
+        stream.getTracks().forEach(track => {
+            track.stop();
+            console.log("[Camera] Stopped additional tracks from state stream");
+        });
+      }
+      // Global fallback attempt
+      navigator.mediaDevices.getUserMedia({ video: true }).then(s => {
+         s.getTracks().forEach(t => t.stop());
+      }).catch(() => {});
     };
   }, []);
 

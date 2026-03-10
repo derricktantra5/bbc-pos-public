@@ -26,11 +26,11 @@
 - [x] Integration: Fonnte WhatsApp alert triggered when Stock < Buffer_limit.
 
 ## Phase 4: HR, Attendance, & Kasbon
-- [ ] UI Mobile Karyawan: Clock-In/Out page requesting HTML5 Geolocation & Camera (Selfie).
-- [ ] UI Backoffice: Review absensi harian (Map link & Foto).
-- [ ] UI Backoffice: Modul Kasbon (Input hutang karyawan).
-- [ ] Backend logic: Payroll Generator (Hitung denda telat + potong kasbon otomatis).
-- [ ] UI Backoffice: Cetak Slip Gaji PDF.
+- [x] UI Mobile Karyawan: Clock-In/Out page requesting HTML5 Geolocation & Camera (Selfie).
+- [x] UI Backoffice: Review absensi harian (Map link & Foto).
+- [x] UI Backoffice: Modul Kasbon (Input hutang karyawan).
+- [x] Backend logic: Payroll Generator (Hitung denda telat + potong kasbon otomatis).
+- [x] UI Backoffice: Cetak Slip Gaji PDF.
 
 ## Phase 5: Smart POS Engine (Device 2 / Tablet)
 - [ ] UI POS: Product Grid (Kiri), Cart (Kanan), Category Tabs (Atas).

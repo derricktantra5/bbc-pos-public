@@ -40,6 +40,17 @@ export default function BackofficeLayout({
                         <Users className="w-5 h-5 opacity-70" />
                         <span>Employees</span>
                     </Link>
+                    <div className="pl-12 flex flex-col space-y-1">
+                        <Link href="/employees/attendance" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
+                            - Attendance Logs
+                        </Link>
+                        <Link href="/employees/kasbon" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
+                            - Cash Advances
+                        </Link>
+                        <Link href="/employees/payroll" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
+                            - Payroll Generator
+                        </Link>
+                    </div>
                     <Link href="/members" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Award className="w-5 h-5 opacity-70" />
                         <span>Members</span>
