@@ -1,0 +1,200 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { BadgeDollarSign, RefreshCw, AlertCircle, ShoppingBag, Coffee, ArrowUpRight } from "lucide-react";
+
+export default function SalesReportPage() {
+    const [data, setData] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [month, setMonth] = useState(new Date().toISOString().substring(0, 7));
+
+    const fetchData = async () => {
+        setLoading(true);
+        setError("");
+        try {
+            const res = await fetch(`/api/reports/sales?month=${month}`);
+            if (!res.ok) throw new Error("Failed to fetch sales report");
+            const json = await res.json();
+            setData(json);
+        } catch (err: any) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchData();
+    }, [month]);
+
+    const formatRp = (amount: number | undefined) => {
+        if (amount === undefined) return "Rp 0";
+        return `Rp ${amount.toLocaleString("id-ID")}`;
+    };
+
+    return (
+        <div className="space-y-6 max-w-6xl mx-auto">
+            <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div className="flex items-center gap-4">
+                    <div className="p-3 bg-purple-100 text-purple-600 rounded-xl">
+                        <BadgeDollarSign className="w-8 h-8" />
+                    </div>
+                    <div>
+                        <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Sales Report</h1>
+                        <p className="text-gray-500 text-sm">Comprehensive business performance</p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <input
+                        type="month"
+                        value={month}
+                        onChange={(e) => setMonth(e.target.value)}
+                        className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none font-medium text-gray-700 bg-gray-50 hover:bg-white transition-colors"
+                    />
+                    <button onClick={fetchData} className="p-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors" title="Refresh Data">
+                        <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+                    </button>
+                </div>
+            </header>
+
+            {error && (
+                <div className="p-4 bg-red-50 text-red-700 rounded-xl flex items-center gap-3 border border-red-200">
+                    <AlertCircle className="w-5 h-5" />
+                    <p className="font-medium">{error}</p>
+                </div>
+            )}
+
+            {loading && !data ? (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 flex justify-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-bbc-primary"></div>
+                </div>
+            ) : data && (
+                <div className="space-y-6">
+                    {/* Top Level KPIs */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                            <div className="p-4 bg-green-50 text-green-600 rounded-full">
+                                <ArrowUpRight className="w-8 h-8" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Gross Revenue</p>
+                                <p className="text-2xl font-black text-gray-900">{formatRp(data.overview.totalRevenue)}</p>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                            <div className="p-4 bg-blue-50 text-blue-600 rounded-full">
+                                <ShoppingBag className="w-8 h-8" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Total Transactions</p>
+                                <p className="text-2xl font-black text-gray-900">{data.overview.totalTransactions.toLocaleString("id-ID")}</p>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                            <div className="p-4 bg-amber-50 text-amber-600 rounded-full">
+                                <Coffee className="w-8 h-8" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Cups Sold</p>
+                                <p className="text-2xl font-black text-gray-900">{data.overview.totalCups.toLocaleString("id-ID")}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        {/* Breakdown by Category & Payment */}
+                        <div className="space-y-6 lg:col-span-1">
+                            {/* Categories */}
+                            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                                <div className="p-5 border-b border-gray-100 bg-gray-50/50">
+                                    <h3 className="font-bold text-gray-800">Sales by Category</h3>
+                                </div>
+                                <div className="p-2">
+                                    {data.categorySummary.map((cat: any) => (
+                                        <div key={cat.name} className="flex justify-between items-center p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                                            <div>
+                                                <p className="font-semibold text-gray-900">{cat.name}</p>
+                                                <p className="text-xs text-gray-500">{cat.quantity} items sold</p>
+                                            </div>
+                                            <span className="font-bold text-gray-900">{formatRp(cat.revenue)}</span>
+                                        </div>
+                                    ))}
+                                    {data.categorySummary.length === 0 && (
+                                        <div className="p-6 text-center text-gray-500 text-sm">No sales data found.</div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Payment Methods */}
+                            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                                <div className="p-5 border-b border-gray-100 bg-gray-50/50">
+                                    <h3 className="font-bold text-gray-800">Sales by Payment Method</h3>
+                                </div>
+                                <div className="p-2">
+                                    {data.paymentSummary.map((pay: any) => (
+                                        <div key={pay.method} className="flex justify-between items-center p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                                            <div>
+                                                <p className="font-semibold text-gray-900">{pay.method}</p>
+                                                <p className="text-xs text-gray-500">{pay.count} transactions</p>
+                                            </div>
+                                            <span className="font-bold text-gray-900">{formatRp(pay.revenue)}</span>
+                                        </div>
+                                    ))}
+                                    {data.paymentSummary.length === 0 && (
+                                        <div className="p-6 text-center text-gray-500 text-sm">No sales data found.</div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Top Products Table */}
+                        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden lg:col-span-2 flex flex-col">
+                            <div className="p-5 border-b border-gray-100 bg-gray-50/50">
+                                <h3 className="font-bold text-gray-800">Top Performing Products</h3>
+                            </div>
+                            <div className="overflow-x-auto flex-1">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="bg-gray-50 border-b border-gray-100 text-xs text-gray-500 uppercase tracking-wider">
+                                            <th className="px-6 py-4 font-semibold">Product Name</th>
+                                            <th className="px-6 py-4 font-semibold">Category</th>
+                                            <th className="px-6 py-4 font-semibold text-right">Qty Sold</th>
+                                            <th className="px-6 py-4 font-semibold text-right">Revenue Generated</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-100">
+                                        {data.topProducts.map((prod: any) => (
+                                            <tr key={prod.id} className="hover:bg-gray-50/50 transition-colors">
+                                                <td className="px-6 py-4 font-bold text-gray-900">
+                                                    {prod.name}
+                                                </td>
+                                                <td className="px-6 py-4 text-sm text-gray-600">
+                                                    {prod.category}
+                                                </td>
+                                                <td className="px-6 py-4 text-right font-medium text-gray-900">
+                                                    {prod.quantity}
+                                                </td>
+                                                <td className="px-6 py-4 text-right font-bold text-bbc-primary whitespace-nowrap">
+                                                    {formatRp(prod.revenue)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {data.topProducts.length === 0 && (
+                                            <tr>
+                                                <td colSpan={4} className="px-6 py-12 text-center text-gray-500">
+                                                    No products sold in this period.
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}

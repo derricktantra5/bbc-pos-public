@@ -4,12 +4,14 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { Plus, Edit2, Trash2, Box } from "lucide-react";
 import ProductFormModal, { ProductFormData } from "@/components/ProductFormModal";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function ProductsPage() {
     const [products, setProducts] = useState<ProductFormData[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<ProductFormData | null>(null);
+    const { showAlert, showConfirm } = useAlert();
 
     const fetchProducts = async () => {
         setLoading(true);
@@ -35,14 +37,16 @@ export default function ProductsPage() {
     };
 
     const handleDelete = async (id: string | undefined) => {
-        if (!id || !confirm("Are you sure you want to delete this product?")) return;
+        if (!id) return;
+        const confirmed = await showConfirm("Are you sure you want to delete this product?", { destructive: true });
+        if (!confirmed) return;
         try {
             const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
             if (!res.ok) throw new Error("Failed to delete product");
             fetchProducts();
         } catch (error) {
             console.error(error);
-            alert("Error deleting product");
+            showAlert("Error deleting product", { type: "error" });
         }
     };
 
@@ -108,9 +112,16 @@ export default function ProductsPage() {
                                             </td>
                                             <td className="px-6 py-4 font-medium text-gray-900">{p.name}</td>
                                             <td className="px-6 py-4">
-                                                <span className="px-3 py-1 bg-bbc-secondary text-gray-800 text-xs font-bold rounded-full">
-                                                    {p.category}
-                                                </span>
+                                                <div className="flex flex-col items-start gap-1">
+                                                    <span className="px-3 py-1 bg-bbc-secondary text-gray-800 text-xs font-bold rounded-full">
+                                                        {p.category}
+                                                    </span>
+                                                    {p.hasModifiers && (
+                                                        <span className="px-2 py-0.5 bg-bbc-primary/10 text-bbc-primary text-[10px] font-bold rounded shadow-sm border border-bbc-primary/20">
+                                                            + Modifiers
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4 text-right font-medium">Rp {p.basePrice.toLocaleString("id-ID")}</td>
                                             <td className="px-6 py-4 text-right text-gray-500">{p.grabMarkup}%</td>

@@ -3,12 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, CheckCircle, HandCoins } from "lucide-react";
 import { format } from "date-fns";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function KasbonPage() {
     const [cashAdvances, setCashAdvances] = useState<any[]>([]);
     const [employees, setEmployees] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    
+    const { showConfirm } = useAlert();
+
     // Form state
     const [isOpen, setIsOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -41,13 +43,13 @@ export default function KasbonPage() {
                 ...form,
                 amount: parseFloat(form.amount)
             };
-            
+
             const res = await fetch("/api/cash-advances", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
             });
-            
+
             if (res.ok) {
                 setIsOpen(false);
                 setForm({ employeeId: "", amount: "", description: "", date: new Date().toISOString().substring(0, 10) });
@@ -61,13 +63,15 @@ export default function KasbonPage() {
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm("Hapus catatan kasbon ini?")) return;
+        const confirmed = await showConfirm("Hapus catatan kasbon ini?", { destructive: true });
+        if (!confirmed) return;
         await fetch(`/api/cash-advances/${id}`, { method: "DELETE" });
         fetchData();
     };
 
     const markAsPaid = async (id: string) => {
-        if (!confirm("Tandai kasbon ini sudah lunas secara manual? (Biasanya otomatis saat Payroll)")) return;
+        const confirmed = await showConfirm("Tandai kasbon ini sudah lunas secara manual? (Biasanya otomatis saat Payroll)", { destructive: false, title: "Lunasi" });
+        if (!confirmed) return;
         await fetch(`/api/cash-advances/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -129,9 +133,8 @@ export default function KasbonPage() {
                                         Rp {ca.amount.toLocaleString("id-ID")}
                                     </td>
                                     <td className="px-6 py-4 text-center">
-                                        <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold ${
-                                            ca.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                                        }`}>
+                                        <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold ${ca.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                                            }`}>
                                             {ca.status}
                                         </span>
                                     </td>
@@ -164,11 +167,11 @@ export default function KasbonPage() {
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Karyawan</label>
-                                <select 
-                                    required 
+                                <select
+                                    required
                                     className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none"
                                     value={form.employeeId}
-                                    onChange={e => setForm({...form, employeeId: e.target.value})}
+                                    onChange={e => setForm({ ...form, employeeId: e.target.value })}
                                 >
                                     <option value="">Pilih Karyawan...</option>
                                     {employees.map(emp => (
@@ -178,32 +181,32 @@ export default function KasbonPage() {
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Nominal (Rp)</label>
-                                <input 
-                                    type="number" 
-                                    required 
+                                <input
+                                    type="number"
+                                    required
                                     className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none"
                                     value={form.amount}
-                                    onChange={e => setForm({...form, amount: e.target.value})}
+                                    onChange={e => setForm({ ...form, amount: e.target.value })}
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
-                                <input 
-                                    type="date" 
-                                    required 
+                                <input
+                                    type="date"
+                                    required
                                     className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none"
                                     value={form.date}
-                                    onChange={e => setForm({...form, date: e.target.value})}
+                                    onChange={e => setForm({ ...form, date: e.target.value })}
                                 />
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Keterangan (Opsional)</label>
-                                <input 
-                                    type="text" 
+                                <input
+                                    type="text"
                                     className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none"
                                     value={form.description}
                                     placeholder="Alasan kasbon..."
-                                    onChange={e => setForm({...form, description: e.target.value})}
+                                    onChange={e => setForm({ ...form, description: e.target.value })}
                                 />
                             </div>
 

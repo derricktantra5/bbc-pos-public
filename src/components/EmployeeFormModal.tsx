@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export interface EmployeeFormData {
     id?: string;
@@ -23,6 +24,7 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
         baseSalary: 0,
     });
     const [loading, setLoading] = useState(false);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         if (initialData) {
@@ -60,7 +62,7 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
             onClose();
         } catch (error) {
             console.error(error);
-            alert("Error saving employee");
+            showAlert("Error saving employee", { type: "error", title: "Error" });
         } finally {
             setLoading(false);
         }

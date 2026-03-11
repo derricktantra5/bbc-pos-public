@@ -1,0 +1,110 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
+
+export async function GET(request: Request) {
+    try {
+        const { searchParams } = new URL(request.url);
+        const monthParam = searchParams.get("month"); // Format: YYYY-MM
+
+        let startDate: Date;
+        let endDate: Date;
+
+        if (monthParam) {
+            const [year, month] = monthParam.split("-").map(Number);
+            const targetDate = new Date(year, month - 1, 1);
+            startDate = startOfMonth(targetDate);
+            endDate = endOfMonth(targetDate);
+        } else {
+            const today = new Date();
+            startDate = startOfMonth(today);
+            endDate = endOfMonth(today);
+        }
+
+        const dateFilter = {
+            gte: startOfDay(startDate),
+            lte: endOfDay(endDate),
+        };
+
+        // Fetch all transactions and their items for the period
+        const transactions = await prisma.transaction.findMany({
+            where: { createdAt: dateFilter },
+            include: {
+                items: {
+                    include: { product: true }
+                }
+            }
+        });
+
+        // 1. Overview Metrics
+        const totalRevenue = transactions.reduce((sum, t) => sum + t.totalGross, 0);
+        const totalTransactions = transactions.length;
+
+        // Items Breakdown
+        const productSales: Record<string, { id: string, name: string, quantity: number, revenue: number, category: string }> = {};
+        const categorySales: Record<string, { quantity: number, revenue: number }> = {};
+        const paymentMethods: Record<string, { count: number, revenue: number }> = {};
+        let totalCups = 0; // Coffee & Non-Coffee
+
+        transactions.forEach(t => {
+            // Group by Payment Method
+            if (!paymentMethods[t.paymentMethod]) {
+                paymentMethods[t.paymentMethod] = { count: 0, revenue: 0 };
+            }
+            paymentMethods[t.paymentMethod].count += 1;
+            paymentMethods[t.paymentMethod].revenue += t.totalGross;
+
+            // Group by Items
+            t.items.forEach(item => {
+                const prod = item.product;
+
+                // Track Products
+                if (!productSales[prod.id]) {
+                    productSales[prod.id] = { id: prod.id, name: prod.name, quantity: 0, revenue: 0, category: prod.category };
+                }
+                productSales[prod.id].quantity += item.quantity;
+                // Note: priceAtSale is the exact price sold (base or grab markup)
+                productSales[prod.id].revenue += (item.priceAtSale * item.quantity);
+
+                // Track Categories
+                if (!categorySales[prod.category]) {
+                    categorySales[prod.category] = { quantity: 0, revenue: 0 };
+                }
+                categorySales[prod.category].quantity += item.quantity;
+                categorySales[prod.category].revenue += (item.priceAtSale * item.quantity);
+
+                // Track Cups
+                if (prod.category === "Coffee" || prod.category === "Non-Coffee") {
+                    totalCups += item.quantity;
+                }
+            });
+        });
+
+        // Convert Objects to sorted Arrays for the UI
+        const topProducts = Object.values(productSales).sort((a, b) => b.quantity - a.quantity);
+        const categoryList = Object.entries(categorySales).map(([name, data]) => ({ name, ...data })).sort((a, b) => b.revenue - a.revenue);
+        const paymentList = Object.entries(paymentMethods).map(([method, data]) => ({ method, ...data })).sort((a, b) => b.revenue - a.revenue);
+
+        return NextResponse.json({
+            period: {
+                start: startDate.toISOString(),
+                end: endDate.toISOString()
+            },
+            overview: {
+                totalRevenue,
+                totalTransactions,
+                totalCups
+            },
+            topProducts,
+            categorySummary: categoryList,
+            paymentSummary: paymentList
+        });
+
+    } catch (error) {
+        console.error("Failed to generate Sales Report:", error);
+        return NextResponse.json(
+            { error: "Failed to generate Sales Report" },
+            { status: 500 }
+        );
+    }
+}

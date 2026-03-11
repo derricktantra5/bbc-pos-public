@@ -106,14 +106,16 @@ model TransferItem {
 // ============================================
 
 model Product {
-  id         String  @id @default(uuid())
-  name       String
-  category   String // "Coffee", "Non-Coffee", "Pastry"
-  basePrice  Float   @map("base_price")
-  grabMarkup Float   @default(0) @map("grab_markup") // Markup for Ojol display
-  imageUrl   String? @map("image_url") // Optional image path for POS display
+  id           String  @id @default(uuid())
+  name         String
+  category     String // "Coffee", "Non-Coffee", "Pastry"
+  basePrice    Float   @map("base_price")
+  grabMarkup   Float   @default(0) @map("grab_markup") // Markup for Ojol display
+  imageUrl     String? @map("image_url") // Optional image path for POS display
+  hasModifiers Boolean @default(false) @map("has_modifiers")
 
-  recipes RecipeDetail[]
+  recipes          RecipeDetail[]
+  transactionItems TransactionItem[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -163,11 +165,26 @@ model Transaction {
   cogsTotal     Float    @default(0) @map("cogs_total") // Snapshot saat checkout
   memberId      String?  @map("member_id")
 
-  member Member? @relation(fields: [memberId], references: [id])
+  member Member?           @relation(fields: [memberId], references: [id])
+  items  TransactionItem[]
 
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("transactions")
+}
+
+model TransactionItem {
+  id            String  @id @default(uuid())
+  transactionId String  @map("transaction_id")
+  productId     String  @map("product_id")
+  quantity      Int
+  priceAtSale   Float   @map("price_at_sale") // Snapshot of price (base or grab)
+  modifiers     String? @db.Text // JSON string: { "Ice": "Less", "Sugar": "Normal" }
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product     Product     @relation(fields: [productId], references: [id])
+
+  @@map("transaction_items")
 }
 
 // ============================================
@@ -186,41 +203,26 @@ model Employee {
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
-  Kasbon    Kasbon[]
 
   @@map("employees")
 }
 
 model Attendance {
-  id         String   @id @default(uuid())
-  employeeId String   @map("employee_id")
-  type       String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
-  timestamp  DateTime @default(now())
-  photoUrl   String?  @map("photo_url") @db.Text
-  latitude   Float?
-  longitude  Float?
-  isLate     Boolean  @default(false) @map("is_late")
-  isOutOfRange Boolean @default(false) @map("is_out_of_range")
+  id           String   @id @default(uuid())
+  employeeId   String   @map("employee_id")
+  type         String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
+  timestamp    DateTime @default(now())
+  photoUrl     String?  @map("photo_url") @db.Text
+  latitude     Float?
+  longitude    Float?
+  isLate       Boolean  @default(false) @map("is_late")
+  isOutOfRange Boolean  @default(false) @map("is_out_of_range")
 
   employee Employee @relation(fields: [employeeId], references: [id])
 
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("attendances")
-}
-
-model Kasbon {
-  id         String @id @default(uuid())
-  employeeId String @map("employee_id")
-  amount     Float
-  status     String @default("UNPAID") // "UNPAID", "PAID"
-
-  employee Employee @relation(fields: [employeeId], references: [id])
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  @@map("kasbons")
 }
 
 // ============================================

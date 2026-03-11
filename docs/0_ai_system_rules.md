@@ -38,6 +38,9 @@ To maintain consistency across all Phase 2 and Phase 3 features, strictly use th
 - **Secondary Buttons (Outlined):** `className="bg-white border border-gray-300 text-gray-700 rounded-lg font-bold shadow-sm hover:bg-gray-50 active:scale-95 transition-all duration-150"`
 - **UI Icons (Home, Back, Menu, etc.):** Always use the `lucide-react` library for consistent SVG icons. Standardize sizing and stroke: `className="w-5 h-5 opacity-70"` for subtle icons, or `className="w-6 h-6 text-bbc-primary"` for active/main icons. Do not use static PNGs for functional interface icons.
 
+## 3.3 ALERT & MODALS STANDARDS (NEW)
+- **Never use native `alert()` or `confirm()`.** Always import and use the `useAlert()` hook from `@/components/ui/AlertContext` to display themed modals that match the BBC POS brand.
+
 ## 4. DATABASE & LOGIC INTEGRITY
 - **Single Source of Truth:** `docs/2_database_schema_rules.md` is the absolute law for Prisma models. Do NOT invent new columns or tables without consulting the User and updating the MD file first.
 - **Business Logic:** Always refer to `docs/3_business_logic_rules.md` for crucial calculations (Ojol Markup, Moving Average, Kasbon deductions, Tiered Loyalty).

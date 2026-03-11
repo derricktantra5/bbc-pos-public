@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Home, Package, Users, Warehouse, ChefHat, Award, Truck } from "lucide-react";
+import { Home, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText } from "lucide-react";
 
 export default function BackofficeLayout({
     children,
@@ -14,7 +14,7 @@ export default function BackofficeLayout({
                 <div className="p-4 border-b border-white/10 flex items-center justify-center py-6">
                     <Image src="/assets/images/mascot_traced.png" alt="BBC Mascot" width={80} height={80} className="object-contain" priority />
                 </div>
-                <nav className="flex-1 p-4 space-y-2">
+                <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
                     {/* Menu items will go here */}
                     <Link href="/" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Home className="w-5 h-5 opacity-70" />
@@ -50,6 +50,28 @@ export default function BackofficeLayout({
                         <Link href="/employees/payroll" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
                             - Payroll Generator
                         </Link>
+                    </div>
+                    {/* Finance & Reports Group */}
+                    <div className="pt-2">
+                        <span className="text-xs font-semibold uppercase text-white/50 px-4">Finance & Reports</span>
+                        <div className="flex flex-col space-y-1 mt-1">
+                            <Link href="/finance/income-statement" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <TrendingUp className="w-5 h-5 opacity-70" />
+                                <span>Income Statement</span>
+                            </Link>
+                            <Link href="/finance/cashflow" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <TrendingDown className="w-5 h-5 opacity-70" />
+                                <span>Cashflow</span>
+                            </Link>
+                            <Link href="/reports/sales" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <BadgeDollarSign className="w-5 h-5 opacity-70" />
+                                <span>Sales Report</span>
+                            </Link>
+                            <Link href="/finance/opex" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <ReceiptText className="w-5 h-5 opacity-70" />
+                                <span>OPEX Tracker</span>
+                            </Link>
+                        </div>
                     </div>
                     <Link href="/members" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Award className="w-5 h-5 opacity-70" />

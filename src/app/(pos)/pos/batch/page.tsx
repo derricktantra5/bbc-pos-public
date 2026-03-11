@@ -4,20 +4,22 @@ import { useState, useEffect } from "react";
 import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function BatchProductionPage() {
   const router = useRouter();
   const [locations, setLocations] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]); // ALL items
-  
+
   const [locationId, setLocationId] = useState("");
   const [outputItemId, setOutputItemId] = useState("");
   const [outputQuantity, setOutputQuantity] = useState<number | "">("");
-  
+
   const [inputs, setInputs] = useState<any[]>([{ inputItemId: "", inputQuantity: 1 }]);
-  
+
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const { showAlert } = useAlert();
 
   useEffect(() => {
     async function fetchData() {
@@ -84,13 +86,13 @@ export default function BatchProductionPage() {
         throw new Error(data.error || "Failed to submit batch production");
       }
 
-      alert("Batch production recorded successfully!");
+      showAlert("Batch production recorded successfully!", { type: "success" });
       router.push("/pos");
     } catch (err: unknown) {
       const e = err as Error;
       setError(e.message);
     } finally {
-        setIsLoading(false);
+      setIsLoading(false);
     }
   };
 
@@ -131,7 +133,7 @@ export default function BatchProductionPage() {
 
           <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
             <h2 className="font-semibold text-green-800 mb-3 flex items-center">
-              <span className="bg-green-200 text-green-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">1</span> 
+              <span className="bg-green-200 text-green-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">1</span>
               Target Output (Semi-Finished)
             </h2>
             <div className="space-y-3">
@@ -158,7 +160,7 @@ export default function BatchProductionPage() {
                   className="w-full border border-green-300 rounded-lg p-3 bg-white"
                 />
                 <span className="text-sm font-medium text-green-700 whitespace-nowrap bg-green-100 px-3 py-3 rounded-lg">
-                  {outputItemId ? semiFinishedItems.find(i=>i.id===outputItemId)?.unit : "Unit"}
+                  {outputItemId ? semiFinishedItems.find(i => i.id === outputItemId)?.unit : "Unit"}
                 </span>
               </div>
             </div>
@@ -167,11 +169,11 @@ export default function BatchProductionPage() {
           <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl">
             <div className="flex justify-between items-center mb-3">
               <h2 className="font-semibold text-orange-800 flex items-center">
-                <span className="bg-orange-200 text-orange-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">2</span> 
+                <span className="bg-orange-200 text-orange-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">2</span>
                 Bahan Baku yang Dipakai
               </h2>
             </div>
-            
+
             <div className="space-y-3">
               {inputs.map((input, idx) => (
                 <div key={idx} className="flex flex-col gap-2 p-3 bg-white border border-orange-100 rounded-lg shadow-sm">

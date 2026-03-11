@@ -5,8 +5,22 @@ export async function GET() {
     try {
         const employees = await prisma.employee.findMany({
             orderBy: { name: "asc" },
+            include: {
+                cashAdvances: {
+                    where: { status: "UNPAID" }
+                }
+            }
         });
-        return NextResponse.json(employees);
+
+        const employeesWithBalance = employees.map((emp: any) => {
+            const kasbonBal = emp.cashAdvances.reduce((sum: number, ca: any) => sum + ca.amount, 0);
+            return {
+                ...emp,
+                kasbonBal
+            };
+        });
+
+        return NextResponse.json(employeesWithBalance);
     } catch (error) {
         console.error("Error fetching employees:", error);
         return NextResponse.json({ error: "Failed to fetch employees" }, { status: 500 });
@@ -23,9 +37,9 @@ export async function POST(request: Request) {
         }
 
         const employee = await prisma.employee.create({
-            data: { 
-                name, 
-                baseSalary: Number(baseSalary) 
+            data: {
+                name,
+                baseSalary: Number(baseSalary)
             },
         });
         return NextResponse.json(employee, { status: 201 });

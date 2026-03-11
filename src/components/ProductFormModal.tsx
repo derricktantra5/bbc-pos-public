@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export interface ProductFormData {
     id?: string;
@@ -10,6 +11,7 @@ export interface ProductFormData {
     basePrice: number;
     grabMarkup: number;
     imageUrl: string;
+    hasModifiers: boolean;
 }
 
 interface ProductFormModalProps {
@@ -26,30 +28,37 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
         basePrice: 0,
         grabMarkup: 0,
         imageUrl: "",
+        hasModifiers: false,
     });
     const [loading, setLoading] = useState(false);
     const [uploadingImage, setUploadingImage] = useState(false);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         if (initialData) {
             setFormData(initialData);
         } else {
-            setFormData({ name: "", category: "", basePrice: 0, grabMarkup: 0, imageUrl: "" });
+            setFormData({ name: "", category: "", basePrice: 0, grabMarkup: 0, imageUrl: "", hasModifiers: false });
         }
     }, [initialData, isOpen]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({
-            ...prev,
-            [name]: name === "basePrice" || name === "grabMarkup" ? Number(value) : value,
-        }));
+        const { name, value, type } = e.target;
+        if (type === "checkbox") {
+            const checked = (e.target as HTMLInputElement).checked;
+            setFormData(prev => ({ ...prev, [name]: checked }));
+        } else {
+            setFormData(prev => ({
+                ...prev,
+                [name]: name === "basePrice" || name === "grabMarkup" ? Number(value) : value,
+            }));
+        }
     };
 
     const calculateOjolPrice = () => {
         return formData.basePrice + (formData.basePrice * (formData.grabMarkup / 100));
     };
-    
+
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -70,7 +79,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
             setFormData(prev => ({ ...prev, imageUrl: data.url }));
         } catch (error) {
             console.error(error);
-            alert("Error uploading image");
+            showAlert("Error uploading image", { type: "error", title: "Upload Failed" });
         } finally {
             setUploadingImage(false);
         }
@@ -96,7 +105,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
             onClose();
         } catch (error) {
             console.error(error);
-            alert("Error saving product");
+            showAlert("Error saving product", { type: "error", title: "Save Failed" });
         } finally {
             setLoading(false);
         }
@@ -145,6 +154,20 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         </div>
                     )}
 
+                    <div className="flex items-center gap-2 mt-4">
+                        <input
+                            type="checkbox"
+                            id="hasModifiers"
+                            name="hasModifiers"
+                            checked={formData.hasModifiers}
+                            onChange={handleChange}
+                            className="w-4 h-4 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
+                        />
+                        <label htmlFor="hasModifiers" className="text-sm font-semibold text-gray-700">
+                            Require Modifiers (Ice & Sugar level)
+                        </label>
+                    </div>
+
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Product Image (Optional)</label>
                         <div className="flex items-center gap-4">
@@ -152,11 +175,11 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                                 <img src={formData.imageUrl} alt="Preview" className="w-16 h-16 object-cover rounded-lg border border-gray-200" />
                             )}
                             <div className="flex-1">
-                                <input 
-                                    type="file" 
-                                    accept="image/*" 
-                                    onChange={handleImageUpload} 
-                                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-bbc-primary/10 file:text-bbc-primary hover:file:bg-bbc-primary/20 transition-all cursor-pointer" 
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleImageUpload}
+                                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-bbc-primary/10 file:text-bbc-primary hover:file:bg-bbc-primary/20 transition-all cursor-pointer"
                                     disabled={uploadingImage}
                                 />
                                 {uploadingImage && <p className="text-xs text-bbc-primary mt-1">Uploading...</p>}

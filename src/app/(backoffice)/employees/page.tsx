@@ -3,12 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, Users } from "lucide-react";
 import EmployeeFormModal, { EmployeeFormData } from "@/components/EmployeeFormModal";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function EmployeesPage() {
     const [employees, setEmployees] = useState<EmployeeFormData[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<EmployeeFormData | null>(null);
+    const { showConfirm } = useAlert();
 
     const fetchEmployees = async () => {
         setLoading(true);
@@ -22,7 +24,9 @@ export default function EmployeesPage() {
     useEffect(() => { fetchEmployees(); }, []);
 
     const handleDelete = async (id: string | undefined) => {
-        if (!id || !confirm("Delete this employee?")) return;
+        if (!id) return;
+        const confirmed = await showConfirm("Delete this employee?", { destructive: true });
+        if (!confirmed) return;
         await fetch(`/api/employees/${id}`, { method: "DELETE" });
         fetchEmployees();
     };

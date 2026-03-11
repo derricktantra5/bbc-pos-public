@@ -33,20 +33,20 @@
 - [x] UI Backoffice: Cetak Slip Gaji PDF.
 
 ## Phase 5: Smart POS Engine (Device 2 / Tablet)
-- [ ] UI POS: Product Grid (Kiri), Cart (Kanan), Category Tabs (Atas).
-- [ ] Integrasi POS: Memasukkan UI Device 1 (Absensi, Transfer Stok, Opname) ke dalam menu drawer POS.
-- [ ] POS Logic: Cart state management (Tambah/kurang qty, Modifier options).
-- [ ] POS Logic: Smart Loyalty. Modal untuk input No.HP Member -> Hitung Cup otomatis -> Apply Diskon 25%/50%/100%.
-- [ ] POS Logic: Payment Modal (Pilihan Cash, EDC, Grab/Gojek).
-- [ ] POS Logic: Checkout Trigger -> Potong stok di background -> Simpan transaksi.
-- [ ] Cetak Setruk: Konfigurasi print struk via ESC/POS Bluetooth Printer (Capacitor plugin).
-- [ ] UI POS: Laporan Akhir Shift (Rekonsiliasi total Ojol vs Cash).
+- [x] UI POS: Product Grid (Kiri), Cart (Kanan), Category Tabs (Atas).
+- [x] Integrasi POS: Memasukkan UI Device 1 (Absensi, Transfer Stok, Opname) ke dalam menu drawer POS.
+- [x] POS Logic: Cart state management (Tambah/kurang qty, Modifier options).
+- [x] POS Logic: Smart Loyalty. Modal untuk input No.HP Member -> Hitung Cup otomatis -> Apply Diskon 25%/50%/100%.
+- [x] POS Logic: Payment Modal (Pilihan Cash, EDC, Grab/Gojek).
+- [x] POS Logic: Checkout Trigger -> Potong stok di background -> Simpan transaksi.
+- [x] Cetak Setruk: Konfigurasi print struk via ESC/POS Bluetooth Printer (Capacitor plugin).
+- [x] UI POS: Laporan Akhir Shift (Rekonsiliasi total Ojol vs Cash).
 
 ## Phase 6: Finance, Opex, & Reporting (Backoffice)
-- [ ] UI Backoffice: Opex Tracker (Input pengeluaran ke 4 Ledger: HR, MKT, OPS, ASSET).
-- [ ] Laporan: Income Statement (Laba/Rugi Real-time).
-- [ ] Laporan: Cashflow Statement.
-- [ ] Laporan: Laporan Penjualan (Berdasarkan Item, Kategori, Metode Pembayaran).
+- [x] UI Backoffice: Opex Tracker (Input pengeluaran ke 4 Ledger: HR, MKT, OPS, ASSET).
+- [x] Laporan: Income Statement (Laba/Rugi Real-time).
+- [x] Laporan: Cashflow Statement.
+- [x] Laporan: Laporan Penjualan (Berdasarkan Item, Kategori, Metode Pembayaran).
 
 ## Phase 7: Deployment & Capacitor Build
 - [ ] CI/CD Github Actions setup for Hostinger VPS.

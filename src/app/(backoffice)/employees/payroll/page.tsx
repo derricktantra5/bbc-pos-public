@@ -1,18 +1,20 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Printer, FileText } from "lucide-react";
 import { format } from "date-fns";
+import { Plus, Printer, FileText } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function PayrollPage() {
     const [payrolls, setPayrolls] = useState<any[]>([]);
     const [employees, setEmployees] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    
+
     // Form state
     const [isOpen, setIsOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    
+    const { showAlert } = useAlert();
+
     const today = new Date();
     const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
     const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
@@ -46,13 +48,13 @@ export default function PayrollPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(form)
             });
-            
+
             if (res.ok) {
                 setIsOpen(false);
                 fetchData();
             } else {
                 const err = await res.json();
-                alert(`Gagal: ${err.error}`);
+                showAlert(`Gagal: ${err.error}`, { type: "error", title: "Payroll Error" });
             }
         } catch (error) {
             console.error(error);
@@ -65,7 +67,7 @@ export default function PayrollPage() {
         // Implement simple browser print for this page by opening a new window
         const win = window.open("", "_blank");
         if (!win) return;
-        
+
         const html = `
             <html>
             <head>
@@ -121,7 +123,7 @@ export default function PayrollPage() {
             <script>window.print();</script>
             </html>
         `;
-        
+
         win.document.write(html);
         win.document.close();
     };
@@ -208,11 +210,11 @@ export default function PayrollPage() {
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Karyawan</label>
-                                <select 
-                                    required 
+                                <select
+                                    required
                                     className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50"
                                     value={form.employeeId}
-                                    onChange={e => setForm({...form, employeeId: e.target.value})}
+                                    onChange={e => setForm({ ...form, employeeId: e.target.value })}
                                 >
                                     <option value="">Pilih Karyawan...</option>
                                     {employees.map(emp => (
@@ -223,22 +225,22 @@ export default function PayrollPage() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Mulai Periode</label>
-                                    <input 
-                                        type="date" 
-                                        required 
+                                    <input
+                                        type="date"
+                                        required
                                         className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50"
                                         value={form.periodStart}
-                                        onChange={e => setForm({...form, periodStart: e.target.value})}
+                                        onChange={e => setForm({ ...form, periodStart: e.target.value })}
                                     />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Akhir Periode</label>
-                                    <input 
-                                        type="date" 
-                                        required 
+                                    <input
+                                        type="date"
+                                        required
                                         className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50"
                                         value={form.periodEnd}
-                                        onChange={e => setForm({...form, periodEnd: e.target.value})}
+                                        onChange={e => setForm({ ...form, periodEnd: e.target.value })}
                                     />
                                 </div>
                             </div>

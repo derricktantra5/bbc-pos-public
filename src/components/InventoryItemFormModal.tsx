@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export interface InventoryItemFormData {
     id?: string;
@@ -30,6 +31,7 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
         name: "", type: "RAW", unit: "gram", averageCost: 0, minStock: 0
     });
     const [loading, setLoading] = useState(false);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         if (initialData) {
@@ -65,7 +67,7 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
             onSaved();
             onClose();
         } catch {
-            alert("Error saving inventory item");
+            showAlert("Error saving inventory item", { type: "error", title: "Save Failed" });
         } finally {
             setLoading(false);
         }

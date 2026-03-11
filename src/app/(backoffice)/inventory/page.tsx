@@ -3,12 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, FlaskConical } from "lucide-react";
 import InventoryItemFormModal, { InventoryItemFormData } from "@/components/InventoryItemFormModal";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function InventoryPage() {
     const [items, setItems] = useState<InventoryItemFormData[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<InventoryItemFormData | null>(null);
+    const { showConfirm } = useAlert();
 
     const fetchItems = async () => {
         setLoading(true);
@@ -22,7 +24,9 @@ export default function InventoryPage() {
     useEffect(() => { fetchItems(); }, []);
 
     const handleDelete = async (id: string | undefined) => {
-        if (!id || !confirm("Delete this item?")) return;
+        if (!id) return;
+        const confirmed = await showConfirm("Delete this item?", { destructive: true });
+        if (!confirmed) return;
         await fetch(`/api/inventory/${id}`, { method: "DELETE" });
         fetchItems();
     };

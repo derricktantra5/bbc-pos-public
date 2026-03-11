@@ -3,14 +3,16 @@
 import { useState, useEffect } from "react";
 import { Plus, CheckCircle, Clock, PackageSearch } from "lucide-react";
 import PurchaseOrderFormModal from "@/components/PurchaseOrderFormModal";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function PurchaseOrdersPage() {
   const [pos, setPos] = useState<any[]>([]);
   const [locations, setLocations] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const { showAlert, showConfirm } = useAlert();
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -35,7 +37,8 @@ export default function PurchaseOrdersPage() {
   }, []);
 
   const handleReceivePO = async (id: string) => {
-    if (!confirm("Are you sure you want to RECEIVE this PO? This will update inventory stock and recalculate Cost of Goods.")) return;
+    const confirmed = await showConfirm("Are you sure you want to RECEIVE this PO? This will update inventory stock and recalculate Cost of Goods.", { destructive: false, title: "Receive PO" });
+    if (!confirmed) return;
 
     try {
       const res = await fetch(`/api/purchase-orders/${id}`, {
@@ -46,15 +49,15 @@ export default function PurchaseOrdersPage() {
 
       if (!res.ok) {
         const error = await res.json();
-        alert(`Error: ${error.error}`);
+        showAlert(`Error: ${error.error}`, { type: "error" });
         return;
       }
-      
-      alert("Purchase Order marked as COMPLETED. Inventory has been updated.");
+
+      showAlert("Purchase Order marked as COMPLETED. Inventory has been updated.", { type: "success" });
       fetchData();
     } catch (error) {
       console.error(error);
-      alert("An unexpected error occurred.");
+      showAlert("An unexpected error occurred.", { type: "error" });
     }
   };
 
@@ -113,13 +116,13 @@ export default function PurchaseOrdersPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${po.status === 'COMPLETED' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                      {po.status === 'COMPLETED' ? <CheckCircle className="w-3 h-3 mr-1 self-center" /> : <Clock className="w-3 h-3 mr-1 self-center" />} 
+                      {po.status === 'COMPLETED' ? <CheckCircle className="w-3 h-3 mr-1 self-center" /> : <Clock className="w-3 h-3 mr-1 self-center" />}
                       {po.status}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     {po.status === "PENDING" && (
-                      <button 
+                      <button
                         onClick={() => handleReceivePO(po.id)}
                         className="text-blue-600 hover:text-blue-900 bg-blue-50 px-3 py-1 rounded"
                       >

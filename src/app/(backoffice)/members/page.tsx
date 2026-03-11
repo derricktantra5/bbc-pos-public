@@ -3,12 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Edit2, Trash2, Award } from "lucide-react";
 import MemberFormModal, { MemberFormData } from "@/components/MemberFormModal";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function MembersPage() {
     const [members, setMembers] = useState<MemberFormData[]>([]);
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<MemberFormData | null>(null);
+    const { showConfirm } = useAlert();
 
     const fetchMembers = async () => {
         setLoading(true);
@@ -22,7 +24,9 @@ export default function MembersPage() {
     useEffect(() => { fetchMembers(); }, []);
 
     const handleDelete = async (id: string | undefined) => {
-        if (!id || !confirm("Delete this member? Loyalty data will be lost.")) return;
+        if (!id) return;
+        const confirmed = await showConfirm("Delete this member? Loyalty data will be lost.", { destructive: true });
+        if (!confirmed) return;
         await fetch(`/api/members/${id}`, { method: "DELETE" });
         fetchMembers();
     };

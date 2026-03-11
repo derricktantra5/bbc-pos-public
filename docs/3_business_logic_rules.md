@@ -2,8 +2,8 @@
 // AI INSTRUCTION: Follow these calculation rules strictly. Do not invent custom accounting formulas.
 
 ## 1. Smart Ojol Pricing & Transaction
-- **Input:** Cashier inputs the GROSS amount displayed on the Grab/Gojek customer app.
-- **Backend Sync:** The `Product.grab_markup` is only used to display guidelines in Backoffice (e.g., "Harga Jual: 20k, Pasang di Grab: 25k").
+- **Input & Calculation:** When payment method is GRABFOOD or GOFOOD, the system automatically recalculates the total gross based on the `Product.grab_markup` percentage set in the Backoffice.
+- **Backend Sync:** The exact marked-up value is snapshotted into the transaction items.
 - **Reporting:** When filtering `payment_method == GRABFOOD`, Backoffice calculates Platform Fee (e.g., 20%) as an Operational Expense, leaving the Net Sales accurate.
 
 ## 2. Inventory Deduction (Multi-Level / Batch)
@@ -24,3 +24,7 @@
 ## 5. Stock Audit (Opname) & Alerts
 - **Stock Opname:** Replaces the system quantity with the physical quantity input by the employee and logs the absolute difference (`difference = physicalQty - systemQty`). 
 - **Fonnte WhatsApp Alerts:** Fired asynchronously `sendWhatsappMessage` in the background when any action (Opname, Transfer deduction) causes an item's current stock to fall below its `minStock` threshold.
+
+## 6. Smart Loyalty
+- **Cup Count:** Automatically increments per cup of Coffee/Non-Coffee purchased when a transaction is linked to a Member's Phone Number (`memberId`).
+- **Discounts:** UI handles prompting cashiers when cup thresholds are met (e.g. Free Cup). The backend treats this as a standard transaction where `Transaction.totalGross` is naturally lower due to the applied discount on the cashier's end before submitting.

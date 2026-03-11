@@ -3,19 +3,21 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, Save, Plus, Trash2, GitCompareArrows } from "lucide-react";
 import Link from "next/link";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function StockTransferPage() {
   const [locations, setLocations] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
-  
+
   const [fromLocationId, setFromLocationId] = useState("");
   const [toLocationId, setToLocationId] = useState("");
   const [items, setItems] = useState<any[]>([{ inventoryItemId: "", quantity: 1 }]);
-  
+
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"request" | "list">("list"); // toggle between view list & request
+  const { showAlert, showConfirm } = useAlert();
 
   const fetchData = async () => {
     try {
@@ -57,7 +59,7 @@ export default function StockTransferPage() {
 
     try {
       if (fromLocationId === toLocationId) throw new Error("Source and Destination must be different.");
-      
+
       const res = await fetch("/api/inventory/transfers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -73,7 +75,7 @@ export default function StockTransferPage() {
         throw new Error(data.error || "Failed to request transfer");
       }
 
-      alert("Transfer request submitted successfully!");
+      showAlert("Transfer request submitted successfully!", { type: "success" });
       setMode("list");
       setFromLocationId("");
       setToLocationId("");
@@ -88,7 +90,8 @@ export default function StockTransferPage() {
   };
 
   const handleReceive = async (id: string) => {
-    if (!confirm("Are you sure you have received these items? This will adjust the stock physically.")) return;
+    const confirmed = await showConfirm("Are you sure you have received these items? This will adjust the stock physically.", { destructive: false, title: "Receive Transfer" });
+    if (!confirmed) return;
 
     try {
       const res = await fetch(`/api/inventory/transfers/${id}`, {
@@ -102,11 +105,11 @@ export default function StockTransferPage() {
         throw new Error(data.error || "Failed to receive transfer");
       }
 
-      alert("Items received and stocks updated!");
+      showAlert("Items received and stocks updated!", { type: "success" });
       fetchData();
     } catch (err: unknown) {
       const e = err as Error;
-      alert(`Error: ${e.message}`);
+      showAlert(`Error: ${e.message}`, { type: "error" });
     }
   };
 
@@ -123,13 +126,13 @@ export default function StockTransferPage() {
       </header>
 
       <div className="flex bg-gray-100 p-2 shrink-0">
-        <button 
+        <button
           onClick={() => setMode("list")}
           className={`flex-1 py-2 text-sm font-bold text-center rounded-lg transition-colors ${mode === 'list' ? 'bg-white shadow text-bbc-primary' : 'text-gray-500 hover:bg-gray-200'}`}
         >
           Transfer List
         </button>
-        <button 
+        <button
           onClick={() => setMode("request")}
           className={`flex-1 py-2 text-sm font-bold text-center rounded-lg transition-colors ${mode === 'request' ? 'bg-white shadow text-bbc-primary' : 'text-gray-500 hover:bg-gray-200'}`}
         >
@@ -141,7 +144,7 @@ export default function StockTransferPage() {
         {mode === "request" ? (
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && <div className="bg-red-100 text-red-700 p-3 rounded-lg text-sm">{error}</div>}
-            
+
             <div className="bg-white p-4 rounded-xl border shadow-sm space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">From Location</label>
@@ -172,7 +175,7 @@ export default function StockTransferPage() {
                         <option value="">Select item...</option>
                         {inventoryItems.map(inv => <option key={inv.id} value={inv.id}>{inv.name}</option>)}
                       </select>
-                      <button type="button" onClick={() => handleRemoveItem(idx)} disabled={items.length === 1} className="ml-2 text-red-500 p-2 disabled:opacity-50"><Trash2 className="w-4 h-4"/></button>
+                      <button type="button" onClick={() => handleRemoveItem(idx)} disabled={items.length === 1} className="ml-2 text-red-500 p-2 disabled:opacity-50"><Trash2 className="w-4 h-4" /></button>
                     </div>
                     <input type="number" min="0.1" step="0.1" required placeholder="Quantity" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", e.target.value)} className="w-full border p-2 rounded-md text-sm bg-white" />
                   </div>
@@ -203,7 +206,7 @@ export default function StockTransferPage() {
                       {transfer.status}
                     </span>
                   </div>
-                  
+
                   <div className="bg-gray-50 rounded-lg p-3 space-y-1 mb-3">
                     {transfer.items.map((item: any) => (
                       <div key={item.id} className="text-xs flex justify-between">

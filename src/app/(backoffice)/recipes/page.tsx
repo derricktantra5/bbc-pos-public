@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2, ChefHat, Save } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 interface Product {
     id: string;
@@ -32,6 +33,7 @@ export default function RecipesPage() {
     const [rows, setRows] = useState<RecipeRow[]>([]);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         fetch("/api/products").then(r => r.json()).then(setProducts);
@@ -67,9 +69,15 @@ export default function RecipesPage() {
     };
 
     const saveRecipe = async () => {
-        if (!selectedProductId) return alert("Please select a product first");
+        if (!selectedProductId) {
+            showAlert("Please select a product first", { type: "warning" });
+            return;
+        }
         const validRows = rows.filter(r => r.inventoryItemId && r.quantityNeeded > 0);
-        if (validRows.length === 0) return alert("Add at least one ingredient");
+        if (validRows.length === 0) {
+            showAlert("Add at least one ingredient", { type: "warning" });
+            return;
+        }
         setSaving(true);
         try {
             const res = await fetch(`/api/recipes/${selectedProductId}`, {
@@ -78,8 +86,12 @@ export default function RecipesPage() {
                 body: JSON.stringify({ ingredients: validRows }),
             });
             if (!res.ok) throw new Error("Failed");
-            alert("Recipe saved successfully!");
-        } catch { alert("Error saving recipe"); } finally { setSaving(false); }
+            showAlert("Recipe saved successfully!", { type: "success" });
+        } catch {
+            showAlert("Error saving recipe", { type: "error" });
+        } finally {
+            setSaving(false);
+        }
     };
 
     const getUnit = (itemId: string) => inventoryItems.find(i => i.id === itemId)?.unit || "—";
