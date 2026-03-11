@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+
+export const dynamic = 'force-dynamic';
 import { startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
 
 export async function GET(request: Request) {
