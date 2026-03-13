@@ -17,13 +17,14 @@ Sistem ini diakses melalui 3 antarmuka (device) yang berbeda namun menggunakan s
   3. **Batch Production:** Mencatat pembuatan barang setengah jadi (contoh: Pembuatan 1 Liter Foam yang memotong stok susu/gula).
 
 ### Device 2: POS (Tablet Android via Capacitor)
-- **Target User:** Kasir Cafe.
+- **Target User:** Kasir Cafe (Barista merangkap Kasir - Lean Operation).
+- **Payment Strategy:** 100% Cashless (Pay-at-order). Tidak ada laci uang tunai, transaksi hanya EDC, QRIS, dan OTA (Gojek/Grab).
 - **UI Constraint:** Tablet Landscape, responsif, cart di sisi kanan, product grid di kiri.
 - **Fitur Spesifik:**
   1. **Core POS:** Transaksi penjualan, manajemen Cart, Modifier/Variant (Es, Gula, Susu), Diskon, Pajak.
   2. **Smart Ojol (Grab/Gojek):** Menerima input "Harga Kotor" (Gross Price) aplikasi, namun sistem mencatat *markup* otomatis untuk rekonsiliasi.
   3. **Smart Loyalty:** Scan QR Member -> Otomatis hitung Cup -> Terapkan diskon bertingkat (Cup 3: 25%, Cup 7: 50%, Cup 10: Gratis).
-  4. **Laporan Harian (Shift):** Cetak laporan shift kasir (Total Cash, EDC, QRIS, GrabFood).
+  4. **Laporan Harian (Shift):** Digital Shift Module. Cetak laporan shift kasir (Total EDC, QRIS, OTA) tanpa hitung uang fisik. Otomatis terpetakan ke lokasi.
   5. **Integrasi Device 1:** SELURUH fitur di "Device 1" (Absensi, Stock Opname, Stock Transfer) HARUS ADA dan bisa diakses dari aplikasi POS ini melalui tab/menu khusus.
 
 ### Device 3: Backoffice Dashboard (Web Desktop)

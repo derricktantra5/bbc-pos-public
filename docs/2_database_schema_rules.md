@@ -449,3 +449,11 @@ model Payroll {
 
   @@map("payrolls")
 }
+
+
+## 7. SCHEMA EXPANSIONS (PHASE 7)
+- **Product:** Tambahkan kolom `description` (untuk ekspor menu Ojol CSV).
+- **InventoryItem:** Tambahkan `defaultSource` (Internal vs External) untuk rute Supply Chain PO otomatis.
+- **ModifierOption:** Harus tertaut ke `InventoryItem` (agar ekstra sirup otomatis potong HPP & stok).
+- **Promo & Tax:** Entitas baru di DB dengan Scope (Global, Category, Item) dan Tipe Diskon (Rp / %).
+- **Ledger & COA:** Akun-akun terstruktur (Operational, Marketing, HR, Asset). Semua PO (Penerimaan Hutang) dan Checkout POS wajib nge-jurnal (Double-entry).

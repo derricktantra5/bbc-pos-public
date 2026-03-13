@@ -31,3 +31,13 @@
 ## 6. Smart Loyalty
 - **Cup Count:** Automatically increments per cup of Coffee/Non-Coffee purchased.
 - **Discounts:** UI handles prompting cashiers when cup thresholds are met (e.g. Free Cup). The backend treats this as a standard transaction where `Transaction.totalGross` is natively lower due to applied discount on frontend.
+
+
+## 9. REFUND & CASHLESS POLICY
+- **100% Cashless:** Cafe tidak menerima uang tunai. Tidak ada laci kas. Tutup shift otomatis rekap dari bank/EDC/QRIS.
+- **Refund/Void:** Pembatalan struk wajib mengisi string "Alasan Batal". Sistem akan otomatis membalikkan (rollback) stok ke gudang asal dan membalikkan jurnal di buku besar.
+
+
+## 10. ADVANCED SUPPLY CHAIN LOGIC
+- **PO Partial Receiving:** Kalkulasi Harga Rata-Rata (*Moving Average Cost*) di gudang HANYA berubah tepat pada saat fisik barang datang (Receive), dan hanya sebesar jumlah yang datang, BUKAN saat dokumen PO pertama dicetak.
+- **PO Auto-Journal:** Ketika barang datang dan di-*Receive*, mesin otomatis membuat entri Jurnal (Debit: Asset Inventory Gudang, Kredit: Accounts Payable / Cash).

@@ -9,18 +9,53 @@
 - [x] Phase 6: Finance & Reporting (Opex, 3 Statements, Sales Report).
 
 ## Phase 7: System Perfection, Supply Chain & Master Data Expansion
+
+**7.1 Database & Master Data**
 - [x] DB & Setup: Migrate new schema (Location, Suppliers, COA, Category, Modifiers, AP, Ledger).
-- [x] Master Data 1: UI CRUD Chart of Accounts (Operational, Marketing, HR, Asset) & Master Locations (+ Lat/Lng).
-- [x] Master Data 2: UI CRUD Suppliers, Categories, Promo, Tax, Modifiers, Variants.
-- [x] Core Form Changes: Product Form (gojekPrice, grabPrice, linked categories/modifiers). Inventory Form (type: INGREDIENT, SUPPLY, DIRECT_SELL, fixedCogs).
-- [ ] Core Engine Adaptations: Update POS Checkout to log Ojol prices + fixedCogs (not just averageCost) and hook daily checkout logic into the exact double-entry `Ledger` mapped to newly made `COA` system. 
-- [x] Global Enhancement: Input Search, & CSV Export feature in ALL tables. (Date Filter & Import pending)
-- [ ] Advanced Supply Chain: PO with partial receive, mapping to AP (Accounts Payable), and specific supplier/gudang order routing.
-- [ ] Advanced Finance: Accounts Payable UI (Pay debts). UI Cash Withdrawals (Dividends, Non-barista payroll).
-- [ ] Stock Engine: Re-wire Opname & Transfer to log into StockMovementLedger. Map Opname loss strictly to Waste Expense.
-- [ ] Fast Opname Mobile: View Expected Stock with a Match/Sesuai button.
-- [ ] Smart Transfer Mobile: Auto-default location based on current POS, 1-click order items under buffer.
-- [ ] POS V2: Smart Modal (Select Variants/Modifiers upon click). Digital Shift Module (Open/Close exact). Refund/Void transaction logging.
+- [ ] Schema Polish: Add `description` to Product schema. 
+- [ ] COA Seeding: Inject strict Accounts: 
+    - **Operational**: Maintenance, Transportation, Electricity, IPL, Store Supplies, Bank Administration, PB1, Tax, Water Expense, Ice Expense, Subscriptions, Rent Expenses, Other Expenses, R&D, Office Supplies.
+    - **Marketing**: Ads, KOL, Printing Promotion, Decoration Expense, Marketing Item.
+    - **HR**: Gaji Karyawan, Job Hiring, Employee Treats, Employee Uniform, Kasbon, Devidend.
+    - **Assets**: Inventory, Equipment & Supplies, IQOS, Packaging, Asset, Refund, Koto Koto.
+- [x] Master Data 1: UI CRUD Chart of Accounts & Master Locations (+ Lat/Lng).
+- [x] Master Data 2: UI CRUD Suppliers, Categories (Dropdown style), Promo, Tax, Modifiers, Variants.
+- [ ] Master Data 3 (Detailed Links): Link individual `ModifierOptions` strictly to `InventoryItem` (so an "Extra Shot" correctly deducts 18g coffee beans). Add `Default Source` (Internal vs External Supplier) to Inventory items.
+- [ ] Master Data 4 (Asset & Capital): Create specialized Asset tracking UI linking Physical/Non-Physical assets to the Ledger, including an "Initial Capital (Modal Awal)" entry mechanism.
+- [x] Core Form Changes: Product Form (gojekPrice, grabPrice). Inventory Form (type: INGREDIENT, SUPPLY, DIRECT_SELL, fixedCogs).
+
+**7.2 Global Backoffice UI & Dashboard**
+- [x] Global Enhancement: Input Search, & CSV Export feature in ALL tables.
+- [ ] Global Enhancement: Date Filters, Status Filters, & CSV **Import/Upload** for Data Tables (Bulk upload/Ojol CSV Generator with product descriptions).
+- [ ] UI Responsiveness: Fix sidebar and tables to render perfectly on mobile browser (Backoffice on-the-go).
+- [ ] Dashboard Upgrade: Implement Recharts/Chart.js. Add Heatmap (busiest hours), Top 5 items, and Total Asset Warehouse Value.
+
+**7.3 Core Engine Adaptations & Advanced Finance**
+- [ ] Core Engine (POS): Log explicit Ojol prices + fixedCogs. Replace 11% Tax with dynamic DB `Tax`. Calculate Modifier Add-on prices & COGS.
+- [ ] Core Engine (Promo Engine): Establish strict discount types (Percentage vs Flat Rupiah) and scope (Global vs Per-Item vs Category).
+- [ ] Core Engine (Finance Sync): Fix underlying query bug so Total Payment Method Nominal vs Output Sales sync exactly 100% without duplicates.
+- [ ] Ledger Integration: Hook daily POS checkout logic to exact double-entry `Ledger` (Debit Cash/Bank, Credit Sales/Tax Revenue).
+- [ ] Backoffice Reports: Update Income Statement, Cashflow, and Balance sheet to parse purely from the Ledger. Add PDF/CSV Export buttons for these.
+- [ ] Advanced Finance (AP): Accounts Payable UI module (Hutang Supplier) to track and pay PO debt.
+- [ ] Advanced Finance (Withdawals): UI Cash Withdrawals (Dividends/Prive, Non-Barista Payroll, manual OPEX) linking directly to Ledger.
+- [ ] HR Polish: Employee Allowances (Tunjangan). Export Payslip dynamically to visually-pleasing Image/PDF format.
+
+**7.4 Advanced Supply Chain & Stock Ledger**
+- [ ] Purchase Orders: Support Partial Receiving (Surat Jalan/Receive partial).
+- [ ] PO Accounting: Recalculate *Moving Average Cost* EXACTLY at the moment partial physical goods arrive, NOT when PO is created.
+- [ ] PO Auto-Journal: Auto-generate Ledger entries on PO Receipt (Debit Inventory Asset, Credit AP Hutang / Cash).
+- [ ] Stock Engine: Re-wire Opname & Transfer to log into new `StockMovementLedger`. Map Opname loss strictly to an automated `Waste Expense` Ledger entry.
+
+**7.5 POS V2 & Hybrid Mobile Tools**
+- [ ] UI/UX Routing: Establish "Dual Flow". Allow POS-integrated view inside the Tablet, vs Standalone App view route for Mobile Users.
+- [ ] POS V2: Smart Modal (Select Variants/Modifiers/Promos upon product click).
+- [ ] POS V2: Print Settings configuration (Logo, Header, Footer) customizable inside POS.
+- [ ] POS V2: Refund & Void transaction logging (Requires "Alasan Batal" string, rolls back stock, dedicated backoffice report).
+- [ ] POS V2: Enforce 100% Cashless & Pay-at-order restrictions (Strip legacy cash handling/open-tabs elements to fit leaner Barista/Cashier flow).
+- [ ] POS V2: Digital Shift Module. Opens/Closes shift mapping to Location. Auto-recaps QRIS, EDC, and OTA so handing over shifts skips physical counting.
+- [ ] Hybrid Tools: Fast Opname. Show "Expected Stock" column + `<Sesuai>` quick-match button. Inputting discrepancy auto-files as Waste.
+- [ ] Hybrid Tools: Batch Production. Add multiplier input (e.g. "Brew Sirup x5" cuts ingredient stock x5 instantly).
+- [ ] Hybrid Tools: Smart Transfer. Auto-detect requesting branch from current POS. "1-Click order items under buffer".
 
 ## Phase 8: Ecosystem Integration (Membership)
 - [ ] Setup membership architecture based on external source code.
