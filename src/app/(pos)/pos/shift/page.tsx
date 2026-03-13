@@ -74,7 +74,7 @@ export default function ShiftReportPage() {
                         </div>
                     </div>
                     <div className="flex gap-3">
-                        <button onClick={fetchReport} className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 font-bold shadow-sm transition-all text-sm">
+                        <button onClick={fetchReport} className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-white/60 font-bold shadow-sm transition-all text-sm">
                             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
                         </button>
                         <button onClick={handlePrint} className="flex items-center gap-2 px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 font-bold shadow-sm transition-all text-sm">
@@ -137,25 +137,25 @@ export default function ShiftReportPage() {
                                 </h3>
                             </div>
                             <div className="p-0">
-                                <table className="w-full text-left">
+                                <table className="w-full text-left border-collapse">
                                     <tbody className="divide-y divide-gray-100 print:divide-black">
-                                        <tr className="hover:bg-gray-50">
+                                        <tr className="hover:bg-white/60">
                                             <td className="px-6 py-4 font-semibold text-gray-700">Cash</td>
                                             <td className="px-6 py-4 text-right font-bold text-gray-900">Rp {(report.breakdown?.CASH || 0).toLocaleString("id-ID")}</td>
                                         </tr>
-                                        <tr className="hover:bg-gray-50">
+                                        <tr className="hover:bg-white/60">
                                             <td className="px-6 py-4 font-semibold text-gray-700">EDC (Card)</td>
                                             <td className="px-6 py-4 text-right font-bold text-gray-900">Rp {(report.breakdown?.EDC || 0).toLocaleString("id-ID")}</td>
                                         </tr>
-                                        <tr className="hover:bg-gray-50">
+                                        <tr className="hover:bg-white/60">
                                             <td className="px-6 py-4 font-semibold text-gray-700">QRIS</td>
                                             <td className="px-6 py-4 text-right font-bold text-gray-900">Rp {(report.breakdown?.QRIS || 0).toLocaleString("id-ID")}</td>
                                         </tr>
-                                        <tr className="hover:bg-gray-50">
+                                        <tr className="hover:bg-white/60">
                                             <td className="px-6 py-4 font-semibold text-gray-700">GrabFood</td>
                                             <td className="px-6 py-4 text-right font-bold text-gray-900">Rp {(report.breakdown?.GRABFOOD || 0).toLocaleString("id-ID")}</td>
                                         </tr>
-                                        <tr className="hover:bg-gray-50">
+                                        <tr className="hover:bg-white/60">
                                             <td className="px-6 py-4 font-semibold text-gray-700">GoFood</td>
                                             <td className="px-6 py-4 text-right font-bold text-gray-900">Rp {(report.breakdown?.GOFOOD || 0).toLocaleString("id-ID")}</td>
                                         </tr>

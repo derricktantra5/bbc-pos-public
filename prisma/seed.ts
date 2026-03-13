@@ -6,6 +6,15 @@ const prisma = new PrismaClient();
 async function main() {
     console.log("Start seeding...");
 
+    // 0. Clean DB Helper (Optional, useful during testing)
+    // await prisma.recipeDetail.deleteMany();
+    // await prisma.product.deleteMany();
+    // await prisma.category.deleteMany();
+    // await prisma.stock.deleteMany();
+    // await prisma.inventoryItem.deleteMany();
+    // await prisma.employee.deleteMany();
+    // await prisma.location.deleteMany();
+
     // 1. Create Locations (Cafe & Warehouse)
     const gudangUtama = await prisma.location.create({
         data: {
@@ -18,6 +27,8 @@ async function main() {
         data: {
             name: "BBC Cafe Serpong",
             type: "CAFE",
+            latitude: -6.29054877320715,
+            longitude: 106.63303639560576,
         },
     });
     console.log("Locations seeded.");
@@ -27,6 +38,7 @@ async function main() {
         data: {
             name: "Admin Finance",
             baseSalary: 5000000,
+            pin: "1234"
         },
     });
 
@@ -34,6 +46,7 @@ async function main() {
         data: {
             name: "Budi Barista",
             baseSalary: 3500000,
+            pin: "5678"
         },
     });
     console.log("Employees seeded.");
@@ -42,7 +55,7 @@ async function main() {
     const freshMilk = await prisma.inventoryItem.create({
         data: {
             name: "Fresh Milk Diamond",
-            type: "RAW",
+            type: "INGREDIENT",
             unit: "ml",
             averageCost: 15, // Rp 15 per ml
         },
@@ -51,7 +64,7 @@ async function main() {
     const liquidSugar = await prisma.inventoryItem.create({
         data: {
             name: "Liquid Sugar",
-            type: "RAW",
+            type: "INGREDIENT",
             unit: "ml",
             averageCost: 10,
         },
@@ -60,7 +73,7 @@ async function main() {
     const espressoShot = await prisma.inventoryItem.create({
         data: {
             name: "Espresso Shot",
-            type: "RAW",
+            type: "INGREDIENT", // Changed from RAW to INGREDIENT to match phase 7
             unit: "ml",
             averageCost: 50,
         },
@@ -69,7 +82,7 @@ async function main() {
     const macchiatoFoam = await prisma.inventoryItem.create({
         data: {
             name: "Macchiato Foam",
-            type: "SEMI_FINISHED",
+            type: "INGREDIENT", // Changed from SEMI_FINISHED to INGREDIENT
             unit: "ml",
             averageCost: 20, // (Milk + Sugar cost average)
         },
@@ -114,13 +127,18 @@ async function main() {
     });
     console.log("Initial Stocks seeded.");
 
-    // 5. Create Products & Recipes
+    // 5. Create Categories & Products & Recipes
+    const coffeeCategory = await prisma.category.create({
+        data: { name: "Coffee" }
+    });
+
     const icedKopiSusu = await prisma.product.create({
         data: {
             name: "Iced Kopi Susu Aren",
-            category: "Coffee",
+            categoryId: coffeeCategory.id,
             basePrice: 20000,
-            grabMarkup: 5000, // Price on Grab is 25000
+            gojekPrice: 25000,
+            grabPrice: 25000, // Replaced grabMarkup
         },
     });
 
@@ -148,9 +166,10 @@ async function main() {
     const macchiatoDrink = await prisma.product.create({
         data: {
             name: "Caramel Macchiato",
-            category: "Coffee",
+            categoryId: coffeeCategory.id,
             basePrice: 25000,
-            grabMarkup: 6000, // Price on Grab is 31000
+            gojekPrice: 31000,
+            grabPrice: 31000,
         },
     });
 
@@ -169,12 +188,28 @@ async function main() {
             },
             {
                 productId: macchiatoDrink.id,
-                inventoryItemId: macchiatoFoam.id, // Uses Semi-Finished
+                inventoryItemId: macchiatoFoam.id, 
                 quantityNeeded: 50,
             },
         ],
     });
     console.log("Products and Recipes seeded.");
+
+    // 6. Create Default Chart of Accounts (COA)
+    await prisma.chartOfAccount.createMany({
+      data: [
+        { code: "OP-01", name: "Listrik & Air", ledgerGroup: "OPERATIONAL" },
+        { code: "OP-02", name: "Sewa Tempat", ledgerGroup: "OPERATIONAL" },
+        { code: "OP-03", name: "Internet & Telp", ledgerGroup: "OPERATIONAL" },
+        { code: "MK-01", name: "Iklan Sosmed", ledgerGroup: "MARKETING" },
+        { code: "MK-02", name: "Cetak Banner", ledgerGroup: "MARKETING" },
+        { code: "HR-01", name: "Gaji Karyawan", ledgerGroup: "HR" },
+        { code: "HR-02", name: "Uang Makan", ledgerGroup: "HR" },
+        { code: "AS-01", name: "Peralatan Mesin", ledgerGroup: "ASSET" },
+        { code: "AS-02", name: "Renovasi", ledgerGroup: "ASSET" },
+      ]
+    });
+    console.log("COA seeded.");
 
     console.log("Seeding finished.");
 }

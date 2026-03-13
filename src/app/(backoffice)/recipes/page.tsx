@@ -7,7 +7,7 @@ import { useAlert } from "@/components/ui/AlertContext";
 interface Product {
     id: string;
     name: string;
-    category: string;
+    category?: { name: string, id: string } | string | null;
 }
 
 interface InventoryItem {
@@ -98,7 +98,7 @@ export default function RecipesPage() {
 
     return (
         <div className="space-y-6">
-            <header className="flex justify-between items-center">
+            <div className="flex justify-between items-center">
                 <div>
                     <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Recipe Builder</h1>
                     <p className="text-gray-600 mt-1">Link products to their raw ingredients (Bill of Materials).</p>
@@ -107,7 +107,7 @@ export default function RecipesPage() {
                     <Save className="w-5 h-5" />
                     {saving ? "Saving..." : "Save Recipe"}
                 </button>
-            </header>
+            </div>
 
             {/* Product Selector */}
             <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 p-6">
@@ -115,17 +115,17 @@ export default function RecipesPage() {
                 <select value={selectedProductId} onChange={handleProductChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary">
                     <option value="">— Choose a product —</option>
                     {products.map(p => (
-                        <option key={p.id} value={p.id}>{p.name} ({p.category})</option>
+                        <option key={p.id} value={p.id}>{p.name} ({typeof p.category === 'string' ? p.category : (p.category?.name || 'Uncategorized')})</option>
                     ))}
                 </select>
             </div>
 
             {/* Ingredient Rows */}
             {selectedProductId && (
-                <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 overflow-hidden">
+                <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
                     <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                         <h2 className="font-bold text-gray-800">Ingredients</h2>
-                        <button onClick={addRow} className="flex items-center gap-2 px-3 py-1.5 text-sm bg-white border border-gray-300 text-gray-700 rounded-lg font-bold shadow-sm hover:bg-gray-50 active:scale-95 transition-all duration-150">
+                        <button onClick={addRow} className="flex items-center gap-2 px-3 py-1.5 text-sm bg-white border border-gray-300 text-gray-700 rounded-lg font-bold shadow-sm hover:bg-white/60 active:scale-95 transition-all duration-150">
                             <Plus className="w-4 h-4" /> Add Ingredient
                         </button>
                     </div>
@@ -142,16 +142,16 @@ export default function RecipesPage() {
                         <div className="overflow-x-auto">
                             <table className="w-full border-collapse">
                                 <thead>
-                                    <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                    <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
                                         <th className="px-6 py-3 text-left font-semibold">Ingredient</th>
                                         <th className="px-6 py-3 text-left font-semibold w-40">Quantity</th>
                                         <th className="px-6 py-3 text-left font-semibold w-24">Unit</th>
                                         <th className="px-4 py-3 w-12"></th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-100">
+                                <tbody className="divide-y divide-gray-200/50">
                                     {rows.map((row, index) => (
-                                        <tr key={index}>
+                                        <tr key={index} className="hover:bg-white/60 transition-colors">
                                             <td className="px-6 py-3">
                                                 <select value={row.inventoryItemId} onChange={(e) => updateRow(index, "inventoryItemId", e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary">
                                                     <option value="">— Select item —</option>

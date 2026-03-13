@@ -1,0 +1,142 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import ModifierFormModal from "@/components/ModifierFormModal";
+import { SlidersHorizontal } from "lucide-react";
+
+export default function ModifiersPage() {
+  const [modifiers, setModifiers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<any>(null);
+
+  const fetchModifiers = async () => {
+    try {
+      const res = await fetch("/api/modifiers");
+      const data = await res.json();
+      setModifiers(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchModifiers();
+  }, []);
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete modifier: ${name}?`)) return;
+
+    try {
+      const res = await fetch(`/api/modifiers/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+      fetchModifiers();
+    } catch (err) {
+      alert("Failed to delete modifier");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Product Modifiers</h1>
+          <p className="text-gray-600 mt-1">Dynamic addons like Sugar Level, Ice, Extra Shots</p>
+        </div>
+        <button
+          onClick={() => {
+            setEditingItem(null);
+            setIsModalOpen(true);
+          }}
+          className="bg-bbc-primary text-white px-4 py-2 rounded-lg shadow-md active:scale-95 transition-all duration-150 transition-colors font-medium flex items-center gap-2"
+        >
+          <span>+ Add Modifier</span>
+        </button>
+      </div>
+
+      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-gray-500">Loading...</div>
+        ) : (
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
+                <th className="px-6 py-4 font-semibold">Modifier Group</th>
+                <th className="px-6 py-4 font-semibold">Options configured</th>
+                <th className="px-6 py-4 font-semibold">Price Impact</th>
+                <th className="px-6 py-4 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200/50">
+              {modifiers.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                    No modifiers found. Create some to add customization to products.
+                  </td>
+                </tr>
+              ) : (
+                modifiers.map((item) => {
+                  let parsed = [];
+                  try { parsed = JSON.parse(item.options); } catch (e) {}
+
+                  return (
+                    <tr key={item.id} className="hover:bg-white/60 transition-colors">
+                      <td className="px-6 py-4 font-medium text-gray-800">
+                        <div className="flex items-center gap-2">
+                            <SlidersHorizontal className="w-4 h-4 text-gray-400" />
+                            {item.name}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-gray-600">
+                        <div className="flex flex-wrap gap-1">
+                            {parsed.map((opt: string, i: number) => (
+                                <span key={i} className="px-2 py-0.5 bg-gray-100 border border-gray-200 rounded text-xs">
+                                    {opt}
+                                </span>
+                            ))}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        {item.priceDelta > 0 ? (
+                            <span className="text-green-600 font-medium">+ Rp {item.priceDelta.toLocaleString()}</span>
+                        ) : (
+                            <span className="text-gray-400">Fixed</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right space-x-3">
+                        <button
+                          onClick={() => {
+                            setEditingItem(item);
+                            setIsModalOpen(true);
+                          }}
+                          className="text-bbc-primary hover:text-bbc-primary/80 font-medium"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(item.id, item.name)}
+                          className="text-red-600 hover:text-red-800 font-medium"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <ModifierFormModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={fetchModifiers}
+        initialData={editingItem}
+      />
+    </div>
+  );
+}

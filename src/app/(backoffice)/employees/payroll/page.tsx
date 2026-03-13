@@ -130,20 +130,20 @@ export default function PayrollPage() {
 
     return (
         <div className="space-y-6">
-            <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                 <div className="flex items-center gap-4">
                     <div className="p-3 bg-bbc-primary/10 text-bbc-primary rounded-xl">
                         <FileText className="w-8 h-8" />
                     </div>
                     <div>
                         <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Payroll Generator</h1>
-                        <p className="text-gray-500 text-sm">Hitung & cetak slip gaji otomatis</p>
+                        <p className="text-gray-600 mt-1">Hitung & cetak slip gaji otomatis</p>
                     </div>
                 </div>
                 <button onClick={() => setIsOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 active:scale-95 transition-all">
                     <Plus className="w-5 h-5" /> Generate Gaji
                 </button>
-            </header>
+            </div>
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                 {loading ? (
@@ -165,9 +165,9 @@ export default function PayrollPage() {
                                 <th className="px-6 py-4 text-center font-semibold">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-gray-200/50">
                             {payrolls.map((pr) => (
-                                <tr key={pr.id} className="hover:bg-gray-50/50 transition-colors">
+                                <tr key={pr.id} className="hover:bg-white/60 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         {format(new Date(pr.date || pr.createdAt), "dd MMM yyyy")}
                                     </td>
@@ -205,7 +205,7 @@ export default function PayrollPage() {
                             <h2 className="text-xl font-bold text-bbc-primary">Generate Gaji Baru</h2>
                         </div>
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                            <div className="bg-blue-50 text-blue-800 p-3 rounded-xl text-sm mb-4">
+                            <div className="bg-bbc-primary/10 text-blue-800 p-3 rounded-xl text-sm mb-4">
                                 Generator ini otomatis menarik denda telat presensi & melunasi kasbon terkait!
                             </div>
                             <div>
@@ -245,7 +245,7 @@ export default function PayrollPage() {
                                 </div>
                             </div>
                             <div className="flex gap-3 pt-6 mt-2 border-t border-gray-100">
-                                <button type="button" onClick={() => setIsOpen(false)} className="flex-1 py-3 px-4 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors">
+                                <button type="button" onClick={() => setIsOpen(false)} className="flex-1 py-3 px-4 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-white/60 transition-colors">
                                     Batal
                                 </button>
                                 <button type="submit" disabled={isSaving} className="flex-1 py-3 px-4 bg-bbc-primary text-white rounded-xl font-bold hover:bg-opacity-90 disabled:opacity-50 transition-colors shadow-lg shadow-bbc-primary/30">

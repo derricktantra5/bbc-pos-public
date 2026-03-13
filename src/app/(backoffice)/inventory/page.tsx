@@ -10,7 +10,7 @@ export default function InventoryPage() {
     const [loading, setLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<InventoryItemFormData | null>(null);
-    const { showConfirm } = useAlert();
+    const { showConfirm, showAlert } = useAlert();
 
     const fetchItems = async () => {
         setLoading(true);
@@ -27,28 +27,38 @@ export default function InventoryPage() {
         if (!id) return;
         const confirmed = await showConfirm("Delete this item?", { destructive: true });
         if (!confirmed) return;
-        await fetch(`/api/inventory/${id}`, { method: "DELETE" });
-        fetchItems();
+        try {
+            const res = await fetch(`/api/inventory/${id}`, { method: "DELETE" });
+            if (res.ok) {
+                showAlert("Item deleted successfully", { type: "success" });
+                fetchItems();
+            } else {
+                showAlert("Failed to delete item", { type: "error" });
+            }
+        } catch (error) {
+            showAlert("Failed to delete item", { type: "error" });
+        }
     };
 
     const TYPE_COLORS: Record<string, string> = {
-        RAW: "bg-orange-100 text-orange-700",
-        SEMI_FINISHED: "bg-blue-100 text-blue-700",
+        INGREDIENT: "bg-orange-100 text-orange-700",
+        SUPPLY: "bg-blue-100 text-bbc-primary",
+        DIRECT_SELL: "bg-green-100 text-green-700",
     };
 
     return (
         <div className="space-y-6">
-            <header className="flex justify-between items-center">
+            <div className="flex justify-between items-center">
                 <div>
                     <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Inventory Items</h1>
-                    <p className="text-gray-600 mt-1">Manage raw materials and semi-finished ingredients.</p>
+                    <p className="text-gray-600 mt-1">Manage raw materials, supplies, and direct-sell products.</p>
                 </div>
                 <button onClick={() => { setSelected(null); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150">
                     <Plus className="w-5 h-5" /> Add Item
                 </button>
-            </header>
+            </div>
 
-            <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 overflow-hidden">
+            <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading items...</div>
                 ) : items.length === 0 ? (
@@ -61,17 +71,19 @@ export default function InventoryPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
                                     <th className="px-6 py-4 font-semibold">Name</th>
                                     <th className="px-6 py-4 font-semibold">Type</th>
                                     <th className="px-6 py-4 font-semibold">Unit</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Min Stock</th>
                                     <th className="px-6 py-4 font-semibold text-right">Avg Cost</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Fixed COGS</th>
                                     <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
+                            <tbody className="divide-y divide-gray-200/50">
                                 {items.map((item) => (
-                                    <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
+                                    <tr key={item.id} className="hover:bg-white/60 transition-colors">
                                         <td className="px-6 py-4 font-medium text-gray-900">{item.name}</td>
                                         <td className="px-6 py-4">
                                             <span className={`px-3 py-1 text-xs font-bold rounded-full ${TYPE_COLORS[item.type] || "bg-gray-100 text-gray-700"}`}>
@@ -79,7 +91,11 @@ export default function InventoryPage() {
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-gray-600">{item.unit}</td>
+                                        <td className="px-6 py-4 text-right text-gray-600">{item.minStock}</td>
                                         <td className="px-6 py-4 text-right font-medium">Rp {item.averageCost.toLocaleString("id-ID")}</td>
+                                        <td className="px-6 py-4 text-right font-medium">
+                                            {item.type === "DIRECT_SELL" && item.fixedCogs ? `Rp ${item.fixedCogs.toLocaleString("id-ID")}` : "-"}
+                                        </td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center justify-center gap-2">
                                                 <button onClick={() => { setSelected(item); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">

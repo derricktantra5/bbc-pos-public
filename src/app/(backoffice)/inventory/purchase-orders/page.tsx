@@ -83,8 +83,8 @@ export default function PurchaseOrdersPage() {
           </div>
         ) : (
           <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
+            <thead>
+              <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & ID</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Storage</th>
@@ -95,7 +95,7 @@ export default function PurchaseOrdersPage() {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {pos.map((po: any) => (
-                <tr key={po.id} className="hover:bg-gray-50">
+                <tr key={po.id} className="hover:bg-white/60 transition-colors">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm font-medium text-gray-900">
                       {new Date(po.createdAt).toLocaleDateString("id-ID")}
@@ -124,7 +124,7 @@ export default function PurchaseOrdersPage() {
                     {po.status === "PENDING" && (
                       <button
                         onClick={() => handleReceivePO(po.id)}
-                        className="text-blue-600 hover:text-blue-900 bg-blue-50 px-3 py-1 rounded"
+                        className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
                       >
                         Receive
                       </button>

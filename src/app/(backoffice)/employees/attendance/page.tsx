@@ -28,7 +28,7 @@ export default function AttendanceReviewPage() {
     <div className="space-y-6">
       <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 font-open-sauce">Log Kehadiran (Absensi)</h1>
+          <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Log Kehadiran (Absensi)</h1>
           <p className="text-gray-500 text-sm mt-1">Pantau Clock In / Clock Out karyawan secara real-time berdasarkan titik GPS dan foto Selfie.</p>
         </div>
       </div>
@@ -45,13 +45,13 @@ export default function AttendanceReviewPage() {
                 <th className="p-4 text-xs font-semibold text-gray-600 uppercase tracking-wider text-center">Bukti Selfie</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-gray-200/50">
               {loading ? (
                 <tr><td colSpan={5} className="p-4 text-center text-gray-500">Memuat data...</td></tr>
               ) : records.length === 0 ? (
                 <tr><td colSpan={5} className="p-4 text-center text-gray-500">Belum ada absen terekam hari ini.</td></tr>
               ) : records.map((rec) => (
-                <tr key={rec.id} className="hover:bg-gray-50 transition-colors">
+                <tr key={rec.id} className="hover:bg-white/60 transition-colors">
                   <td className="p-4">
                     <p className="font-bold text-gray-900">{rec.employee.name}</p>
                     <p className="text-xs text-gray-500">{rec.employee.role}</p>
@@ -78,7 +78,7 @@ export default function AttendanceReviewPage() {
                     <a 
                       href={`https://maps.google.com/?q=${rec.latitude},${rec.longitude}`} 
                       target="_blank" 
-                      className="inline-flex items-center text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-1 rounded-md transition"
+                      className="inline-flex items-center text-xs font-medium text-bbc-primary hover:text-bbc-primary/80 bg-bbc-primary/10 px-3 py-1 rounded-md transition"
                     >
                       <MapPin className="w-3 h-3 mr-1" />
                       Lihat di Peta

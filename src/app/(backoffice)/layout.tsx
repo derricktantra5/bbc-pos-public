@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Home, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText } from "lucide-react";
+import { Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText } from "lucide-react";
 
 export default function BackofficeLayout({
     children,
@@ -20,14 +20,31 @@ export default function BackofficeLayout({
                         <Home className="w-5 h-5 opacity-70" />
                         <span>Dashboard</span>
                     </Link>
+                    <Link href="/locations" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                        <MapPin className="w-5 h-5 opacity-70" />
+                        <span>Master Locations</span>
+                    </Link>
                     <Link href="/products" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Package className="w-5 h-5 opacity-70" />
-                        <span>Products & Categories</span>
+                        <span>Products</span>
                     </Link>
+                    <div className="pl-12 flex flex-col space-y-1">
+                        <Link href="/categories" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
+                            - Categories
+                        </Link>
+                        <Link href="/modifiers" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
+                            - Modifiers
+                        </Link>
+                    </div>
                     <Link href="/inventory" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Warehouse className="w-5 h-5 opacity-70" />
                         <span>Inventory Items</span>
                     </Link>
+                    <div className="pl-12 flex flex-col space-y-1">
+                        <Link href="/suppliers" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
+                            - Suppliers
+                        </Link>
+                    </div>
                     <Link href="/inventory/purchase-orders" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Truck className="w-5 h-5 opacity-70" />
                         <span>Purchase Orders</span>
@@ -55,6 +72,10 @@ export default function BackofficeLayout({
                     <div className="pt-2">
                         <span className="text-xs font-semibold uppercase text-white/50 px-4">Finance & Reports</span>
                         <div className="flex flex-col space-y-1 mt-1">
+                            <Link href="/finance/coa" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <BadgeDollarSign className="w-5 h-5 opacity-70" />
+                                <span>Chart of Accounts</span>
+                            </Link>
                             <Link href="/finance/income-statement" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                                 <TrendingUp className="w-5 h-5 opacity-70" />
                                 <span>Income Statement</span>

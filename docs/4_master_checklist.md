@@ -1,55 +1,32 @@
 # DEVELOPMENT MASTER CHECKLIST & PHASES
-// AI INSTRUCTION: When starting a prompt, read this file to understand the current progress. Check off [x] when a sub-task is verified and working.
 
-## Phase 1: Foundation & Database Setup
-- [x] Initialize Next.js App Router project with Tailwind CSS.
-- [x] Setup Prisma ORM and MySQL connection.
-- [x] Apply `database_schema_rules.md` to `schema.prisma` and run migration.
-- [x] Create Database Seeders (Dummy Location, Products, Ingredients, Admin User).
-- [x] Setup basic Layouts: 1 for Backoffice (Sidebar), 1 for POS (No Sidebar).
-- [x] Integrate static brand assets (Logos, Mascots, Textures) into UI layouts.
-- [x] Standardize UI icons using `lucide-react` according to the new Component Standards.
+## Phase 1 to Phase 6 (Completed)
+- [x] Phase 1: Foundation, DB Setup, Layouts, Assets.
+- [x] Phase 2: Master Data Management (Products, Inv, Employees, Members).
+- [x] Phase 3: Inventory Engine (Moving Average, PO, Batch, Opname, Transfer, WA Alert).
+- [x] Phase 4: HR, Attendance (Geo 100m) & Kasbon, Payroll PDF.
+- [x] Phase 5: Smart POS Engine (Cart, OTA Markup, POS UI, Loyalty, Receipt, End of Shift).
+- [x] Phase 6: Finance & Reporting (Opex, 3 Statements, Sales Report).
 
-## Phase 2: Master Data Management (Backoffice)
-- [x] CRUD Kategori & Product (Include Ojol markup field).
-- [x] CRUD InventoryItem (Raw & Semi-Finished) and configure Base Units.
-- [x] Recipe Builder UI: Form to link Product to multiple InventoryItems with quantities.
-- [x] CRUD Karyawan (Employee setup & Base Salary).
-- [x] CRUD Member.
+## Phase 7: System Perfection, Supply Chain & Master Data Expansion
+- [x] DB & Setup: Migrate new schema (Location, Suppliers, COA, Category, Modifiers, AP, Ledger).
+- [x] Master Data 1: UI CRUD Chart of Accounts (Operational, Marketing, HR, Asset) & Master Locations (+ Lat/Lng).
+- [x] Master Data 2: UI CRUD Suppliers, Categories, Promo, Tax, Modifiers, Variants.
+- [x] Core Form Changes: Product Form (gojekPrice, grabPrice, linked categories/modifiers). Inventory Form (type: INGREDIENT, SUPPLY, DIRECT_SELL, fixedCogs).
+- [ ] Global Enhancement: Input Search, Date Filter, & CSV Import/Export feature in ALL tables.
+- [ ] Advanced Supply Chain: PO with partial receive, mapping to AP (Accounts Payable), and specific supplier/gudang order routing.
+- [ ] Advanced Finance: Accounts Payable UI (Pay debts). UI Cash Withdrawals (Dividends, Non-barista payroll).
+- [ ] Stock Engine: Re-wire Opname & Transfer to log into StockMovementLedger. Map Opname loss strictly to Waste Expense.
+- [ ] Fast Opname Mobile: View Expected Stock with a Match/Sesuai button.
+- [ ] Smart Transfer Mobile: Auto-default location based on current POS, 1-click order items under buffer.
+- [ ] POS V2: Smart Modal (Select Variants/Modifiers upon click). Digital Shift Module (Open/Close exact). Refund/Void transaction logging.
 
-## Phase 3: Inventory Engine (Supply Chain)
-- [x] Backend logic: Moving Average Cost calculation on new PO entry.
-- [x] UI Backoffice: Generate Purchase Order (PO).
-- [x] UI Mobile Karyawan: Fitur "Batch Production" (Buat Foam).
-- [x] UI Mobile Karyawan: Fitur Stock Opname harian (Fisik vs Sistem).
-- [x] UI Mobile Karyawan: Request Stock Transfer (Gudang <-> Cafe).
-- [x] Integration: Fonnte WhatsApp alert triggered when Stock < Buffer_limit.
+## Phase 8: Ecosystem Integration (Membership)
+- [ ] Setup membership architecture based on external source code.
+- [ ] POS QR Scanner integration for membership IDs.
 
-## Phase 4: HR, Attendance, & Kasbon
-- [x] UI Mobile Karyawan: Clock-In/Out page requesting HTML5 Geolocation & Camera (Selfie).
-- [x] UI Backoffice: Review absensi harian (Map link & Foto).
-- [x] UI Backoffice: Modul Kasbon (Input hutang karyawan).
-- [x] Backend logic: Payroll Generator (Hitung denda telat + potong kasbon otomatis).
-- [x] UI Backoffice: Cetak Slip Gaji PDF.
-
-## Phase 5: Smart POS Engine (Device 2 / Tablet)
-- [x] UI POS: Product Grid (Kiri), Cart (Kanan), Category Tabs (Atas).
-- [x] Integrasi POS: Memasukkan UI Device 1 (Absensi, Transfer Stok, Opname) ke dalam menu drawer POS.
-- [x] POS Logic: Cart state management (Tambah/kurang qty, Modifier options).
-- [x] POS Logic: Smart Loyalty. Modal untuk input No.HP Member -> Hitung Cup otomatis -> Apply Diskon 25%/50%/100%.
-- [x] POS Logic: Payment Modal (Pilihan Cash, EDC, Grab/Gojek).
-- [x] POS Logic: Checkout Trigger -> Potong stok di background -> Simpan transaksi.
-- [x] Cetak Setruk: Konfigurasi print struk via ESC/POS Bluetooth Printer (Capacitor plugin).
-- [x] UI POS: Laporan Akhir Shift (Rekonsiliasi total Ojol vs Cash).
-
-## Phase 6: Finance, Opex, & Reporting (Backoffice)
-- [x] UI Backoffice: Opex Tracker (Input pengeluaran ke 4 Ledger: HR, MKT, OPS, ASSET).
-- [x] Laporan: Income Statement (Laba/Rugi Real-time).
-- [x] Laporan: Cashflow Statement.
-- [x] Laporan: Laporan Penjualan (Berdasarkan Item, Kategori, Metode Pembayaran).
-
-## Phase 7: Deployment & Capacitor Build
+## Phase 9: Hardware Deployment & Capacitor Build
 - [ ] CI/CD Github Actions setup for Hostinger VPS.
-- [ ] Capacitor Android Build process (`npx cap sync android`).
-- [ ] Testing: Offline mode transaction caching (Local Storage -> Sync when online).
+- [ ] Capacitor Android Build process.
+- [ ] Testing: Offline mode transaction caching.
 - [ ] UAT (User Acceptance Testing) at the Cafe.

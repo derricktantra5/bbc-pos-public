@@ -13,9 +13,9 @@ import { useAlert } from "@/components/ui/AlertContext";
 type Product = {
     id: string;
     name: string;
-    category: string;
+    category?: { name: string, id: string } | string | null;
     basePrice: number;
-    grabMarkup: number;
+    gojekPrice?: number | null; grabPrice?: number | null;
     imageUrl: string | null;
     hasModifiers?: boolean;
 };
@@ -60,10 +60,10 @@ export default function PosTerminal() {
     }, []);
 
     // Derived State
-    const categories = ["All Items", ...Array.from(new Set(products.map(p => p.category)))];
+    const categories = ["All Items", ...Array.from(new Set(products.map(p => typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized"))))];
     const filteredProducts = activeCategory === "All Items"
         ? products
-        : products.filter(p => p.category === activeCategory);
+        : products.filter(p => (typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized")) === activeCategory);
 
     const subtotal = useMemo(() => {
         return cartItems.reduce((total, item) => total + (item.product.basePrice * item.quantity), 0);
@@ -96,8 +96,8 @@ export default function PosTerminal() {
 
     const ojolSubtotal = useMemo(() => {
         return cartItems.reduce((total, item) => {
-            const markupAmount = item.product.basePrice * ((item.product.grabMarkup || 0) / 100);
-            return total + ((item.product.basePrice + markupAmount) * item.quantity);
+            const price = item.product.grabPrice || item.product.gojekPrice || item.product.basePrice;
+            return total + (price * item.quantity);
         }, 0);
     }, [cartItems]);
 

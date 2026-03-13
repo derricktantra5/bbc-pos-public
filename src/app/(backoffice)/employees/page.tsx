@@ -33,7 +33,7 @@ export default function EmployeesPage() {
 
     return (
         <div className="space-y-6">
-            <header className="flex justify-between items-center">
+            <div className="flex justify-between items-center">
                 <div>
                     <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Employees</h1>
                     <p className="text-gray-600 mt-1">Manage staff, payroll base, and view kasbon balance.</p>
@@ -41,9 +41,9 @@ export default function EmployeesPage() {
                 <button onClick={() => { setSelected(null); setIsModalOpen(true); }} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150">
                     <Plus className="w-5 h-5" /> Add Employee
                 </button>
-            </header>
+            </div>
 
-            <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 overflow-hidden">
+            <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading employees...</div>
                 ) : employees.length === 0 ? (
@@ -56,16 +56,16 @@ export default function EmployeesPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-gray-50 border-b border-gray-200 text-sm text-gray-600">
+                                <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
                                     <th className="px-6 py-4 font-semibold">Name</th>
                                     <th className="px-6 py-4 font-semibold text-right">Base Salary</th>
                                     <th className="px-6 py-4 font-semibold text-right">Kasbon Balance</th>
                                     <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
+                            <tbody className="divide-y divide-gray-200/50">
                                 {employees.map((emp) => (
-                                    <tr key={emp.id} className="hover:bg-gray-50/50 transition-colors">
+                                    <tr key={emp.id} className="hover:bg-white/60 transition-colors">
                                         <td className="px-6 py-4 font-medium text-gray-900">{emp.name}</td>
                                         <td className="px-6 py-4 text-right font-medium text-gray-700">Rp {emp.baseSalary?.toLocaleString("id-ID") || 0}</td>
                                         <td className="px-6 py-4 text-right font-medium text-orange-600">

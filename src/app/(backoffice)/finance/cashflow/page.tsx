@@ -35,14 +35,14 @@ export default function CashflowPage() {
 
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
-            <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                 <div className="flex items-center gap-4">
-                    <div className="p-3 bg-blue-100 text-blue-600 rounded-xl">
+                    <div className="p-3 bg-blue-100 text-bbc-primary rounded-xl">
                         <TrendingDown className="w-8 h-8" />
                     </div>
                     <div>
                         <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Statement of Cash Flow</h1>
-                        <p className="text-gray-500 text-sm">Arus Kas Masuk & Keluar</p>
+                        <p className="text-gray-600 mt-1">Arus Kas Masuk & Keluar</p>
                     </div>
                 </div>
 
@@ -57,7 +57,7 @@ export default function CashflowPage() {
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                     </button>
                 </div>
-            </header>
+            </div>
 
             {error && (
                 <div className="p-4 bg-red-50 text-red-700 rounded-xl flex items-center gap-3 border border-red-200">
@@ -72,7 +72,7 @@ export default function CashflowPage() {
                 </div>
             ) : data && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="p-8">
+                    <div className="space-y-6">
                         <h2 className="text-center font-black text-2xl text-gray-900 mb-1">BBC POS</h2>
                         <h3 className="text-center font-bold text-gray-500 mb-8 pb-8 border-b border-gray-200">
                             Statement of Cash Flows<br />

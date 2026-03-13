@@ -35,14 +35,14 @@ export default function SalesReportPage() {
 
     return (
         <div className="space-y-6 max-w-6xl mx-auto">
-            <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                 <div className="flex items-center gap-4">
                     <div className="p-3 bg-purple-100 text-purple-600 rounded-xl">
                         <BadgeDollarSign className="w-8 h-8" />
                     </div>
                     <div>
                         <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Sales Report</h1>
-                        <p className="text-gray-500 text-sm">Comprehensive business performance</p>
+                        <p className="text-gray-600 mt-1">Comprehensive business performance</p>
                     </div>
                 </div>
 
@@ -57,7 +57,7 @@ export default function SalesReportPage() {
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                     </button>
                 </div>
-            </header>
+            </div>
 
             {error && (
                 <div className="p-4 bg-red-50 text-red-700 rounded-xl flex items-center gap-3 border border-red-200">
@@ -84,7 +84,7 @@ export default function SalesReportPage() {
                             </div>
                         </div>
                         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
-                            <div className="p-4 bg-blue-50 text-blue-600 rounded-full">
+                            <div className="p-4 bg-bbc-primary/10 text-bbc-primary rounded-full">
                                 <ShoppingBag className="w-8 h-8" />
                             </div>
                             <div>
@@ -111,9 +111,9 @@ export default function SalesReportPage() {
                                 <div className="p-5 border-b border-gray-100 bg-gray-50/50">
                                     <h3 className="font-bold text-gray-800">Sales by Category</h3>
                                 </div>
-                                <div className="p-2">
+                                <div className="space-y-6">
                                     {data.categorySummary.map((cat: any) => (
-                                        <div key={cat.name} className="flex justify-between items-center p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                                        <div key={cat.name} className="flex justify-between items-center p-3 hover:bg-white/60 rounded-lg transition-colors">
                                             <div>
                                                 <p className="font-semibold text-gray-900">{cat.name}</p>
                                                 <p className="text-xs text-gray-500">{cat.quantity} items sold</p>
@@ -132,9 +132,9 @@ export default function SalesReportPage() {
                                 <div className="p-5 border-b border-gray-100 bg-gray-50/50">
                                     <h3 className="font-bold text-gray-800">Sales by Payment Method</h3>
                                 </div>
-                                <div className="p-2">
+                                <div className="space-y-6">
                                     {data.paymentSummary.map((pay: any) => (
-                                        <div key={pay.method} className="flex justify-between items-center p-3 hover:bg-gray-50 rounded-lg transition-colors">
+                                        <div key={pay.method} className="flex justify-between items-center p-3 hover:bg-white/60 rounded-lg transition-colors">
                                             <div>
                                                 <p className="font-semibold text-gray-900">{pay.method}</p>
                                                 <p className="text-xs text-gray-500">{pay.count} transactions</p>
@@ -164,9 +164,9 @@ export default function SalesReportPage() {
                                             <th className="px-6 py-4 font-semibold text-right">Revenue Generated</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-gray-100">
+                                    <tbody className="divide-y divide-gray-200/50">
                                         {data.topProducts.map((prod: any) => (
-                                            <tr key={prod.id} className="hover:bg-gray-50/50 transition-colors">
+                                            <tr key={prod.id} className="hover:bg-white/60 transition-colors">
                                                 <td className="px-6 py-4 font-bold text-gray-900">
                                                     {prod.name}
                                                 </td>

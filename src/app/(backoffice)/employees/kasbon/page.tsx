@@ -82,20 +82,20 @@ export default function KasbonPage() {
 
     return (
         <div className="space-y-6">
-            <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                 <div className="flex items-center gap-4">
                     <div className="p-3 bg-bbc-primary/10 text-bbc-primary rounded-xl">
                         <HandCoins className="w-8 h-8" />
                     </div>
                     <div>
                         <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Kasbon Karyawan</h1>
-                        <p className="text-gray-500 text-sm">Catat & pantau hutang karyawan</p>
+                        <p className="text-gray-600 mt-1">Catat & pantau hutang karyawan</p>
                     </div>
                 </div>
                 <button onClick={() => setIsOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 active:scale-95 transition-all">
                     <Plus className="w-5 h-5" /> Catat Kasbon
                 </button>
-            </header>
+            </div>
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                 {loading ? (
@@ -117,9 +117,9 @@ export default function KasbonPage() {
                                 <th className="px-6 py-4 text-center font-semibold">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-gray-200/50">
                             {cashAdvances.map((ca) => (
-                                <tr key={ca.id} className="hover:bg-gray-50/50 transition-colors">
+                                <tr key={ca.id} className="hover:bg-white/60 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         {format(new Date(ca.date), "dd MMM yyyy")}
                                     </td>
@@ -211,7 +211,7 @@ export default function KasbonPage() {
                             </div>
 
                             <div className="flex gap-3 pt-4">
-                                <button type="button" onClick={() => setIsOpen(false)} className="flex-1 py-2 px-4 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50">
+                                <button type="button" onClick={() => setIsOpen(false)} className="flex-1 py-2 px-4 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-white/60">
                                     Batal
                                 </button>
                                 <button type="submit" disabled={isSaving} className="flex-1 py-2 px-4 bg-bbc-primary text-white rounded-lg font-bold hover:bg-opacity-90 disabled:opacity-50">

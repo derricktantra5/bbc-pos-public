@@ -1,14 +1,82 @@
-# DATABASE SCHEMA RULES (PRISMA)
-// AI INSTRUCTION: Strictly follow this architecture for all database interactions. Do not change relationships without explicit prompt.
+// BBC Micro-ERP Prisma Schema
+// Source of truth: docs/2_database_schema_rules.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// MASTER DATA & CHART OF ACCOUNTS
+// ============================================
+
+model ChartOfAccount {
+  id          String  @id @default(uuid())
+  code        String  @unique // e.g., "OP-01"
+  name        String // e.g., "Listrik"
+  ledgerGroup String  @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
+  isActive    Boolean @default(true) @map("is_active")
+
+  expenses Expense[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("chart_of_accounts")
+}
+
+model Supplier {
+  id      String  @id @default(uuid())
+  name    String
+  contact String?
+  address String? @db.Text
+
+  purchaseOrders PurchaseOrder[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("suppliers")
+}
+
+model Category {
+  id   String @id @default(uuid())
+  name String @unique // "Coffee", "Non-Coffee", "Pastry"
+
+  products Product[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("categories")
+}
+
+model Modifier {
+  id         String @id @default(uuid())
+  name       String // "Ice", "Sugar", "Shot"
+  options    String @db.Text // JSON: ["Normal", "Less", "Extra"]
+  priceDelta Float  @default(0) @map("price_delta")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("modifiers")
+}
 
 // ============================================
 // LOCATION & INVENTORY
 // ============================================
 
 model Location {
-  id   String @id @default(uuid())
-  name String // e.g., "Gudang Utama", "Cafe Serpong"
-  type String // "WAREHOUSE", "CAFE"
+  id        String @id @default(uuid())
+  name      String // e.g., "Gudang Utama", "Cafe Serpong"
+  type      String // "WAREHOUSE", "CAFE"
+  latitude  Float?
+  longitude Float?
 
   stocks         Stock[]
   transfersIn    StockTransfer[] @relation("TransferTo")
@@ -25,16 +93,18 @@ model Location {
 model InventoryItem {
   id          String @id @default(uuid())
   name        String
-  type        String // "RAW", "SEMI_FINISHED"
+  type        String // "INGREDIENT", "SUPPLY", "DIRECT_SELL"
   unit        String // "gram", "ml", "pcs"
-  minStock    Float  @default(0)
-  averageCost Float  @default(0) @map("average_cost") // Moving Average Cost
+  minStock    Float  @default(0) @map("min_stock")
+  averageCost Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
+  fixedCogs   Float  @default(0) @map("fixed_cogs") // For DIRECT_SELL
 
   stocks        Stock[]
   recipeDetails RecipeDetail[]
   transferItems TransferItem[]
   purchaseItems PurchaseOrderItem[]
   opnames       StockOpname[]
+  ledgerEntries StockLedger[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -57,6 +127,22 @@ model Stock {
 
   @@unique([locationId, inventoryItemId])
   @@map("stocks")
+}
+
+model StockLedger {
+  id              String   @id @default(uuid())
+  inventoryItemId String   @map("inventory_item_id")
+  locationId      String   @map("location_id")
+  transactionType String   @map("transaction_type") // PO_RECEIVE, SALE, TRANSFER, OPNAME_LOSS
+  referenceId     String   @map("reference_id") // PO ID, Sales ID, etc.
+  quantityChange  Float    @map("quantity_change") // positive or negative
+  balance         Float // Resulting balance
+  costAtTime      Float    @map("cost_at_time") // Average cost snapshot
+  date            DateTime @default(now())
+
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+
+  @@map("stock_ledgers")
 }
 
 // ============================================
@@ -96,14 +182,16 @@ model TransferItem {
 // ============================================
 
 model Product {
-  id         String  @id @default(uuid())
-  name       String
-  category   String // "Coffee", "Non-Coffee", "Pastry"
-  basePrice  Float   @map("base_price")
-  grabMarkup   Float   @default(0) @map("grab_markup") // Markup for Ojol display
+  id           String  @id @default(uuid())
+  name         String
+  categoryId   String? @map("category_id")
+  basePrice    Float   @map("base_price")
+  gojekPrice   Float   @default(0) @map("gojek_price")
+  grabPrice    Float   @default(0) @map("grab_price")
   imageUrl     String? @map("image_url") // Optional image path for POS display
   hasModifiers Boolean @default(false) @map("has_modifiers")
 
+  category         Category?         @relation(fields: [categoryId], references: [id])
   recipes          RecipeDetail[]
   transactionItems TransactionItem[]
 
@@ -150,9 +238,9 @@ model Member {
 model Transaction {
   id            String   @id @default(uuid())
   date          DateTime @default(now())
-  totalGross    Float    @map("total_gross") // Tagihan kotor (bisa harga grab/normal)
+  totalGross    Float    @map("total_gross")
   paymentMethod String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
-  cogsTotal     Float    @default(0) @map("cogs_total") // Snapshot saat checkout
+  cogsTotal     Float    @default(0) @map("cogs_total")
   memberId      String?  @map("member_id")
 
   member Member?           @relation(fields: [memberId], references: [id])
@@ -168,7 +256,7 @@ model TransactionItem {
   transactionId String  @map("transaction_id")
   productId     String  @map("product_id")
   quantity      Int
-  priceAtSale   Float   @map("price_at_sale") // Snapshot of price (base or grab)
+  priceAtSale   Float   @map("price_at_sale")
   modifiers     String? @db.Text // JSON string: { "Ice": "Less", "Sugar": "Normal" }
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
@@ -198,15 +286,15 @@ model Employee {
 }
 
 model Attendance {
-  id         String   @id @default(uuid())
-  employeeId String   @map("employee_id")
-  type       String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
-  timestamp  DateTime @default(now())
-  photoUrl   String?  @map("photo_url") @db.Text
-  latitude   Float?
-  longitude  Float?
-  isLate     Boolean  @default(false) @map("is_late")
-  isOutOfRange Boolean @default(false) @map("is_out_of_range")
+  id           String   @id @default(uuid())
+  employeeId   String   @map("employee_id")
+  type         String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
+  timestamp    DateTime @default(now())
+  photoUrl     String?  @map("photo_url") @db.Text
+  latitude     Float?
+  longitude    Float?
+  isLate       Boolean  @default(false) @map("is_late")
+  isOutOfRange Boolean  @default(false) @map("is_out_of_range")
 
   employee Employee @relation(fields: [employeeId], references: [id])
 
@@ -215,18 +303,16 @@ model Attendance {
   @@map("attendances")
 }
 
-
-// ============================================
-// EXPENSES (OPEX)
-// ============================================
-
 model Expense {
   id          String   @id @default(uuid())
   date        DateTime @default(now())
-  ledgerGroup String   @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
-  accountName String   @map("account_name")
+  ledgerGroup String   @map("ledger_group") // Legacy fallback or direct ref
+  accountName String?  @map("account_name")
+  coaId       String?  @map("coa_id") // Link to ChartOfAccount
   amount      Float
   description String   @db.Text
+
+  coa ChartOfAccount? @relation(fields: [coaId], references: [id])
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -234,19 +320,22 @@ model Expense {
 }
 
 // ============================================
-// PURCHASE ORDERS & SUPPLY CHAIN
+// PURCHASE ORDERS & ACCOUNTS PAYABLE
 // ============================================
 
 model PurchaseOrder {
-  id          String   @id @default(uuid())
-  locationId  String   @map("location_id")
-  supplier    String
-  date        DateTime @default(now())
-  status      String   @default("PENDING") // "PENDING", "COMPLETED"
-  totalAmount Float    @map("total_amount")
+  id             String   @id @default(uuid())
+  locationId     String   @map("location_id")
+  supplierId     String?  @map("supplier_id")
+  legacySupplier String?  @map("supplier") // Kept for data migration
+  date           DateTime @default(now())
+  status         String   @default("PENDING") // PENDING, PARTIAL_RECEIVED, COMPLETED, CANCELLED
+  totalAmount    Float    @map("total_amount")
 
   location Location            @relation(fields: [locationId], references: [id])
+  supplier Supplier?           @relation(fields: [supplierId], references: [id])
   items    PurchaseOrderItem[]
+  receipts POReceipt[]         @relation("POToReceipt")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -255,17 +344,62 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderItem {
-  id              String @id @default(uuid())
-  purchaseOrderId String @map("purchase_order_id")
-  inventoryItemId String @map("inventory_item_id")
-  quantity        Float
-  unitPrice       Float  @map("unit_price")
-  subtotal        Float
+  id               String @id @default(uuid())
+  purchaseOrderId  String @map("purchase_order_id")
+  inventoryItemId  String @map("inventory_item_id")
+  quantityOrdered  Float  @map("quantity_ordered")
+  quantityReceived Float  @default(0) @map("quantity_received")
+  unitPrice        Float  @map("unit_price")
+  subtotal         Float
 
-  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
-  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  purchaseOrder PurchaseOrder   @relation(fields: [purchaseOrderId], references: [id])
+  inventoryItem InventoryItem   @relation(fields: [inventoryItemId], references: [id])
+  receiptItems  POReceiptItem[]
 
   @@map("purchase_order_items")
+}
+
+model POReceipt {
+  id              String   @id @default(uuid())
+  purchaseOrderId String   @map("purchase_order_id")
+  date            DateTime @default(now())
+  amountBilled    Float    @map("amount_billed")
+  paymentStatus   String   @default("UNPAID") // UNPAID, PARTIAL, PAID
+
+  purchaseOrder PurchaseOrder   @relation("POToReceipt", fields: [purchaseOrderId], references: [id])
+  items         POReceiptItem[]
+  payments      APPayment[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("po_receipts")
+}
+
+model POReceiptItem {
+  id               String @id @default(uuid())
+  receiptId        String @map("receipt_id")
+  poItemId         String @map("po_item_id")
+  quantityReceived Float  @map("quantity_received")
+
+  receipt POReceipt         @relation(fields: [receiptId], references: [id])
+  poItem  PurchaseOrderItem @relation(fields: [poItemId], references: [id])
+
+  @@map("po_receipt_items")
+}
+
+model APPayment {
+  id        String   @id @default(uuid())
+  receiptId String   @map("receipt_id")
+  date      DateTime @default(now())
+  amount    Float
+  method    String   @default("BANK_TRANSFER")
+
+  receipt POReceipt @relation(fields: [receiptId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("ap_payments")
 }
 
 model StockOpname {

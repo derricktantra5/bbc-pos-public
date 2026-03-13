@@ -35,14 +35,14 @@ export default function IncomeStatementPage() {
 
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
-            <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                 <div className="flex items-center gap-4">
                     <div className="p-3 bg-green-100 text-green-600 rounded-xl">
                         <TrendingUp className="w-8 h-8" />
                     </div>
                     <div>
                         <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Income Statement</h1>
-                        <p className="text-gray-500 text-sm">Laporan Laba / Rugi</p>
+                        <p className="text-gray-600 mt-1">Laporan Laba / Rugi</p>
                     </div>
                 </div>
 
@@ -57,7 +57,7 @@ export default function IncomeStatementPage() {
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                     </button>
                 </div>
-            </header>
+            </div>
 
             {error && (
                 <div className="p-4 bg-red-50 text-red-700 rounded-xl flex items-center gap-3 border border-red-200">
@@ -72,7 +72,7 @@ export default function IncomeStatementPage() {
                 </div>
             ) : data && (
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="p-8">
+                    <div className="space-y-6">
                         <h2 className="text-center font-black text-2xl text-gray-900 mb-1">BBC POS</h2>
                         <h3 className="text-center font-bold text-gray-500 mb-8 pb-8 border-b border-gray-200">
                             Income Statement<br />
@@ -105,19 +105,19 @@ export default function IncomeStatementPage() {
                                 <span>II. Operating Expenses (OPEX)</span>
                             </div>
 
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-gray-50 px-2 rounded -mx-2">
+                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
                                 <span className="pl-6">Operational Expense (Utilities, Rent, etc)</span>
                                 <span>{formatRp(data.opex.operational)}</span>
                             </div>
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-gray-50 px-2 rounded -mx-2">
+                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
                                 <span className="pl-6">Marketing & Advertising</span>
                                 <span>{formatRp(data.opex.marketing)}</span>
                             </div>
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-gray-50 px-2 rounded -mx-2">
+                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
                                 <span className="pl-6">HR Expense (Manual Record)</span>
                                 <span>{formatRp(data.opex.hr.manual)}</span>
                             </div>
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-gray-50 px-2 rounded -mx-2">
+                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
                                 <span className="pl-6">Wages / Salaried Payroll</span>
                                 <span>{formatRp(data.opex.hr.payroll)}</span>
                             </div>

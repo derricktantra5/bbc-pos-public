@@ -1,0 +1,125 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import CategoryFormModal from "@/components/CategoryFormModal";
+import { FolderTree } from "lucide-react";
+
+export default function CategoriesPage() {
+  const [categories, setCategories] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<any>(null);
+
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch("/api/categories");
+      const data = await res.json();
+      setCategories(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete category: ${name}?`)) return;
+
+    try {
+      const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+      fetchCategories();
+    } catch (err) {
+      alert("Failed to delete category. It may have products linked.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Categories</h1>
+          <p className="text-gray-600 mt-1">Manage product grouping for POS</p>
+        </div>
+        <button
+          onClick={() => {
+            setEditingItem(null);
+            setIsModalOpen(true);
+          }}
+          className="bg-bbc-primary text-white px-4 py-2 rounded-lg shadow-md active:scale-95 transition-all duration-150 transition-colors font-medium"
+        >
+          + Add Category
+        </button>
+      </div>
+
+      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-gray-500">Loading...</div>
+        ) : (
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
+                <th className="px-6 py-4 font-semibold">Category Name</th>
+                <th className="px-6 py-4 font-semibold">Linked Products</th>
+                <th className="px-6 py-4 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200/50">
+              {categories.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-6 py-8 text-center text-gray-500">
+                    No categories found.
+                  </td>
+                </tr>
+              ) : (
+                categories.map((item) => (
+                  <tr key={item.id} className="hover:bg-white/60 transition-colors">
+                    <td className="px-6 py-4 font-medium text-gray-800">
+                      <div className="flex items-center gap-2">
+                        <FolderTree className="w-4 h-4 text-gray-400" />
+                        {item.name}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-gray-600">
+                       <span className="bg-gray-100 text-gray-700 px-2 py-1 rounded-full text-xs font-medium border border-gray-200">
+                         {item._count?.products || 0} Products
+                       </span>
+                    </td>
+                    <td className="px-6 py-4 text-right space-x-3">
+                      <button
+                        onClick={() => {
+                          setEditingItem(item);
+                          setIsModalOpen(true);
+                        }}
+                        className="text-bbc-primary hover:text-bbc-primary/80 font-medium"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(item.id, item.name)}
+                        className="text-red-600 hover:text-red-800 font-medium"
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <CategoryFormModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={fetchCategories}
+        initialData={editingItem}
+      />
+    </div>
+  );
+}

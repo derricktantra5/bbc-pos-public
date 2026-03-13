@@ -141,7 +141,7 @@ export default function PurchaseOrderFormModal({
             <button
               type="button"
               onClick={handleAddItem}
-              className="text-sm text-blue-600 flex items-center hover:text-blue-800"
+              className="text-sm text-bbc-primary flex items-center hover:text-bbc-primary/80"
             >
               <Plus className="w-4 h-4 mr-1" /> Add Row
             </button>

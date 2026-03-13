@@ -18,7 +18,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       // 1. Fetch the existing PO
       const po = await tx.purchaseOrder.findUnique({
         where: { id },
-        include: { items: true },
+        include: { items: true, supplier: true },
       });
 
       if (!po) throw new Error("Purchase Order not found");
@@ -44,7 +44,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         const oldStockQty = totalSystemStockAggregate._sum.quantity || 0;
         const oldAvgCost = invItem.averageCost || 0;
         
-        const poQty = item.quantity;
+        const poQty = item.quantityOrdered;
         const poUnitPrice = item.unitPrice;
 
         // Moving Average Cost Formula:
@@ -96,7 +96,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
           ledgerGroup: "OPERATIONAL", // POs typically impact the operational ledger initially
           accountName: "Purchase Order",
           amount: po.totalAmount,
-          description: `Payment for PO #${po.id.split("-")[0]} from ${po.supplier}`,
+          description: `Payment for PO #${po.id.split("-")[0]} from ${po.supplier?.name || "Unknown Supplier"}`,
         }
       });
 

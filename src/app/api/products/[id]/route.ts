@@ -8,11 +8,11 @@ export async function PUT(
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, category, basePrice, grabMarkup, imageUrl, hasModifiers } = body;
+        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers } = body;
 
-        if (!name || !category || basePrice === undefined) {
+        if (!name || basePrice === undefined) {
             return NextResponse.json(
-                { error: "Name, category, and basePrice are required" },
+                { error: "Name and basePrice are required" },
                 { status: 400 }
             );
         }
@@ -21,9 +21,10 @@ export async function PUT(
             where: { id },
             data: {
                 name,
-                category,
+                categoryId: categoryId || null,
                 basePrice: Number(basePrice),
-                grabMarkup: Number(grabMarkup) || 0,
+                gojekPrice: Number(gojekPrice) || 0,
+                grabPrice: Number(grabPrice) || 0,
                 imageUrl: imageUrl || null,
                 hasModifiers: Boolean(hasModifiers),
             },

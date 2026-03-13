@@ -33,7 +33,7 @@ export async function GET(request: Request) {
             where: { createdAt: dateFilter },
             include: {
                 items: {
-                    include: { product: true }
+                    include: { product: { include: { category: true } } }
                 }
             }
         });
@@ -59,24 +59,25 @@ export async function GET(request: Request) {
             // Group by Items
             t.items.forEach(item => {
                 const prod = item.product;
+                const categoryName = prod.category?.name || 'Uncategorized';
 
                 // Track Products
                 if (!productSales[prod.id]) {
-                    productSales[prod.id] = { id: prod.id, name: prod.name, quantity: 0, revenue: 0, category: prod.category };
+                    productSales[prod.id] = { id: prod.id, name: prod.name, quantity: 0, revenue: 0, category: categoryName };
                 }
                 productSales[prod.id].quantity += item.quantity;
                 // Note: priceAtSale is the exact price sold (base or grab markup)
                 productSales[prod.id].revenue += (item.priceAtSale * item.quantity);
 
                 // Track Categories
-                if (!categorySales[prod.category]) {
-                    categorySales[prod.category] = { quantity: 0, revenue: 0 };
+                if (!categorySales[categoryName]) {
+                    categorySales[categoryName] = { quantity: 0, revenue: 0 };
                 }
-                categorySales[prod.category].quantity += item.quantity;
-                categorySales[prod.category].revenue += (item.priceAtSale * item.quantity);
+                categorySales[categoryName].quantity += item.quantity;
+                categorySales[categoryName].revenue += (item.priceAtSale * item.quantity);
 
                 // Track Cups
-                if (prod.category === "Coffee" || prod.category === "Non-Coffee") {
+                if (categoryName === "Coffee" || categoryName === "Non-Coffee") {
                     totalCups += item.quantity;
                 }
             });

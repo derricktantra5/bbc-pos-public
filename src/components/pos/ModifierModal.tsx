@@ -4,9 +4,9 @@ import { X } from "lucide-react";
 type Product = {
     id: string;
     name: string;
-    category: string;
+    category?: { name: string, id: string } | string | null;
     basePrice: number;
-    grabMarkup: number;
+    gojekPrice?: number | null; grabPrice?: number | null;
     imageUrl: string | null;
     hasModifiers?: boolean;
 };

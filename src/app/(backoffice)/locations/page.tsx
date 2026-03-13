@@ -1,0 +1,130 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import LocationFormModal from "@/components/LocationFormModal";
+import { Store, Warehouse } from "lucide-react";
+
+export default function MasterLocationsPage() {
+  const [locations, setLocations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<any>(null);
+
+  const fetchLocations = async () => {
+    try {
+      const res = await fetch("/api/locations");
+      const data = await res.json();
+      setLocations(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLocations();
+  }, []);
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to delete ${name}? This will fail if there is stock mapped to it.`)) return;
+
+    try {
+      const res = await fetch(`/api/locations/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed");
+      fetchLocations();
+    } catch (err) {
+      alert("Failed to delete location. It may be linked to existing inventory or POs.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Master Locations</h1>
+          <p className="text-gray-600 mt-1">Manage Cafes and Warehouses (+ Geofencing coords)</p>
+        </div>
+        <button
+          onClick={() => {
+            setEditingItem(null);
+            setIsModalOpen(true);
+          }}
+          className="bg-bbc-primary text-white px-4 py-2 rounded-lg shadow-md active:scale-95 transition-all duration-150 transition-colors font-medium flex items-center space-x-2"
+        >
+          <span>+ Add Location</span>
+        </button>
+      </div>
+
+      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-gray-500">Loading locations...</div>
+        ) : (
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
+                <th className="px-6 py-4 font-semibold">Type</th>
+                <th className="px-6 py-4 font-semibold">Name</th>
+                <th className="px-6 py-4 font-semibold">Coordinates (Lat, Lng)</th>
+                <th className="px-6 py-4 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200/50">
+              {locations.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
+                    No locations found.
+                  </td>
+                </tr>
+              ) : (
+                locations.map((item) => (
+                  <tr key={item.id} className="hover:bg-white/60 transition-colors">
+                    <td className="px-6 py-4">
+                        {item.type === "CAFE" ? (
+                            <span className="flex items-center gap-1.5 text-bbc-primary font-medium bg-bbc-primary/10 px-2 py-1 rounded w-max">
+                                <Store className="w-4 h-4" /> Cafe
+                            </span>
+                        ) : (
+                            <span className="flex items-center gap-1.5 text-purple-700 font-medium bg-purple-50 px-2 py-1 rounded w-max">
+                                <Warehouse className="w-4 h-4" /> Warehouse
+                            </span>
+                        )}
+                    </td>
+                    <td className="px-6 py-4 font-medium text-gray-800">{item.name}</td>
+                    <td className="px-6 py-4 text-gray-500 font-mono text-xs">
+                        {item.latitude ? `${item.latitude}, ${item.longitude}` : <span className="italic text-gray-300">Not set</span>}
+                    </td>
+                    <td className="px-6 py-4 text-right space-x-3">
+                      <button
+                        onClick={() => {
+                          setEditingItem(item);
+                          setIsModalOpen(true);
+                        }}
+                        className="text-bbc-primary hover:text-bbc-primary/80 font-medium"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(item.id, item.name)}
+                        className="text-red-600 hover:text-red-800 font-medium"
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <LocationFormModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={fetchLocations}
+        initialData={editingItem}
+      />
+    </div>
+  );
+}

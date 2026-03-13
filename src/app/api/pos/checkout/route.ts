@@ -29,10 +29,9 @@ export async function POST(request: Request) {
             for (const item of items) {
                 const product = await tx.product.findUnique({
                     where: { id: item.productId },
-                    include: {
+                    include: { category: true,
                         recipes: {
-                            include: {
-                                inventoryItem: true
+                            include: { inventoryItem: true
                             }
                         }
                     }
@@ -52,7 +51,7 @@ export async function POST(request: Request) {
                 });
 
                 // If this is a Coffee or Non-Coffee drink, it counts towards the cups
-                if (product.category === "Coffee" || product.category === "Non-Coffee") {
+                if (product.category?.name === "Coffee" || product.category?.name === "Non-Coffee") {
                     totalCups += item.quantity;
                 }
 
