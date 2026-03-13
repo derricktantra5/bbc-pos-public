@@ -1,14 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { downloadCSV } from "@/lib/exportCsv";
 import { format } from "date-fns";
-import { Plus, Printer, FileText } from "lucide-react";
+import { Plus, Printer, FileText , Search, Download } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function PayrollPage() {
     const [payrolls, setPayrolls] = useState<any[]>([]);
     const [employees, setEmployees] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+
+    const [searchQuery, setSearchQuery] = useState("");
+    
+    const filteredData = payrolls.filter((item: any) => 
+        Object.values(item).some(val => 
+            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+        )
+    );
+
 
     // Form state
     const [isOpen, setIsOpen] = useState(false);
@@ -166,7 +176,7 @@ export default function PayrollPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200/50">
-                            {payrolls.map((pr) => (
+                            {filteredData.map((pr) => (
                                 <tr key={pr.id} className="hover:bg-white/60 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         {format(new Date(pr.date || pr.createdAt), "dd MMM yyyy")}

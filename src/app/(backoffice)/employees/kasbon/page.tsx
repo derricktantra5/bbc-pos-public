@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Edit2, Trash2, CheckCircle, HandCoins } from "lucide-react";
+import { downloadCSV } from "@/lib/exportCsv";
+import { Plus, Edit2, Trash2, CheckCircle, HandCoins , Search, Download } from "lucide-react";
 import { format } from "date-fns";
 import { useAlert } from "@/components/ui/AlertContext";
 
@@ -9,6 +10,15 @@ export default function KasbonPage() {
     const [cashAdvances, setCashAdvances] = useState<any[]>([]);
     const [employees, setEmployees] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+
+    const [searchQuery, setSearchQuery] = useState("");
+    
+    const filteredData = cashAdvances.filter((item: any) => 
+        Object.values(item).some(val => 
+            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+        )
+    );
+
     const { showConfirm } = useAlert();
 
     // Form state
@@ -118,7 +128,7 @@ export default function KasbonPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200/50">
-                            {cashAdvances.map((ca) => (
+                            {filteredData.map((ca) => (
                                 <tr key={ca.id} className="hover:bg-white/60 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                         {format(new Date(ca.date), "dd MMM yyyy")}

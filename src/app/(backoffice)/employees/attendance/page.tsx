@@ -1,12 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { downloadCSV } from "@/lib/exportCsv";
 import { format } from "date-fns";
-import { MapPin, Image as ImageIcon } from "lucide-react";
+import { MapPin, Image as ImageIcon , Search, Download } from "lucide-react";
 
 export default function AttendanceReviewPage() {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+    const [searchQuery, setSearchQuery] = useState("");
+    
+    const filteredData = records.filter((item: any) => 
+        Object.values(item).some(val => 
+            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+        )
+    );
+
 
   // Modal State
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);

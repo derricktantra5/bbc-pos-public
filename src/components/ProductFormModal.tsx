@@ -7,9 +7,11 @@ import { useAlert } from "@/components/ui/AlertContext";
 export interface ProductFormData {
     id?: string;
     name: string;
-    category: string;
+    categoryId: string;
+    category?: any;
     basePrice: number;
-    grabMarkup: number;
+    gojekPrice: number;
+    grabPrice: number;
     imageUrl: string;
     hasModifiers: boolean;
 }
@@ -24,21 +26,36 @@ interface ProductFormModalProps {
 export default function ProductFormModal({ isOpen, onClose, onSaved, initialData }: ProductFormModalProps) {
     const [formData, setFormData] = useState<ProductFormData>({
         name: "",
-        category: "",
+        categoryId: "",
         basePrice: 0,
-        grabMarkup: 0,
+        gojekPrice: 0,
+        grabPrice: 0,
         imageUrl: "",
         hasModifiers: false,
     });
+    const [categories, setCategories] = useState<any[]>([]);
+
     const [loading, setLoading] = useState(false);
     const [uploadingImage, setUploadingImage] = useState(false);
     const { showAlert } = useAlert();
 
     useEffect(() => {
+        const fetchCategories = async () => {
+            try {
+                const res = await fetch("/api/categories");
+                if (res.ok) setCategories(await res.json());
+            } catch (error) {
+                console.error("Failed to fetch categories");
+            }
+        };
+        fetchCategories();
+    }, []);
+
+    useEffect(() => {
         if (initialData) {
             setFormData(initialData);
         } else {
-            setFormData({ name: "", category: "", basePrice: 0, grabMarkup: 0, imageUrl: "", hasModifiers: false });
+            setFormData({ name: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false });
         }
     }, [initialData, isOpen]);
 
@@ -50,15 +67,12 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
         } else {
             setFormData(prev => ({
                 ...prev,
-                [name]: name === "basePrice" || name === "grabMarkup" ? Number(value) : value,
+                [name]: ["basePrice", "gojekPrice", "grabPrice"].includes(name) ? Number(value) : value,
             }));
         }
     };
 
-    const calculateOjolPrice = () => {
-        return formData.basePrice + (formData.basePrice * (formData.grabMarkup / 100));
-    };
-
+    
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -133,26 +147,30 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
 
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Category</label>
-                        <input required type="text" name="category" value={formData.category} onChange={handleChange} placeholder="e.g. Coffee, Non-Coffee, Pastry" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                        <select required name="categoryId" value={formData.categoryId || formData.category?.id || ""} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                            <option value="">— Select Category —</option>
+                            {categories.map((c: any) => (
+                                <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                        </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-1">Base Price (Rp)</label>
                             <input required type="number" name="basePrice" value={formData.basePrice || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                         </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1">Grab Markup (%)</label>
-                            <input required type="number" name="grabMarkup" value={formData.grabMarkup || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                        <div className="grid grid-cols-2 gap-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1 text-orange-600">Gojek Price (Rp)</label>
+                                <input type="number" name="gojekPrice" value={formData.gojekPrice || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1 text-green-700">Grab Price (Rp)</label>
+                                <input type="number" name="grabPrice" value={formData.grabPrice || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-600 focus:ring-1 focus:ring-green-600" />
+                            </div>
                         </div>
                     </div>
-
-                    {formData.basePrice > 0 && (
-                        <div className="p-3 bg-bbc-secondary/50 rounded-lg mt-2 flex justify-between items-center border border-gray-200">
-                            <span className="text-sm font-medium text-gray-700">Ojol Preview Price:</span>
-                            <span className="font-open-sauce font-bold text-bbc-primary text-lg">Rp {calculateOjolPrice().toLocaleString("id-ID")}</span>
-                        </div>
-                    )}
 
                     <div className="flex items-center gap-2 mt-4">
                         <input

@@ -1,14 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { downloadCSV } from "@/lib/exportCsv";
 import Image from "next/image";
-import { Plus, Edit2, Trash2, Box } from "lucide-react";
+import { Plus, Edit2, Trash2, Box , Search, Download } from "lucide-react";
 import ProductFormModal, { ProductFormData } from "@/components/ProductFormModal";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function ProductsPage() {
     const [products, setProducts] = useState<ProductFormData[]>([]);
     const [loading, setLoading] = useState(true);
+
+    const [searchQuery, setSearchQuery] = useState("");
+    
+    const filteredData = products.filter((item: any) => 
+        Object.values(item).some(val => 
+            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+        )
+    );
+
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<ProductFormData | null>(null);
     const { showAlert, showConfirm } = useAlert();
@@ -71,7 +81,28 @@ export default function ProductsPage() {
                 </button>
             </div>
 
-            <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+            
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl shadow-sm border border-white/50">
+        <div className="relative w-full sm:w-96">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input 
+                type="text" 
+                placeholder="Search..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+            />
+        </div>
+        <button 
+            onClick={() => downloadCSV(filteredData, "products_export.csv")}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-medium w-full sm:w-auto justify-center"
+        >
+            <Download className="w-4 h-4" />
+            Export CSV
+        </button>
+      </div>
+
+      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading products...</div>
                 ) : products.length === 0 ? (
@@ -89,14 +120,13 @@ export default function ProductsPage() {
                                     <th className="px-6 py-4 font-semibold">Name</th>
                                     <th className="px-6 py-4 font-semibold">Category</th>
                                     <th className="px-6 py-4 font-semibold text-right">Base Price</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Grab Markup</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Ojol Price</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Gojek Price</th>
+                                    <th className="px-6 py-4 font-semibold text-right">Grab Price</th>
                                     <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200/50">
-                                {products.map((p) => {
-                                    const ojolPrice = p.basePrice + (p.basePrice * (p.grabMarkup / 100));
+                                {filteredData.map((p) => {
                                     return (
                                         <tr key={p.id} className="hover:bg-white/60 transition-colors">
                                             <td className="px-6 py-4">
@@ -114,7 +144,7 @@ export default function ProductsPage() {
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-col items-start gap-1">
                                                     <span className="px-3 py-1 bg-bbc-secondary text-gray-800 text-xs font-bold rounded-full">
-                                                        {p.category}
+                                                        {p.category?.name || "Uncategorized"}
                                                     </span>
                                                     {p.hasModifiers && (
                                                         <span className="px-2 py-0.5 bg-bbc-primary/10 text-bbc-primary text-[10px] font-bold rounded shadow-sm border border-bbc-primary/20">
@@ -124,8 +154,8 @@ export default function ProductsPage() {
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-right font-medium">Rp {p.basePrice.toLocaleString("id-ID")}</td>
-                                            <td className="px-6 py-4 text-right text-gray-500">{p.grabMarkup}%</td>
-                                            <td className="px-6 py-4 text-right font-bold text-bbc-primary">Rp {ojolPrice.toLocaleString("id-ID")}</td>
+                                            <td className="px-6 py-4 text-right text-orange-500 font-medium">Rp {(p.gojekPrice || 0).toLocaleString("id-ID")}</td>
+                                            <td className="px-6 py-4 text-right font-medium text-green-600">Rp {(p.grabPrice || 0).toLocaleString("id-ID")}</td>
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center justify-center gap-2">
                                                     <button onClick={() => handleEdit(p)} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">

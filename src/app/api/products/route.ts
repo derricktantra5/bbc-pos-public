@@ -5,6 +5,7 @@ export async function GET() {
     try {
         const products = await prisma.product.findMany({
             orderBy: { createdAt: "desc" },
+            include: { category: true },
         });
         return NextResponse.json(products);
     } catch (error) {

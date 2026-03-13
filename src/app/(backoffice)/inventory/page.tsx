@@ -1,13 +1,23 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Edit2, Trash2, FlaskConical } from "lucide-react";
+import { downloadCSV } from "@/lib/exportCsv";
+import { Plus, Edit2, Trash2, FlaskConical , Search, Download } from "lucide-react";
 import InventoryItemFormModal, { InventoryItemFormData } from "@/components/InventoryItemFormModal";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function InventoryPage() {
     const [items, setItems] = useState<InventoryItemFormData[]>([]);
     const [loading, setLoading] = useState(true);
+
+    const [searchQuery, setSearchQuery] = useState("");
+    
+    const filteredData = items.filter((item: any) => 
+        Object.values(item).some(val => 
+            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+        )
+    );
+
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<InventoryItemFormData | null>(null);
     const { showConfirm, showAlert } = useAlert();
@@ -58,7 +68,28 @@ export default function InventoryPage() {
                 </button>
             </div>
 
-            <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+            
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl shadow-sm border border-white/50">
+        <div className="relative w-full sm:w-96">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input 
+                type="text" 
+                placeholder="Search..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+            />
+        </div>
+        <button 
+            onClick={() => downloadCSV(filteredData, "items_export.csv")}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-medium w-full sm:w-auto justify-center"
+        >
+            <Download className="w-4 h-4" />
+            Export CSV
+        </button>
+      </div>
+
+      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading items...</div>
                 ) : items.length === 0 ? (
@@ -82,7 +113,7 @@ export default function InventoryPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200/50">
-                                {items.map((item) => (
+                                {filteredData.map((item) => (
                                     <tr key={item.id} className="hover:bg-white/60 transition-colors">
                                         <td className="px-6 py-4 font-medium text-gray-900">{item.name}</td>
                                         <td className="px-6 py-4">

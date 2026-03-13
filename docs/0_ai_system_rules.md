@@ -48,5 +48,7 @@ To maintain consistency across all Phase 2 and Phase 3 features, strictly use th
 ## 4.1 TECH STACK STRICTNESS (NEW)
 - **Always Consult `docs/5_tech_stack_and_architecture.md`** before implementing any new feature, specifically regarding Server/Client Components, App Router API syntax, and avoid using deprecated Next.js or Node.js configurations.
 
-## 5. CHECKLIST MAINTENANCE
-Whenever a phase or sub-task is successfully implemented and tested, proactively remind the User or ask for permission to mark the task as `[x]` in `docs/4_master_checklist.md`.
+## 5. MASTER CHECKLIST ADAPTATION & PROACTIVE PLANNING (CORE MANDATE)
+- **Checklist as Private To-Do List:** `docs/4_master_checklist.md` is strictly your internal roadmap and primary tracking mechanism. 
+- **The "Domino Effect" Rule:** Whenever you make a core update (UI form fields, database schema enhancements, master data definitions), it is your **MANDATORY RESPONSIBILITY** to immediately trace what other parts of the system are affected (POS Engine calculations, APIs, Ledger hookups, Report generators). 
+- **Proactive Emplacement:** If you identify affected downstream systems, immediately append them as new `- [ ]` operational tasks directly into `docs/4_master_checklist.md` without being prompted. Never leave hanging integrations.

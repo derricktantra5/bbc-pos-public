@@ -1,13 +1,23 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, ReceiptText, Tags } from "lucide-react";
+import { downloadCSV } from "@/lib/exportCsv";
+import { Plus, Trash2, ReceiptText, Tags , Search, Download } from "lucide-react";
 import { format } from "date-fns";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function OpexPage() {
     const [expenses, setExpenses] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+
+    const [searchQuery, setSearchQuery] = useState("");
+    
+    const filteredData = expenses.filter((item: any) => 
+        Object.values(item).some(val => 
+            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+        )
+    );
+
     const { showConfirm, showAlert } = useAlert();
 
     // Form state
@@ -117,7 +127,7 @@ export default function OpexPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200/50">
-                                {expenses.map((expense) => (
+                                {filteredData.map((expense) => (
                                     <tr key={expense.id} className="hover:bg-white/60 transition-colors">
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                             {format(new Date(expense.date), "dd MMM yyyy")}

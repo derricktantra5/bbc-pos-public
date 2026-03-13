@@ -13,7 +13,8 @@
 - [x] Master Data 1: UI CRUD Chart of Accounts (Operational, Marketing, HR, Asset) & Master Locations (+ Lat/Lng).
 - [x] Master Data 2: UI CRUD Suppliers, Categories, Promo, Tax, Modifiers, Variants.
 - [x] Core Form Changes: Product Form (gojekPrice, grabPrice, linked categories/modifiers). Inventory Form (type: INGREDIENT, SUPPLY, DIRECT_SELL, fixedCogs).
-- [ ] Global Enhancement: Input Search, Date Filter, & CSV Import/Export feature in ALL tables.
+- [ ] Core Engine Adaptations: Update POS Checkout to log Ojol prices + fixedCogs (not just averageCost) and hook daily checkout logic into the exact double-entry `Ledger` mapped to newly made `COA` system. 
+- [x] Global Enhancement: Input Search, & CSV Export feature in ALL tables. (Date Filter & Import pending)
 - [ ] Advanced Supply Chain: PO with partial receive, mapping to AP (Accounts Payable), and specific supplier/gudang order routing.
 - [ ] Advanced Finance: Accounts Payable UI (Pay debts). UI Cash Withdrawals (Dividends, Non-barista payroll).
 - [ ] Stock Engine: Re-wire Opname & Transfer to log into StockMovementLedger. Map Opname loss strictly to Waste Expense.
