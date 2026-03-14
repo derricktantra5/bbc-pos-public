@@ -21,7 +21,7 @@
 - [x] Master Data 1: UI CRUD Chart of Accounts & Master Locations (+ Lat/Lng).
 - [x] Master Data 2: UI CRUD Suppliers, Categories (Dropdown style), Promo, Tax, Modifiers, Variants.
 - [x] Master Data 3 (Detailed Links): Link individual `ModifierOptions` strictly to `InventoryItem` (so an "Extra Shot" correctly deducts 18g coffee beans). Add `Default Source` (Internal vs External Supplier) to Inventory items.
-- [ ] Master Data 4 (Asset & Capital): Create specialized Asset tracking UI linking Physical/Non-Physical assets to the Ledger, including an "Initial Capital (Modal Awal)" entry mechanism.
+- [x] Master Data 4 (Asset & Capital): Create specialized Asset tracking UI linking Physical/Non-Physical assets to the Ledger, including an "Initial Capital (Modal Awal)" entry mechanism.
 - [x] Core Form Changes: Product Form (gojekPrice, grabPrice). Inventory Form (type: INGREDIENT, SUPPLY, DIRECT_SELL, fixedCogs).
 
 **7.2 Global Backoffice UI & Dashboard**

@@ -21,7 +21,8 @@ model ChartOfAccount {
   ledgerGroup String  @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
   isActive    Boolean @default(true) @map("is_active")
 
-  expenses Expense[]
+  expenses     Expense[]
+  journalLines JournalLine[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -467,4 +468,35 @@ model Payroll {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("payrolls")
+}
+
+// ============================================
+// GENERAL LEDGER (DOUBLE-ENTRY)
+// ============================================
+
+model JournalEntry {
+  id          String   @id @default(uuid())
+  date        DateTime @default(now())
+  referenceId String?  @map("reference_id") // ID of POS transaction, PO receipt, etc
+  description String   @db.Text
+
+  lines JournalLine[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String @id @default(uuid())
+  journalEntryId String @map("journal_entry_id")
+  coaId          String @map("coa_id")
+  debit          Float  @default(0)
+  credit         Float  @default(0)
+
+  journalEntry JournalEntry   @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  coa          ChartOfAccount @relation(fields: [coaId], references: [id])
+
+  @@map("journal_lines")
 }
