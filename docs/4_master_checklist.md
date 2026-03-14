@@ -48,8 +48,8 @@
 
 **7.5 POS V2 & Hybrid Mobile Tools**
 - [ ] UI/UX Routing: Establish "Dual Flow". Allow POS-integrated view inside the Tablet, vs Standalone App view route for Mobile Users.
-- [ ] POS V2: Smart Modal (Select Variants/Modifiers/Promos upon product click). Refactor ModifierModal to dynamically fetch DB Modifiers and ModifierOptions.
-- [ ] POS V2: Dynamic Checkout (Support Ojol-specific gojekPrice/grabPrice based on selected order type).
+- [x] POS V2: Smart Modal (Select Variants/Modifiers/Promos upon product click). Refactor ModifierModal to dynamically fetch DB Modifiers and ModifierOptions.
+- [x] POS V2: Dynamic Checkout (Support Ojol-specific gojekPrice/grabPrice based on selected order type).
 - [ ] POS V2: Print Settings configuration (Logo, Header, Footer) customizable inside POS.
 - [ ] POS V2: Refund & Void transaction logging (Requires "Alasan Batal" string, rolls back stock, dedicated backoffice report).
 - [ ] POS V2: Enforce 100% Cashless & Pay-at-order restrictions (Strip legacy cash handling/open-tabs elements to fit leaner Barista/Cashier flow).
