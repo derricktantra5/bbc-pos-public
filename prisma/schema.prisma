@@ -256,12 +256,14 @@ model Member {
 // ============================================
 
 model Transaction {
-  id            String   @id @default(uuid())
-  date          DateTime @default(now())
-  totalGross    Float    @map("total_gross")
-  paymentMethod String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
-  cogsTotal     Float    @default(0) @map("cogs_total")
-  memberId      String?  @map("member_id")
+  id             String   @id @default(uuid())
+  date           DateTime @default(now())
+  totalGross     Float    @map("total_gross")
+  paymentMethod  String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
+  cogsTotal      Float    @default(0) @map("cogs_total")
+  taxAmount      Float    @default(0) @map("tax_amount")
+  discountAmount Float    @default(0) @map("discount_amount")
+  memberId       String?  @map("member_id")
 
   member Member?           @relation(fields: [memberId], references: [id])
   items  TransactionItem[]
@@ -499,4 +501,32 @@ model JournalLine {
   coa          ChartOfAccount @relation(fields: [coaId], references: [id])
 
   @@map("journal_lines")
+}
+
+// ============================================
+// PROMO & TAXES (PHASE 7.3)
+// ============================================
+
+model Tax {
+  id        String   @id @default(uuid())
+  name      String // e.g. "PB1", "Service Charge"
+  rate      Float // e.g. 10 for 10%
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("taxes")
+}
+
+model Promo {
+  id        String   @id @default(uuid())
+  name      String // e.g. "Opening Promo"
+  scope     String // "GLOBAL", "CATEGORY", "ITEM"
+  type      String // "PERCENTAGE", "FLAT"
+  value     Float
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("promos")
 }

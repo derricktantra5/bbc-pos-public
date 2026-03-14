@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { items, paymentMethod, memberId, totalGross, locationId } = body;
+        const { items, paymentMethod, memberId, totalGross, locationId, discountAmount } = body;
 
         if (!items || items.length === 0 || !paymentMethod || totalGross === undefined || !locationId) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -87,6 +87,7 @@ export async function POST(request: Request) {
                     totalGross: Number(totalGross),
                     paymentMethod,
                     cogsTotal: totalCogs,
+                    discountAmount: discountAmount ? Number(discountAmount) : 0,
                     memberId: memberId || null,
                     items: {
                         create: transactionItemsData

@@ -16,21 +16,27 @@ async function main() {
     // await prisma.location.deleteMany();
 
     // 1. Create Locations (Cafe & Warehouse)
-    const gudangUtama = await prisma.location.create({
-        data: {
-            name: "Gudang Utama BBS",
-            type: "WAREHOUSE",
-        },
-    });
+    let gudangUtama = await prisma.location.findFirst({ where: { name: "Gudang Utama BBS" } });
+    if (!gudangUtama) {
+        gudangUtama = await prisma.location.create({
+            data: {
+                name: "Gudang Utama BBS",
+                type: "WAREHOUSE",
+            },
+        });
+    }
 
-    const cafeSerpong = await prisma.location.create({
-        data: {
-            name: "BBC Cafe Serpong",
-            type: "CAFE",
-            latitude: -6.29054877320715,
-            longitude: 106.63303639560576,
-        },
-    });
+    let cafeSerpong = await prisma.location.findFirst({ where: { name: "BBC Cafe Serpong" } });
+    if (!cafeSerpong) {
+        cafeSerpong = await prisma.location.create({
+            data: {
+                name: "BBC Cafe Serpong",
+                type: "CAFE",
+                latitude: -6.29054877320715,
+                longitude: 106.63303639560576,
+            },
+        });
+    }
     console.log("Locations seeded.");
 
     // 2. Create Employees (Dummy Admin & Barista)
