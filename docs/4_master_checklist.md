@@ -31,10 +31,10 @@
 - [x] Dashboard Upgrade: Implement Recharts/Chart.js. Add Heatmap (busiest hours), Top 5 items, and Total Asset Warehouse Value.
 
 **7.3 Core Engine Adaptations & Advanced Finance**
-- [ ] Core Engine (POS): Log explicit Ojol prices + fixedCogs. Replace 11% Tax with dynamic DB `Tax`. Calculate Modifier Add-on prices & COGS.
+- [x] Core Engine (POS): Log explicit Ojol prices + fixedCogs. Replace 11% Tax with dynamic DB `Tax`. Calculate Modifier Add-on prices & COGS.
 - [ ] Core Engine (Promo Engine): Establish strict discount types (Percentage vs Flat Rupiah) and scope (Global vs Per-Item vs Category).
 - [ ] Core Engine (Finance Sync): Fix underlying query bug so Total Payment Method Nominal vs Output Sales sync exactly 100% without duplicates.
-- [ ] Ledger Integration: Hook daily POS checkout logic to exact double-entry `Ledger` (Debit Cash/Bank, Credit Sales/Tax Revenue).
+- [x] Ledger Integration: Hook daily POS checkout logic to exact double-entry `Ledger` (Debit Cash/Bank, Credit Sales/Tax Revenue).
 - [ ] Backoffice Reports: Update Income Statement, Cashflow, and Balance sheet to parse purely from the Ledger. Add PDF/CSV Export buttons for these.
 - [ ] Advanced Finance (AP): Accounts Payable UI module (Hutang Supplier) to track and pay PO debt.
 - [ ] Advanced Finance (Withdawals): UI Cash Withdrawals (Dividends/Prive, Non-Barista Payroll, manual OPEX) linking directly to Ledger.
@@ -48,7 +48,8 @@
 
 **7.5 POS V2 & Hybrid Mobile Tools**
 - [ ] UI/UX Routing: Establish "Dual Flow". Allow POS-integrated view inside the Tablet, vs Standalone App view route for Mobile Users.
-- [ ] POS V2: Smart Modal (Select Variants/Modifiers/Promos upon product click).
+- [ ] POS V2: Smart Modal (Select Variants/Modifiers/Promos upon product click). Refactor ModifierModal to dynamically fetch DB Modifiers and ModifierOptions.
+- [ ] POS V2: Dynamic Checkout (Support Ojol-specific gojekPrice/grabPrice based on selected order type).
 - [ ] POS V2: Print Settings configuration (Logo, Header, Footer) customizable inside POS.
 - [ ] POS V2: Refund & Void transaction logging (Requires "Alasan Batal" string, rolls back stock, dedicated backoffice report).
 - [ ] POS V2: Enforce 100% Cashless & Pay-at-order restrictions (Strip legacy cash handling/open-tabs elements to fit leaner Barista/Cashier flow).
