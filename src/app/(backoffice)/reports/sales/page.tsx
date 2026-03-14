@@ -79,8 +79,8 @@ export default function SalesReportPage() {
                                 <ArrowUpRight className="w-8 h-8" />
                             </div>
                             <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Gross Revenue</p>
-                                <p className="text-2xl font-black text-gray-900">{formatRp(data.overview.totalRevenue)}</p>
+                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Total Collected (Net + Tax)</p>
+                                <p className="text-2xl font-black text-gray-900">{formatRp(data.overview.totalCollected)}</p>
                             </div>
                         </div>
                         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">

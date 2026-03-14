@@ -33,7 +33,7 @@
 **7.3 Core Engine Adaptations & Advanced Finance**
 - [x] Core Engine (POS): Log explicit Ojol prices + fixedCogs. Replace 11% Tax with dynamic DB `Tax`. Calculate Modifier Add-on prices & COGS.
 - [x] Core Engine (Promo Engine): Establish strict discount types (Percentage vs Flat Rupiah) and scope (Global vs Per-Item vs Category).
-- [ ] Core Engine (Finance Sync): Fix underlying query bug so Total Payment Method Nominal vs Output Sales sync exactly 100% without duplicates.
+- [x] Core Engine (Finance Sync): Fix underlying query bug so Total Payment Method Nominal vs Output Sales sync exactly 100% without duplicates.
 - [x] Ledger Integration: Hook daily POS checkout logic to exact double-entry `Ledger` (Debit Cash/Bank, Credit Sales/Tax Revenue).
 - [ ] Backoffice Reports: Update Income Statement, Cashflow, and Balance sheet to parse purely from the Ledger. Add PDF/CSV Export buttons for these.
 - [ ] Advanced Finance (AP): Accounts Payable UI module (Hutang Supplier) to track and pay PO debt.
