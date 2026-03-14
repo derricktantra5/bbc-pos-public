@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText, Menu, X, BookMarked } from "lucide-react";
+import { Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText, Menu, X, BookMarked, Scale } from "lucide-react";
 
 export default function BackofficeLayout({
     children,

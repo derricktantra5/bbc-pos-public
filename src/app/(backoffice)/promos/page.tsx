@@ -188,7 +188,7 @@ export default function PromosPage() {
                         {promos.length === 0 && (
                             <tr>
                                 <td colSpan={6} className="p-8 text-center text-gray-500">
-                                    No promos found. Click "Add Promo" to create one.
+                                    No promos found. Click &quot;Add Promo&quot; to create one.
                                 </td>
                             </tr>
                         )}

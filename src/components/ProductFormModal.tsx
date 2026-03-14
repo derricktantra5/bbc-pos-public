@@ -64,8 +64,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
             try {
                 if (typeof (initialData as any).modifierIds === "string") {
                     parsedIds = JSON.parse((initialData as any).modifierIds);
-                } else if (Array.isArray(
-initialData as any).modifierIds)) {
+                } else if (Array.isArray((initialData as any).modifierIds)) {
                     parsedIds = (initialData as any).modifierIds;
                 }
             } catch(e) {}
@@ -73,7 +72,7 @@ initialData as any).modifierIds)) {
         } else {
             setFormData({ name: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [] });
         }
-    }, [initialData, isOpen])<
+    }, [initialData, isOpen]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
@@ -222,10 +221,10 @@ initialData as any).modifierIds)) {
                                             />
                                             {mod.name}
                                         </label>
-                                    }))
+                                    ))}
                                 </div>
                             </div>
-                        })
+                        )}
                     </div>
 
                     <div>

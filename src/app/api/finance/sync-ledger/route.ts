@@ -108,7 +108,7 @@ export async function GET() {
                 description: `Expense: ${exp.description || exp.coa?.name || "Unknown"}`,
                 lines: {
                     create: [
-                        { coaId: exp.coaId, debit: exp.amount, credit: 0 },
+                        { coaId: coaId, debit: exp.amount, credit: 0 },
                         { coaId: cashCoa.id, debit: 0, credit: exp.amount }
                     ]
                 }

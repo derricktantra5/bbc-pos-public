@@ -28,7 +28,6 @@ export async function PUT(
                 imageUrl: imageUrl || null,
                 hasModifiers: Boolean(hasModifiers),
                 modifierIds: modifierIds ? JSON.stringify(modifierIds) : null,
-                modifierIds: modifierIds ? JSON.stringify(modifierIds) : null,
             },
         });
 
