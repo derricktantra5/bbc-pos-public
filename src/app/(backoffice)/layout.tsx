@@ -110,6 +110,10 @@ export default function BackofficeLayout({
                                 <TrendingDown className="w-5 h-5 opacity-70" />
                                 <span>Cashflow</span>
                             </Link>
+                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/balance-sheet" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <Scale className="w-5 h-5 opacity-70" />
+                                <span>Balance Sheet</span>
+                            </Link>
                             <Link onClick={() => setIsSidebarOpen(false)} href="/reports/sales" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                                 <BadgeDollarSign className="w-5 h-5 opacity-70" />
                                 <span>Sales Report</span>

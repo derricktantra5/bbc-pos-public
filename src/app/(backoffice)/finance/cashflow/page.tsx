@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { TrendingDown, RefreshCw, AlertCircle, ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { TrendingDown, RefreshCw, AlertCircle, ArrowDownRight, ArrowUpRight, Download } from "lucide-react";
 
 export default function CashflowPage() {
     const [data, setData] = useState<any>(null);
@@ -33,6 +33,33 @@ export default function CashflowPage() {
         return `Rp ${amount.toLocaleString("id-ID")}`;
     };
 
+    const handleExportCSV = () => {
+        if (!data) return;
+        const csvContent = [
+            ["Cashflow Statement", `Period: ${data.period.start} to ${data.period.end}`],
+            [],
+            ["CASH INFLOWS (RECEIPTS)"],
+            ["Gross Sales (Revenue)", data.inflows.sales],
+            ["Total Inflows", data.inflows.total],
+            [],
+            ["CASH OUTFLOWS (PAYMENTS)"],
+            ["Supplier Payments (PO)", data.outflows.purchaseOrders],
+            ["Operating Expenses", data.outflows.opex],
+            ["Payroll Payments", data.outflows.payroll],
+            ["Asset Expenditures", data.outflows.assets],
+            ["Total Outflows", data.outflows.total],
+            [],
+            ["NET CASHFLOW (Inflows - Outflows)", data.netCashflow]
+        ].map(e => e.join(",")).join("\n");
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `Cashflow_${month}.csv`);
+        link.click();
+    };
+
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
             <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
@@ -47,6 +74,9 @@ export default function CashflowPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    <button onClick={handleExportCSV} className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg transition-colors font-semibold border border-green-200" title="Export CSV">
+                        <Download className="w-4 h-4" /> CSV
+                    </button>
                     <input
                         type="month"
                         value={month}

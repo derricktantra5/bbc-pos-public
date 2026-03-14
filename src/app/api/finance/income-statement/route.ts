@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
 
 export const dynamic = 'force-dynamic';
-import { startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
 
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
-        const monthParam = searchParams.get("month"); // Format: YYYY-MM
+        const monthParam = searchParams.get("month"); 
 
         let startDate: Date;
         let endDate: Date;
@@ -28,45 +28,47 @@ export async function GET(request: Request) {
             lte: endOfDay(endDate),
         };
 
-        // 1. Fetch Revenue & COGS from Transactions
-        const transactions = await prisma.transaction.findMany({
-            where: { createdAt: dateFilter }
+        // 1. Parse Purely from the Ledger
+        const lines = await prisma.journalLine.findMany({
+            where: {
+                journalEntry: { date: dateFilter }
+            },
+            include: { coa: true }
         });
 
-        const grossRevenue = transactions.reduce((sum, t) => sum + t.totalGross, 0);
-        const totalCogs = transactions.reduce((sum, t) => sum + t.cogsTotal, 0);
-        const grossProfit = grossRevenue - totalCogs;
-
-        // 2. Fetch Operating Expenses
-        // Note: HR is calculated as normal OPEX HR + Payroll Net Salaries
-        const expenses = await prisma.expense.findMany({
-            where: { date: dateFilter }
-        });
-
+        let grossRevenue = 0;
+        let totalDiscounts = 0;
+        let totalCogs = 0;
         let opexOperational = 0;
         let opexMarketing = 0;
         let opexHrManual = 0;
         let assetExpenditure = 0;
 
-        expenses.forEach(exp => {
-            if (exp.ledgerGroup === "OPERATIONAL") opexOperational += exp.amount;
-            else if (exp.ledgerGroup === "MARKETING") opexMarketing += exp.amount;
-            else if (exp.ledgerGroup === "HR") opexHrManual += exp.amount;
-            else if (exp.ledgerGroup === "ASSET") assetExpenditure += exp.amount;
-            // ASSET is not included in Net Profit but returned for UI clarity if needed
-        });
+        for (const line of lines) {
+            const group = line.coa.ledgerGroup;
+            const balance = line.credit - line.debit; // Credit-normal logic (Revenue is positive)
+            const debitBalance = line.debit - line.credit; // Debit-normal logic (Expense/Asset is positive)
 
-        // 3. Fetch Payrolls for HR Expense synthesis
-        const payrolls = await prisma.payroll.findMany({
-            where: { date: dateFilter }
-        });
+            if (group === "REVENUE") {
+                grossRevenue += balance;
+            } else if (group === "REVENUE_CONTRA") {
+                totalDiscounts += debitBalance;
+            } else if (group === "COGS") {
+                totalCogs += debitBalance;
+            } else if (group === "OPERATIONAL") {
+                opexOperational += debitBalance;
+            } else if (group === "MARKETING") {
+                opexMarketing += debitBalance;
+            } else if (group === "HR") {
+                opexHrManual += debitBalance;
+            } else if (group === "ASSET" && line.coa.code !== "INV-01" && line.coa.code !== "CASH-01") {
+                assetExpenditure += debitBalance;
+            }
+        }
 
-        const totalPayroll = payrolls.reduce((sum, p) => sum + p.netSalary, 0);
-        const totalHrExpense = opexHrManual + totalPayroll;
-
-        const totalOpex = opexOperational + opexMarketing + totalHrExpense;
-
-        // 4. Calculate Net Profit
+        const netRevenue = grossRevenue - totalDiscounts;
+        const grossProfit = netRevenue - totalCogs;
+        const totalOpex = opexOperational + opexMarketing + opexHrManual;
         const netProfit = grossProfit - totalOpex;
 
         return NextResponse.json({
@@ -76,6 +78,8 @@ export async function GET(request: Request) {
             },
             revenue: {
                 gross: grossRevenue,
+                discounts: totalDiscounts,
+                net: netRevenue,
                 cogs: totalCogs,
                 grossProfit: grossProfit
             },
@@ -83,19 +87,18 @@ export async function GET(request: Request) {
                 operational: opexOperational,
                 marketing: opexMarketing,
                 hr: {
-                    manual: opexHrManual,
-                    payroll: totalPayroll,
-                    total: totalHrExpense
+                    manual: opexHrManual, // Merged
+                    payroll: 0,
+                    total: opexHrManual
                 },
                 total: totalOpex
             },
             netProfit: netProfit,
-            // Info only, doesn't affect P&L
             assetExpenditure: assetExpenditure
         });
 
     } catch (error) {
-        console.error("Failed to generate Income Statement:", error);
+        console.error("Failed to generate Ledger Income Statement:", error);
         return NextResponse.json(
             { error: "Failed to generate Income Statement" },
             { status: 500 }

@@ -107,6 +107,47 @@ export async function POST(request: Request) {
                 });
             }
 
+            // 5. Generate Ledger Journal Entries
+            // Fetch required COAs dynamically (in a real production app these should be cached)
+            const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } }) || await tx.chartOfAccount.create({ data: { code: "CASH-01", name: "Cash & Bank", ledgerGroup: "CASH" } });
+            const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } }) || await tx.chartOfAccount.create({ data: { code: "REV-01", name: "Sales Revenue", ledgerGroup: "REVENUE" } });
+            const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } }) || await tx.chartOfAccount.create({ data: { code: "COGS-01", name: "Cost of Goods Sold", ledgerGroup: "COGS" } });
+            const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } }) || await tx.chartOfAccount.create({ data: { code: "INV-01", name: "Inventory Asset", ledgerGroup: "ASSET" } });
+            const discCoa = await tx.chartOfAccount.findUnique({ where: { code: "DISC-01" } }) || await tx.chartOfAccount.create({ data: { code: "DISC-01", name: "Sales Discount", ledgerGroup: "REVENUE_CONTRA" } });
+
+            const journalLines = [];
+            const grossSale = Number(totalGross);
+            const discAmt = discountAmount ? Number(discountAmount) : 0;
+            const revenueAmt = grossSale + discAmt;
+
+            // Debit Cash/Bank equivalent to final amount received
+            journalLines.push({ coaId: cashCoa.id, debit: grossSale, credit: 0 });
+            
+            if (discAmt > 0) {
+                // Debit Sales Discount (Contra-Revenue)
+                journalLines.push({ coaId: discCoa.id, debit: discAmt, credit: 0 });
+            }
+
+            // Credit Revenue with base gross
+            journalLines.push({ coaId: revCoa.id, debit: 0, credit: revenueAmt });
+
+            if (totalCogs > 0) {
+                // Debit COGS
+                journalLines.push({ coaId: cogsCoa.id, debit: totalCogs, credit: 0 });
+                // Credit Inventory
+                journalLines.push({ coaId: invCoa.id, debit: 0, credit: totalCogs });
+            }
+
+            await tx.journalEntry.create({
+                data: {
+                    referenceId: createdTransaction.id,
+                    description: `POS Sale - ${createdTransaction.id.slice(-6)}`,
+                    lines: {
+                        create: journalLines
+                    }
+                }
+            });
+
             return createdTransaction;
         });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { TrendingUp, RefreshCw, AlertCircle } from "lucide-react";
+import { TrendingUp, RefreshCw, AlertCircle, Download } from "lucide-react";
 
 export default function IncomeStatementPage() {
     const [data, setData] = useState<any>(null);
@@ -33,6 +33,37 @@ export default function IncomeStatementPage() {
         return `Rp ${amount.toLocaleString("id-ID")}`;
     };
 
+    const handleExportCSV = () => {
+        if (!data) return;
+        const csvContent = [
+            ["Income Statement", `Period: ${data.period.start} to ${data.period.end}`],
+            [],
+            ["REVENUE"],
+            ["Gross Revenue", data.revenue.gross],
+            ["Sales Discounts", data.revenue.discounts || 0],
+            ["Net Sales", data.revenue.net || data.revenue.gross],
+            [],
+            ["COST OF GOODS SOLD (COGS)", data.revenue.cogs],
+            [],
+            ["GROSS PROFIT", data.revenue.grossProfit],
+            [],
+            ["OPERATING EXPENSES (OPEX)"],
+            ["Operational", data.opex.operational],
+            ["Marketing", data.opex.marketing],
+            ["Human Resources", data.opex.hr.total],
+            ["Total Opex", data.opex.total],
+            [],
+            ["NET PROFIT", data.netProfit]
+        ].map(e => e.join(",")).join("\n");
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `Income_Statement_${month}.csv`);
+        link.click();
+    };
+
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
             <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
@@ -47,6 +78,9 @@ export default function IncomeStatementPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    <button onClick={handleExportCSV} className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg transition-colors font-semibold border border-green-200" title="Export CSV">
+                        <Download className="w-4 h-4" /> CSV
+                    </button>
                     <input
                         type="month"
                         value={month}
