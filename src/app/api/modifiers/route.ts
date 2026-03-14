@@ -1,9 +1,16 @@
-import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
     const modifiers = await prisma.modifier.findMany({
+      include: {
+        options: {
+          include: {
+            inventoryItem: true
+          }
+        }
+      },
       orderBy: { name: "asc" }
     });
     return NextResponse.json(modifiers);
@@ -16,13 +23,21 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { name, options, priceDelta } = body;
+    const { name, options } = body;
 
     const modifier = await prisma.modifier.create({
       data: { 
         name, 
-        options: JSON.stringify(options), 
-        priceDelta: Number(priceDelta) 
+        options: {
+            create: options.map((opt: any) => ({
+                name: typeof opt === 'string' ? opt : opt.name,
+                priceDelta: typeof opt === 'string' ? 0 : Number(opt.priceDelta) || 0,
+                inventoryItemId: typeof opt === 'string' ? null : (opt.inventoryItemId || null)
+            }))
+        }
+      },
+      include: {
+        options: true
       }
     });
 

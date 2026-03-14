@@ -8,14 +8,27 @@ export async function PUT(
   try {
     const id = params.id;
     const body = await req.json();
-    const { name, options, priceDelta } = body;
+    const { name, options } = body;
+
+    // Delete existing options completely and recreate them
+    await prisma.modifierOption.deleteMany({
+        where: { modifierId: id }
+    });
 
     const modifier = await prisma.modifier.update({
       where: { id },
       data: { 
         name, 
-        options: JSON.stringify(options), 
-        priceDelta: Number(priceDelta) 
+        options: {
+            create: options.map((opt: any) => ({
+                name: typeof opt === 'string' ? opt : opt.name,
+                priceDelta: typeof opt === 'string' ? 0 : Number(opt.priceDelta) || 0,
+                inventoryItemId: typeof opt === 'string' ? null : (opt.inventoryItemId || null)
+            }))
+        }
+      },
+      include: {
+        options: true
       }
     });
 
