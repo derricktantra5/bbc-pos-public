@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import { Plus, CheckCircle, Clock, PackageSearch , Search, Download } from "lucide-react";
 import PurchaseOrderFormModal from "@/components/PurchaseOrderFormModal";
+import ReceivePOModal from "@/components/ReceivePOModal";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function PurchaseOrdersPage() {
@@ -12,6 +13,8 @@ export default function PurchaseOrdersPage() {
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [receiveModalOpen, setReceiveModalOpen] = useState(false);
+  const [selectedPO, setSelectedPO] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -46,29 +49,9 @@ export default function PurchaseOrdersPage() {
     fetchData();
   }, []);
 
-  const handleReceivePO = async (id: string) => {
-    const confirmed = await showConfirm("Are you sure you want to RECEIVE this PO? This will update inventory stock and recalculate Cost of Goods.", { destructive: false, title: "Receive PO" });
-    if (!confirmed) return;
-
-    try {
-      const res = await fetch(`/api/purchase-orders/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "COMPLETED" }),
-      });
-
-      if (!res.ok) {
-        const error = await res.json();
-        showAlert(`Error: ${error.error}`, { type: "error" });
-        return;
-      }
-
-      showAlert("Purchase Order marked as COMPLETED. Inventory has been updated.", { type: "success" });
-      fetchData();
-    } catch (error) {
-      console.error(error);
-      showAlert("An unexpected error occurred.", { type: "error" });
-    }
+  const handleReceivePO = (po: any) => {
+    setSelectedPO(po);
+    setReceiveModalOpen(true);
   };
 
   return (
@@ -154,7 +137,7 @@ export default function PurchaseOrdersPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     {po.status === "PENDING" && (
                       <button
-                        onClick={() => handleReceivePO(po.id)}
+                        onClick={() => handleReceivePO(po)}
                         className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
                       >
                         Receive

@@ -36,7 +36,35 @@ export default function StockTransferPage() {
 
   useEffect(() => {
     fetchData();
+    const storedLoc = localStorage.getItem("bbc_pos_location_id");
+    if (storedLoc) {
+      setToLocationId(storedLoc);
+    }
   }, []);
+
+  const handleSmartFill = async () => {
+    if (!toLocationId) return showAlert("Please select a destination first to verify its stock.", { type: "error" });
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/inventory/low-stock?locationId=${toLocationId}`);
+      if (!res.ok) throw new Error("Failed to fetch low stock");
+      const data = await res.json();
+      if (data.length === 0) {
+         showAlert("All items are above buffer limit. No transfer needed.", { type: "success" });
+      } else {
+         const newItems = data.map((d: any) => ({
+             inventoryItemId: d.inventoryItemId,
+             quantity: Math.ceil(d.recommendedTransfer)
+         }));
+         setItems(newItems);
+         showAlert(`Auto-filled ${data.length} items currently below buffer.`, { type: "success" });
+      }
+    } catch (err: unknown) {
+      showAlert((err as Error).message, { type: "error" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleAddItem = () => {
     setItems([...items, { inventoryItemId: "", quantity: 1 }]);
@@ -166,7 +194,12 @@ export default function StockTransferPage() {
             </div>
 
             <div className="bg-white p-4 rounded-xl border shadow-sm">
-              <h3 className="font-bold text-gray-800 mb-3 text-sm">Items to Transfer</h3>
+              <div className="flex justify-between items-center mb-3">
+                 <h3 className="font-bold text-gray-800 text-sm">Items to Transfer</h3>
+                 <button type="button" onClick={handleSmartFill} disabled={isLoading} className="text-xs bg-blue-100 text-blue-700 font-bold px-3 py-1.5 rounded-lg hover:bg-blue-200 transition-colors">
+                    + Auto-Fill Under Buffer
+                 </button>
+              </div>
               <div className="space-y-3">
                 {items.map((item, idx) => (
                   <div key={idx} className="flex flex-col gap-2 p-3 bg-gray-50 border rounded-lg">

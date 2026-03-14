@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Beaker, ClipboardCopy, ArrowRightLeft, Camera } from "lucide-react";
+import { ArrowLeft, Beaker, ClipboardCopy, ArrowRightLeft, Camera, Printer, FileText } from "lucide-react";
 
 export default function ToolsHubPage() {
   return (
@@ -44,6 +44,22 @@ export default function ToolsHubPage() {
             </div>
             <h3 className="font-bold text-gray-900 mb-1">Clock In/Out</h3>
             <p className="text-xs text-gray-500">Attendance with selfie and Geotag.</p>
+          </Link>
+
+          <Link href="/pos/print-settings" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-teal-500 hover:bg-teal-50 transition-all">
+            <div className="w-16 h-16 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <Printer className="w-8 h-8" />
+            </div>
+            <h3 className="font-bold text-gray-900 mb-1">Print Settings</h3>
+            <p className="text-xs text-gray-500">Configure receipt logo, header, and footer locally.</p>
+          </Link>
+
+          <Link href="/pos/transactions" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-red-500 hover:bg-red-50 transition-all">
+            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <FileText className="w-8 h-8" />
+            </div>
+            <h3 className="font-bold text-gray-900 mb-1">Today's Transactions</h3>
+            <p className="text-xs text-gray-500">View and void/refund transactions.</p>
           </Link>
         </div>
       </div>

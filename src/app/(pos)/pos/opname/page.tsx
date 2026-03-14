@@ -164,10 +164,19 @@ export default function StockOpnamePage() {
                 </div>
                 
                 <div className="flex items-center gap-2 mt-1">
-                  <div className="flex-1 text-xs text-gray-500 bg-gray-50 p-2 rounded-lg border">
-                    Sistem: <span className="font-bold">{item.stocks?.find((s: any) => s.locationId === locationId)?.quantity || 0}</span>
+                  <div className="flex flex-col flex-1 gap-1">
+                    <div className="text-xs text-gray-500 bg-gray-50 p-2 rounded-lg border">
+                      Sistem: <span className="font-bold">{item.stocks?.find((s: any) => s.locationId === locationId)?.quantity || 0}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange(item.id, String(item.stocks?.find((s: any) => s.locationId === locationId)?.quantity || 0))}
+                      className="text-xs font-bold bg-green-100 hover:bg-green-200 text-green-700 py-1.5 rounded-lg border border-green-200 transition-colors"
+                    >
+                      &lt;Sesuai&gt;
+                    </button>
                   </div>
-                  <div className="flex-1 relative">
+                  <div className="flex-1 relative self-start mt-0.5">
                     <input 
                       type="number" 
                       min="0" 

@@ -14,7 +14,7 @@ type Props = {
 };
 
 export default function PaymentModal({ isOpen, onClose, total, ojolTotal, onConfirm, isLoading = false }: Props) {
-    const [selectedMethod, setSelectedMethod] = useState<string>("CASH");
+    const [selectedMethod, setSelectedMethod] = useState<string>("QRIS");
 
     if (!isOpen) return null;
 
@@ -22,7 +22,6 @@ export default function PaymentModal({ isOpen, onClose, total, ojolTotal, onConf
     const displayTotal = isOjol ? ojolTotal : total;
 
     const methods = [
-        { id: "CASH", label: "Cash", icon: <Banknote className="w-6 h-6" /> },
         { id: "QRIS", label: "QRIS", icon: <QrCode className="w-6 h-6" /> },
         { id: "EDC", label: "Debit/Credit", icon: <CreditCard className="w-6 h-6" /> },
         { id: "GRABFOOD", label: "GrabFood", icon: <Image src="/assets/images/mascot_logo_dark.png" alt="Grab" width={24} height={24} className="opacity-70" /> },

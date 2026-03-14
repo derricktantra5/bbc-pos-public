@@ -1,0 +1,170 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function POST(req: Request, { params }: { params: { id: string } }) {
+    try {
+        const body = await req.json();
+        const { items, isCredit } = body;
+
+        const po = await prisma.purchaseOrder.findUnique({
+            where: { id: params.id },
+            include: { items: true }
+        });
+
+        if (!po) return NextResponse.json({ error: "PO not found" }, { status: 404 });
+
+        let amountBilled = 0;
+
+        await prisma.$transaction(async (tx) => {
+            const receipt = await tx.pOReceipt.create({
+                data: {
+                    purchaseOrderId: po.id,
+                    amountBilled: 0,
+                    paymentStatus: isCredit ? "UNPAID" : "PAID"
+                }
+            });
+
+            for (const reqItem of items) {
+                const { poItemId, quantityReceived } = reqItem;
+                const poItem = po.items.find((i: any) => i.id === poItemId);
+                if (!poItem || quantityReceived <= 0) continue;
+
+                const receivedValue = quantityReceived * poItem.unitPrice;
+                amountBilled += receivedValue;
+
+                await tx.pOReceiptItem.create({
+                    data: {
+                        receiptId: receipt.id,
+                        poItemId: poItem.id,
+                        quantityReceived: quantityReceived
+                    }
+                });
+
+                await tx.purchaseOrderItem.update({
+                    where: { id: poItem.id },
+                    data: { quantityReceived: { increment: quantityReceived } }
+                });
+
+                const stocks = await tx.stock.findMany({
+                    where: { inventoryItemId: poItem.inventoryItemId }
+                });
+                const currentStockTotal = stocks.reduce((acc: any, sum: any) => acc + sum.quantity, 0);
+
+                const itemData = await tx.inventoryItem.findUnique({
+                    where: { id: poItem.inventoryItemId }
+                });
+
+                if (itemData) {
+                    const currentAvgCost = itemData.averageCost || 0;
+                    const newTotalStock = currentStockTotal + quantityReceived;
+                    let newAvgCost = currentAvgCost;
+                    
+                    if (newTotalStock > 0) {
+                        newAvgCost = ((currentStockTotal * currentAvgCost) + (quantityReceived * poItem.unitPrice)) / newTotalStock;
+                    }
+
+                    await tx.inventoryItem.update({
+                        where: { id: poItem.inventoryItemId },
+                        data: { averageCost: newAvgCost }
+                    });
+
+                    const existingStock = await tx.stock.findFirst({
+                        where: {
+                            locationId: po.locationId,
+                            inventoryItemId: itemData.id
+                        }
+                    });
+
+                    if (existingStock) {
+                        await tx.stock.update({
+                            where: { id: existingStock.id },
+                            data: { quantity: { increment: quantityReceived } }
+                        });
+                    } else {
+                        await tx.stock.create({
+                            data: {
+                                locationId: po.locationId,
+                                inventoryItemId: itemData.id,
+                                quantity: quantityReceived
+                            }
+                        });
+                    }
+
+                    const stockBalance = (existingStock?.quantity || 0) + quantityReceived;
+                    await tx.stockLedger.create({
+                        data: {
+                            inventoryItemId: itemData.id,
+                            locationId: po.locationId,
+                            transactionType: "PO_RECEIVE",
+                            referenceId: receipt.id,
+                            quantityChange: quantityReceived,
+                            balance: stockBalance,
+                            costAtTime: poItem.unitPrice
+                        }
+                    });
+                }
+            }
+
+            await tx.pOReceipt.update({
+                where: { id: receipt.id },
+                data: { amountBilled }
+            });
+
+            const updatedItems = await tx.purchaseOrderItem.findMany({
+                where: { purchaseOrderId: po.id }
+            });
+            const allReceived = updatedItems.every((i: any) => i.quantityReceived >= i.quantityOrdered);
+            const anyReceived = updatedItems.some((i: any) => i.quantityReceived > 0);
+
+            await tx.purchaseOrder.update({
+                where: { id: po.id },
+                data: {
+                    status: allReceived ? "COMPLETED" : (anyReceived ? "PARTIAL_RECEIVED" : "PENDING")
+                }
+            });
+
+            if (amountBilled > 0) {
+                let apCoa = await tx.chartOfAccount.findFirst({ where: { code: "LI-01" } });
+                if (!apCoa) {
+                    apCoa = await tx.chartOfAccount.create({
+                        data: { code: "LI-01", name: "Accounts Payable", ledgerGroup: "LIABILITY" }
+                    });
+                }
+                
+                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "AS-01" } });
+                let cashCoa = await tx.chartOfAccount.findFirst({ where: { name: { contains: "Cash" } } });
+                
+                if (invCoa && (apCoa || cashCoa)) {
+                    await tx.journalEntry.create({
+                        data: {
+                            date: new Date(),
+                            referenceId: receipt.id,
+                            description: `PO Receipt ${po.id.substring(0, 5)} - Goods Arrival`,
+                            lines: {
+                                create: [
+                                    { coaId: invCoa.id, debit: amountBilled, credit: 0 },
+                                    { coaId: isCredit ? apCoa.id : (cashCoa?.id || apCoa.id), debit: 0, credit: amountBilled }
+                                ]
+                            }
+                        }
+                    });
+                }
+
+                if (!isCredit && cashCoa) {
+                    await tx.aPPayment.create({
+                        data: {
+                            receiptId: receipt.id,
+                            amount: amountBilled,
+                            method: "CASH"
+                        }
+                    });
+                }
+            }
+        });
+
+        return NextResponse.json({ success: true });
+    } catch (error: any) {
+        console.error(error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}

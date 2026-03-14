@@ -36,15 +36,15 @@
 - [x] Core Engine (Finance Sync): Fix underlying query bug so Total Payment Method Nominal vs Output Sales sync exactly 100% without duplicates.
 - [x] Ledger Integration: Hook daily POS checkout logic to exact double-entry `Ledger` (Debit Cash/Bank, Credit Sales/Tax Revenue).
 - [x] Backoffice Reports: Update Income Statement, Cashflow, and Balance sheet to parse purely from the Ledger. Add PDF/CSV Export buttons for these.
-- [ ] Advanced Finance (AP): Accounts Payable UI module (Hutang Supplier) to track and pay PO debt.
-- [ ] Advanced Finance (Withdawals): UI Cash Withdrawals (Dividends/Prive, Non-Barista Payroll, manual OPEX) linking directly to Ledger.
-- [ ] HR Polish: Employee Allowances (Tunjangan). Export Payslip dynamically to visually-pleasing Image/PDF format.
+- [x] Advanced Finance (AP): Accounts Payable UI module (Hutang Supplier) to track and pay PO debt.
+- [x] Advanced Finance (Withdawals): UI Cash Withdrawals (Dividends/Prive, Non-Barista Payroll, manual OPEX) linking directly to Ledger.
+- [x] HR Polish: Employee Allowances (Tunjangan). Export Payslip dynamically to visually-pleasing Image/PDF format.
 
 **7.4 Advanced Supply Chain & Stock Ledger**
-- [ ] Purchase Orders: Support Partial Receiving (Surat Jalan/Receive partial).
-- [ ] PO Accounting: Recalculate *Moving Average Cost* EXACTLY at the moment partial physical goods arrive, NOT when PO is created.
-- [ ] PO Auto-Journal: Auto-generate Ledger entries on PO Receipt (Debit Inventory Asset, Credit AP Hutang / Cash).
-- [ ] Stock Engine: Re-wire Opname & Transfer to log into new `StockMovementLedger`. Map Opname loss strictly to an automated `Waste Expense` Ledger entry.
+- [x] Purchase Orders: Support Partial Receiving (Surat Jalan/Receive partial).
+- [x] PO Accounting: Recalculate *Moving Average Cost* EXACTLY at the moment partial physical goods arrive, NOT when PO is created.
+- [x] PO Auto-Journal: Auto-generate Ledger entries on PO Receipt (Debit Inventory Asset, Credit AP Hutang / Cash).
+- [x] Stock Engine: Re-wire Opname & Transfer to log into new `StockMovementLedger`. Map Opname loss strictly to an automated `Waste Expense` Ledger entry.
 
 **7.5 POS V2 & Hybrid Mobile Tools**
 - [ ] UI/UX Routing: Establish "Dual Flow". Allow POS-integrated view inside the Tablet, vs Standalone App view route for Mobile Users.
@@ -53,10 +53,10 @@
 - [ ] POS V2: Print Settings configuration (Logo, Header, Footer) customizable inside POS.
 - [ ] POS V2: Refund & Void transaction logging (Requires "Alasan Batal" string, rolls back stock, dedicated backoffice report).
 - [ ] POS V2: Enforce 100% Cashless & Pay-at-order restrictions (Strip legacy cash handling/open-tabs elements to fit leaner Barista/Cashier flow).
-- [ ] POS V2: Digital Shift Module. Opens/Closes shift mapping to Location. Auto-recaps QRIS, EDC, and OTA so handing over shifts skips physical counting.
+- [x] POS V2: Digital Shift Module. Opens/Closes shift mapping to Location. Auto-recaps QRIS, EDC, and OTA so handing over shifts skips physical counting.
 - [ ] Hybrid Tools: Fast Opname. Show "Expected Stock" column + `<Sesuai>` quick-match button. Inputting discrepancy auto-files as Waste.
-- [ ] Hybrid Tools: Batch Production. Add multiplier input (e.g. "Brew Sirup x5" cuts ingredient stock x5 instantly).
-- [ ] Hybrid Tools: Smart Transfer. Auto-detect requesting branch from current POS. "1-Click order items under buffer".
+- [x] Hybrid Tools: Batch Production. Add multiplier input (e.g. "Brew Sirup x5" cuts ingredient stock x5 instantly).
+- [x] Hybrid Tools: Smart Transfer. Auto-detect requesting branch from current POS. "1-Click order items under buffer".
 
 ## Phase 8: Ecosystem Integration (Membership)
 - [ ] Setup membership architecture based on external source code.

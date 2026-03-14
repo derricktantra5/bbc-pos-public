@@ -100,6 +100,7 @@ model Location {
   transfersOut   StockTransfer[] @relation("TransferFrom")
   purchaseOrders PurchaseOrder[]
   opnames        StockOpname[]
+  shifts         Shift[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -265,6 +266,9 @@ model Transaction {
   taxAmount      Float    @default(0) @map("tax_amount")
   discountAmount Float    @default(0) @map("discount_amount")
   memberId       String?  @map("member_id")
+
+  status         String   @default("COMPLETED") // COMPLETED, VOIDED
+  voidReason     String?  @map("void_reason")
 
   member Member?           @relation(fields: [memberId], references: [id])
   items  TransactionItem[]
@@ -530,4 +534,22 @@ model Promo {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("promos")
+}
+
+model Shift {
+  id          String   @id @default(uuid())
+  locationId  String   @map("location_id")
+  openedAt    DateTime @default(now()) @map("opened_at")
+  closedAt    DateTime? @map("closed_at")
+  openedBy    String?  @map("opened_by")
+  closedBy    String?  @map("closed_by")
+  
+  expectedCash Float   @default(0) @map("expected_cash")
+  actualCash   Float?  @map("actual_cash")
+  
+  location    Location @relation(fields: [locationId], references: [id])
+  
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("shifts")
 }
