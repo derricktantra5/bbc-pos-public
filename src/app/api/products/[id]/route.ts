@@ -8,7 +8,7 @@ export async function PUT(
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers } = body;
+        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers, modifierIds } = body;
 
         if (!name || basePrice === undefined) {
             return NextResponse.json(
@@ -27,6 +27,8 @@ export async function PUT(
                 grabPrice: Number(grabPrice) || 0,
                 imageUrl: imageUrl || null,
                 hasModifiers: Boolean(hasModifiers),
+                modifierIds: modifierIds ? JSON.stringify(modifierIds) : null,
+                modifierIds: modifierIds ? JSON.stringify(modifierIds) : null,
             },
         });
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText, Menu, X } from "lucide-react";
+import { Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText, Menu, X, BookMarked } from "lucide-react";
 
 export default function BackofficeLayout({
     children,
@@ -101,6 +101,10 @@ export default function BackofficeLayout({
                             <Link onClick={() => setIsSidebarOpen(false)} href="/finance/coa" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                                 <BadgeDollarSign className="w-5 h-5 opacity-70" />
                                 <span>Chart of Accounts</span>
+                            </Link>
+                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/journal" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
+                                <BookMarked className="w-5 h-5 opacity-70" />
+                                <span>Manual Journal</span>
                             </Link>
                             <Link onClick={() => setIsSidebarOpen(false)} href="/finance/income-statement" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                                 <TrendingUp className="w-5 h-5 opacity-70" />

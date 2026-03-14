@@ -210,6 +210,7 @@ model Product {
   grabPrice    Float   @default(0) @map("grab_price")
   imageUrl     String? @map("image_url") // Optional image path for POS display
   hasModifiers Boolean @default(false) @map("has_modifiers")
+  modifierIds String? @db.Text
 
   category         Category?         @relation(fields: [categoryId], references: [id])
   recipes          RecipeDetail[]
