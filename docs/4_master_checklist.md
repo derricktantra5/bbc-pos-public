@@ -26,9 +26,9 @@
 
 **7.2 Global Backoffice UI & Dashboard**
 - [x] Global Enhancement: Input Search, & CSV Export feature in ALL tables.
-- [ ] Global Enhancement: Date Filters, Status Filters, & CSV **Import/Upload** for Data Tables (Bulk upload/Ojol CSV Generator with product descriptions).
-- [ ] UI Responsiveness: Fix sidebar and tables to render perfectly on mobile browser (Backoffice on-the-go).
-- [ ] Dashboard Upgrade: Implement Recharts/Chart.js. Add Heatmap (busiest hours), Top 5 items, and Total Asset Warehouse Value.
+- [x] Global Enhancement: Date Filters, Status Filters, & CSV **Import/Upload** for Data Tables (Bulk upload/Ojol CSV Generator with product descriptions).
+- [x] UI Responsiveness: Fix sidebar and tables to render perfectly on mobile browser (Backoffice on-the-go).
+- [x] Dashboard Upgrade: Implement Recharts/Chart.js. Add Heatmap (busiest hours), Top 5 items, and Total Asset Warehouse Value.
 
 **7.3 Core Engine Adaptations & Advanced Finance**
 - [ ] Core Engine (POS): Log explicit Ojol prices + fixedCogs. Replace 11% Tax with dynamic DB `Tax`. Calculate Modifier Add-on prices & COGS.

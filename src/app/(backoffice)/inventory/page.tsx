@@ -11,12 +11,15 @@ export default function InventoryPage() {
     const [loading, setLoading] = useState(true);
 
     const [searchQuery, setSearchQuery] = useState("");
+    const [statusFilter, setStatusFilter] = useState("ALL");
     
-    const filteredData = items.filter((item: any) => 
-        Object.values(item).some(val => 
+    const filteredData = items.filter((item: any) => {
+        const matchesSearch = Object.values(item).some(val => 
             val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
-        )
-    );
+        );
+        const matchesStatus = statusFilter === "ALL" || item.type === statusFilter;
+        return matchesSearch && matchesStatus;
+    });
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<InventoryItemFormData | null>(null);
@@ -70,15 +73,27 @@ export default function InventoryPage() {
 
             
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl shadow-sm border border-white/50">
-        <div className="relative w-full sm:w-96">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input 
-                type="text" 
-                placeholder="Search..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
-            />
+        <div className="flex gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <input 
+                    type="text" 
+                    placeholder="Search..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+                />
+            </div>
+            <select 
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-bbc-primary/50 bg-white"
+            >
+                <option value="ALL">All Types</option>
+                <option value="INGREDIENT">Ingredient</option>
+                <option value="SUPPLY">Supply</option>
+                <option value="DIRECT_SELL">Direct Sell</option>
+            </select>
         </div>
         <button 
             onClick={() => downloadCSV(filteredData, "items_export.csv")}
