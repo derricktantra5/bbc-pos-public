@@ -12,15 +12,15 @@
 
 **7.1 Database & Master Data**
 - [x] DB & Setup: Migrate new schema (Location, Suppliers, COA, Category, Modifiers, AP, Ledger).
-- [ ] Schema Polish: Add `description` to Product schema. 
-- [ ] COA Seeding: Inject strict Accounts: 
+- [x] Schema Polish: Add `description` to Product schema. 
+- [x] COA Seeding: Inject strict Accounts: 
     - **Operational**: Maintenance, Transportation, Electricity, IPL, Store Supplies, Bank Administration, PB1, Tax, Water Expense, Ice Expense, Subscriptions, Rent Expenses, Other Expenses, R&D, Office Supplies.
     - **Marketing**: Ads, KOL, Printing Promotion, Decoration Expense, Marketing Item.
     - **HR**: Gaji Karyawan, Job Hiring, Employee Treats, Employee Uniform, Kasbon, Devidend.
     - **Assets**: Inventory, Equipment & Supplies, IQOS, Packaging, Asset, Refund, Koto Koto.
 - [x] Master Data 1: UI CRUD Chart of Accounts & Master Locations (+ Lat/Lng).
 - [x] Master Data 2: UI CRUD Suppliers, Categories (Dropdown style), Promo, Tax, Modifiers, Variants.
-- [ ] Master Data 3 (Detailed Links): Link individual `ModifierOptions` strictly to `InventoryItem` (so an "Extra Shot" correctly deducts 18g coffee beans). Add `Default Source` (Internal vs External Supplier) to Inventory items.
+- [x] Master Data 3 (Detailed Links): Link individual `ModifierOptions` strictly to `InventoryItem` (so an "Extra Shot" correctly deducts 18g coffee beans). Add `Default Source` (Internal vs External Supplier) to Inventory items.
 - [ ] Master Data 4 (Asset & Capital): Create specialized Asset tracking UI linking Physical/Non-Physical assets to the Ledger, including an "Initial Capital (Modal Awal)" entry mechanism.
 - [x] Core Form Changes: Product Form (gojekPrice, grabPrice). Inventory Form (type: INGREDIENT, SUPPLY, DIRECT_SELL, fixedCogs).
 

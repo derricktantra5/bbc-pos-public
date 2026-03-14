@@ -56,15 +56,31 @@ model Category {
 }
 
 model Modifier {
-  id         String @id @default(uuid())
-  name       String // "Ice", "Sugar", "Shot"
-  options    String @db.Text // JSON: ["Normal", "Less", "Extra"]
-  priceDelta Float  @default(0) @map("price_delta")
+  id   String @id @default(uuid())
+  name String // "Ice", "Sugar", "Shot"
+
+  options ModifierOption[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("modifiers")
+}
+
+model ModifierOption {
+  id              String  @id @default(uuid())
+  modifierId      String  @map("modifier_id")
+  name            String // "Normal", "Less", "Extra"
+  priceDelta      Float   @default(0) @map("price_delta")
+  inventoryItemId String? @map("inventory_item_id") // Link strictly to InventoryItem
+
+  modifier      Modifier       @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("modifier_options")
 }
 
 // ============================================
@@ -91,20 +107,22 @@ model Location {
 }
 
 model InventoryItem {
-  id          String @id @default(uuid())
-  name        String
-  type        String // "INGREDIENT", "SUPPLY", "DIRECT_SELL"
-  unit        String // "gram", "ml", "pcs"
-  minStock    Float  @default(0) @map("min_stock")
-  averageCost Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
-  fixedCogs   Float  @default(0) @map("fixed_cogs") // For DIRECT_SELL
+  id            String @id @default(uuid())
+  name          String
+  type          String // "INGREDIENT", "SUPPLY", "DIRECT_SELL"
+  unit          String // "gram", "ml", "pcs"
+  minStock      Float  @default(0) @map("min_stock")
+  averageCost   Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
+  fixedCogs     Float  @default(0) @map("fixed_cogs") // For DIRECT_SELL
+  defaultSource String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
 
-  stocks        Stock[]
-  recipeDetails RecipeDetail[]
-  transferItems TransferItem[]
-  purchaseItems PurchaseOrderItem[]
-  opnames       StockOpname[]
-  ledgerEntries StockLedger[]
+  stocks          Stock[]
+  recipeDetails   RecipeDetail[]
+  transferItems   TransferItem[]
+  purchaseItems   PurchaseOrderItem[]
+  opnames         StockOpname[]
+  ledgerEntries   StockLedger[]
+  modifierOptions ModifierOption[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -185,6 +203,7 @@ model Product {
   id           String  @id @default(uuid())
   name         String
   categoryId   String? @map("category_id")
+  description  String? @db.Text
   basePrice    Float   @map("base_price")
   gojekPrice   Float   @default(0) @map("gojek_price")
   grabPrice    Float   @default(0) @map("grab_price")
