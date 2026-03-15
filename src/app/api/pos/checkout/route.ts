@@ -31,20 +31,47 @@ export async function POST(request: Request) {
                     where: { id: item.productId },
                     include: { category: true,
                         recipes: {
-                            include: { inventoryItem: true
-                            }
+                            include: { inventoryItem: true }
                         }
                     }
                 });
 
                 if (!product) throw new Error(`Product ${item.productId} not found`);
 
-                // Since totalGross is manually input for Ojol, we just record the basePrice for items 
-                // Alternatively, we could proportionately distribute the markup, but basePrice is safer.
-                const priceAtSale = product.basePrice;
+                let currentItemVariant = null;
+                if (item.variantId) {
+                    currentItemVariant = await tx.productVariant.findUnique({
+                        where: { id: item.variantId },
+                        include: { recipes: { include: { inventoryItem: true } } }
+                    });
+                }
+
+                let basePrice = currentItemVariant ? currentItemVariant.price : product.basePrice;
+                if (paymentMethod === "GRABFOOD") {
+                    basePrice = currentItemVariant 
+                        ? (currentItemVariant.grabPrice ?? (currentItemVariant.price * 1.2))
+                        : (product.grabPrice ?? (product.basePrice * 1.2));
+                } else if (paymentMethod === "GOFOOD") {
+                    basePrice = currentItemVariant 
+                        ? (currentItemVariant.gojekPrice ?? (currentItemVariant.price * 1.2))
+                        : (product.gojekPrice ?? (product.basePrice * 1.2));
+                }
+
+                let modPrice = 0;
+                if (item.modifiers && item.modifiers.options) {
+                    modPrice = item.modifiers.options.reduce((sum: number, opt: any) => {
+                        let delta = opt.priceDelta || 0;
+                        if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta ?? (delta > 0 ? delta * 1.2 : 0);
+                        if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta ?? (delta > 0 ? delta * 1.2 : 0);
+                        return sum + delta;
+                    }, 0);
+                }
+
+                const priceAtSale = basePrice + modPrice;
 
                 transactionItemsData.push({
                     productId: product.id,
+                    variantId: item.variantId || null,
                     quantity: item.quantity,
                     priceAtSale,
                     modifiers: item.modifiers ? (typeof item.modifiers === 'string' ? item.modifiers : JSON.stringify(item.modifiers)) : null
@@ -56,7 +83,11 @@ export async function POST(request: Request) {
                 }
 
                 // Calculate COGS and Queue Stock Deductions based on BOM (Bill of Materials)
-                for (const recipeLine of product.recipes) {
+                const activeRecipes = (currentItemVariant && currentItemVariant.recipes && currentItemVariant.recipes.length > 0) 
+                    ? currentItemVariant.recipes 
+                    : product.recipes;
+
+                for (const recipeLine of activeRecipes) {
                     const requiredQtyPerCup = recipeLine.quantityNeeded;
                     const totalRequiredQty = requiredQtyPerCup * item.quantity;
                     const avgCost = recipeLine.inventoryItem.averageCost || 0;

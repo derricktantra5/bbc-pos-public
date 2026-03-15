@@ -240,15 +240,29 @@ export default function ProductsPage() {
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 font-medium text-gray-900">{p.name}</td>
+                                            <td className="px-6 py-4 font-medium text-gray-900">
+                                                <div className="flex flex-col gap-1">
+                                                    <span>{p.name}</span>
+                                                    {p.variants && p.variants.length > 0 && (
+                                                        <span className="text-xs text-gray-500 font-normal">
+                                                            {p.variants.length} Variants ({p.variants.map((v: any) => v.name).join(", ")})
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
                                             <td className="px-6 py-4">
-                                                <div className="flex flex-col items-start gap-1">
-                                                    <span className="px-3 py-1 bg-bbc-secondary text-gray-800 text-xs font-bold rounded-full">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="px-3 py-1 bg-bbc-secondary text-bbc-primary text-xs font-bold rounded-full border border-gray-200">
                                                         {p.category?.name || "Uncategorized"}
                                                     </span>
                                                     {p.hasModifiers && (
-                                                        <span className="px-2 py-0.5 bg-bbc-primary/10 text-bbc-primary text-[10px] font-bold rounded shadow-sm border border-bbc-primary/20">
+                                                        <span className="px-3 py-1 bg-bbc-primary/10 text-bbc-primary text-xs font-bold rounded-full border border-bbc-primary/20">
                                                             + Modifiers
+                                                        </span>
+                                                    )}
+                                                    {(p.variants?.length ?? 0) > 0 && (
+                                                        <span className="px-3 py-1 bg-bbc-primary/10 text-bbc-primary text-xs font-bold rounded-full border border-bbc-primary/20">
+                                                            + Variants
                                                         </span>
                                                     )}
                                                 </div>

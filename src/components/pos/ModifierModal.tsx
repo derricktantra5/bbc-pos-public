@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 
+export type ProductVariant = {
+    id: string;
+    productId: string;
+    name: string;
+    price: number;
+    stock?: number;
+    isActive?: boolean;
+};
+
 type Product = {
     id: string;
     name: string;
@@ -11,6 +20,7 @@ type Product = {
     imageUrl: string | null;
     hasModifiers?: boolean;
     modifierIds?: string | null;
+    variants?: ProductVariant[];
 };
 
 export type DBModifierOption = {
@@ -36,11 +46,12 @@ interface ModifierModalProps {
     onClose: () => void;
     product: Product | null;
     availableModifiers: DBModifier[];
-    onConfirm: (product: Product, modifiers: Modifiers) => void;
+    onConfirm: (product: Product, modifiers: Modifiers, variant?: ProductVariant) => void;
 }
 
 export default function ModifierModal({ isOpen, onClose, product, availableModifiers, onConfirm }: ModifierModalProps) {
     const [selectedOptions, setSelectedOptions] = useState<Record<string, DBModifierOption>>({});
+    const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(undefined);
     const [notes, setNotes] = useState("");
 
     // Identify which modifier groups apply to this specific product
@@ -57,29 +68,38 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
 
     // Reset state and select the first option of each valid modifier group by default
     useEffect(() => {
-        if (isOpen && activeModifiers.length > 0) {
-            const initial: Record<string, DBModifierOption> = {};
-            activeModifiers.forEach(m => {
-                if (m.options.length > 0) {
-                    initial[m.id] = m.options[0]; // Auto select the first option
-                }
-            });
-            setSelectedOptions(initial);
+        if (isOpen) {
             setNotes("");
-        } else if (isOpen) {
-            setSelectedOptions({});
-            setNotes("");
+            // Set first variant by default if variants exist
+            if (product && product.variants && product.variants.length > 0) {
+                setSelectedVariant(product.variants[0]);
+            } else {
+                setSelectedVariant(undefined);
+            }
+
+            if (activeModifiers.length > 0) {
+                const initial: Record<string, DBModifierOption> = {};
+                activeModifiers.forEach(m => {
+                    if (m.options.length > 0) {
+                        initial[m.id] = m.options[0]; // Auto select the first option
+                    }
+                });
+                setSelectedOptions(initial);
+            } else {
+                setSelectedOptions({});
+            }
         }
-    }, [isOpen, activeModifiers]);
+    }, [isOpen, activeModifiers, product]);
 
     if (!isOpen || !product) return null;
 
     const handleSubmit = () => {
-        onConfirm(product, { notes, options: Object.values(selectedOptions) });
+        onConfirm(product, { notes, options: Object.values(selectedOptions) }, selectedVariant);
         onClose();
     };
 
-    const currentCalculatedPrice = (product.basePrice || 0) + Object.values(selectedOptions).reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
+    const basePrice = selectedVariant ? selectedVariant.price : (product.basePrice || 0);
+    const currentCalculatedPrice = basePrice + Object.values(selectedOptions).reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
@@ -97,17 +117,38 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
                 </div>
 
                 <div className="p-6 space-y-6 overflow-y-auto">
+                    {product.variants && product.variants.length > 0 && (
+                        <div className="mb-2">
+                            <label className="block text-sm font-bold text-gray-800 mb-3">Select Variant</label>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                {product.variants.map((v) => {
+                                    const isSelected = selectedVariant?.id === v.id;
+                                    return (
+                                        <button
+                                            key={v.id}
+                                            onClick={() => setSelectedVariant(v)}
+                                            className={`w-full py-2.5 px-3 rounded-lg border font-semibold transition-all duration-150 active:scale-95 text-xs flex flex-col items-center justify-center ${isSelected ? "bg-bbc-primary border-bbc-primary text-white shadow-md" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}
+                                        >
+                                            <span>{v.name}</span>
+                                            <span className={isSelected ? "text-white/80" : "text-gray-400"}>Rp {v.price.toLocaleString()}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+
                     {activeModifiers.map((modGroup) => (
                         <div key={modGroup.id}>
                             <label className="block text-sm font-bold text-gray-800 mb-3">{modGroup.name}</label>
-                            <div className="flex flex-wrap gap-2">
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                                 {modGroup.options.map((opt) => {
                                     const isSelected = selectedOptions[modGroup.id]?.id === opt.id;
                                     return (
                                         <button
                                             key={opt.id}
                                             onClick={() => setSelectedOptions(prev => ({...prev, [modGroup.id]: opt}))}
-                                            className={`flex-1 min-w-[30%] py-2.5 px-3 rounded-lg border font-semibold transition-all duration-150 active:scale-95 text-xs flex flex-col items-center justify-center ${isSelected
+                                            className={`w-full py-2.5 px-3 rounded-lg border font-semibold transition-all duration-150 active:scale-95 text-xs flex flex-col items-center justify-center ${isSelected
                                                     ? "bg-bbc-primary border-bbc-primary text-white shadow-md"
                                                     : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
                                                 }`}

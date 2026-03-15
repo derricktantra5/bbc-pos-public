@@ -8,18 +8,23 @@ type Props = {
     isOpen: boolean;
     onClose: () => void;
     total: number;
-    ojolTotal: number;
+    grabTotal?: number;
+    gojekTotal?: number;
     onConfirm: (method: string, finalTotal: number) => void;
     isLoading?: boolean;
 };
 
-export default function PaymentModal({ isOpen, onClose, total, ojolTotal, onConfirm, isLoading = false }: Props) {
+export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, onConfirm, isLoading = false }: Props) {
     const [selectedMethod, setSelectedMethod] = useState<string>("QRIS");
 
     if (!isOpen) return null;
 
-    const isOjol = selectedMethod === "GRABFOOD" || selectedMethod === "GOFOOD";
-    const displayTotal = isOjol ? ojolTotal : total;
+    let displayTotal = total;
+    if (selectedMethod === "GRABFOOD" && grabTotal !== undefined) {
+        displayTotal = grabTotal;
+    } else if (selectedMethod === "GOFOOD" && gojekTotal !== undefined) {
+        displayTotal = gojekTotal;
+    }
 
     const methods = [
         { id: "QRIS", label: "QRIS", icon: <QrCode className="w-6 h-6" /> },
@@ -63,7 +68,7 @@ export default function PaymentModal({ isOpen, onClose, total, ojolTotal, onConf
                         ))}
                     </div>
 
-                    {isOjol && (
+                    {(selectedMethod === 'GRABFOOD' || selectedMethod === 'GOFOOD') && (
                         <div className="mb-8 p-4 bg-orange-50 rounded-xl border border-orange-200 text-center">
                             <p className="text-sm font-bold text-orange-900 mb-1">Platform Markup Applied</p>
                             <p className="text-xs text-orange-700 font-medium">The total has been automatically recalculated to include the {selectedMethod} markup percentage set in the backoffice.</p>

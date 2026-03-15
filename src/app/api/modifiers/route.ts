@@ -32,6 +32,8 @@ export async function POST(req: Request) {
             create: options.map((opt: any) => ({
                 name: typeof opt === 'string' ? opt : opt.name,
                 priceDelta: typeof opt === 'string' ? 0 : Number(opt.priceDelta) || 0,
+                grabPriceDelta: typeof opt === 'string' ? null : (opt.grabPriceDelta !== undefined && opt.grabPriceDelta !== null ? Number(opt.grabPriceDelta) : null),
+                gojekPriceDelta: typeof opt === 'string' ? null : (opt.gojekPriceDelta !== undefined && opt.gojekPriceDelta !== null ? Number(opt.gojekPriceDelta) : null),
                 inventoryItemId: typeof opt === 'string' ? null : (opt.inventoryItemId || null)
             }))
         }

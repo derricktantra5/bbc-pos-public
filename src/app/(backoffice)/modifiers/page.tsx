@@ -111,9 +111,13 @@ export default function ModifiersPage() {
                   </td>
                 </tr>
               ) : (
-                modifiers.map((item) => {
-                  let parsed = [];
-                  try { parsed = JSON.parse(item.options); } catch (e) {}
+                modifiers.map((item: any) => {
+                  let parsed: any[] = [];
+                  if (Array.isArray(item.options)) {
+                    parsed = item.options.map((o: any) => o.name);
+                  } else if (typeof item.options === 'string') {
+                    try { parsed = JSON.parse(item.options); } catch (e) {}
+                  }
 
                   return (
                     <tr key={item.id} className="hover:bg-white/60 transition-colors">
@@ -133,11 +137,15 @@ export default function ModifiersPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        {item.priceDelta > 0 ? (
-                            <span className="text-green-600 font-medium">+ Rp {item.priceDelta.toLocaleString()}</span>
-                        ) : (
-                            <span className="text-gray-400">Fixed</span>
-                        )}
+                        {(() => {
+                            if (Array.isArray(item.options)) {
+                                const maxPrice = Math.max(0, ...item.options.map((o: any) => o.priceDelta || 0));
+                                if (maxPrice > 0) {
+                                    return <span className="text-green-600 font-medium">Up to + Rp {maxPrice.toLocaleString()}</span>;
+                                }
+                            }
+                            return <span className="text-gray-400">Fixed</span>;
+                        })()}
                       </td>
                       <td className="px-6 py-4 text-right space-x-3">
                         <button

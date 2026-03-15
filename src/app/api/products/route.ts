@@ -5,7 +5,12 @@ export async function GET() {
     try {
         const products = await prisma.product.findMany({
             orderBy: { createdAt: "desc" },
-            include: { category: true },
+            include: { 
+                category: true,
+                variants: {
+                    where: { isActive: true }
+                }
+            },
         });
         return NextResponse.json(products);
     } catch (error) {
@@ -20,7 +25,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers, modifierIds } = body;
+        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers, modifierIds, variants } = body;
 
         if (!name || basePrice === undefined) {
             return NextResponse.json(
@@ -39,7 +44,20 @@ export async function POST(request: Request) {
                 imageUrl: imageUrl || null,
                 hasModifiers: Boolean(hasModifiers),
                 modifierIds: modifierIds ? JSON.stringify(modifierIds) : null,
+                ...(variants && variants.length > 0 && {
+                    variants: {
+                        create: variants.map((v: any) => ({
+                            name: v.name,
+                            sku: v.sku || null,
+                            price: Number(v.price),
+                            stock: Number(v.stock) || 0,
+                        }))
+                    }
+                })
             },
+            include: {
+                variants: true
+            }
         });
 
         return NextResponse.json(newProduct, { status: 201 });

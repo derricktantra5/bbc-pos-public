@@ -145,20 +145,38 @@ export default function PosTerminal() {
     const tax = finalSubtotal * taxRate;
     const total = finalSubtotal + tax;
 
-    const ojolSubtotal = useMemo(() => {
+    const grabSubtotal = useMemo(() => {
         return cartItems.reduce((total, item) => {
-            const basePrice = item.product.grabPrice || item.product.gojekPrice || item.product.basePrice;
+            const basePrice = item.product.grabPrice || (item.product.basePrice * 1.2);
             let modPrice = 0;
             if (item.modifiers && item.modifiers.options) {
-                modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
+                modPrice = item.modifiers.options.reduce((sum, opt) => sum + ((opt as any).grabPriceDelta ?? ((opt.priceDelta || 0) > 0 ? (opt.priceDelta || 0) * 1.2 : 0)), 0);
             }
             return total + ((basePrice + modPrice) * item.quantity);
         }, 0);
     }, [cartItems]);
 
-    const ojolFinalSubtotal = Math.max(0, ojolSubtotal - loyaltyDiscount - promoDiscount);
-    const ojolTax = ojolFinalSubtotal * taxRate;
-    const ojolTotal = ojolFinalSubtotal + ojolTax;
+    const gojekSubtotal = useMemo(() => {
+        return cartItems.reduce((total, item) => {
+            const basePrice = item.product.gojekPrice || (item.product.basePrice * 1.2);
+            let modPrice = 0;
+            if (item.modifiers && item.modifiers.options) {
+                modPrice = item.modifiers.options.reduce((sum, opt) => sum + ((opt as any).gojekPriceDelta ?? ((opt.priceDelta || 0) > 0 ? (opt.priceDelta || 0) * 1.2 : 0)), 0);
+            }
+            return total + ((basePrice + modPrice) * item.quantity);
+        }, 0);
+    }, [cartItems]);
+
+    
+    const grabFinalSubtotal = Math.max(0, grabSubtotal - loyaltyDiscount - promoDiscount);
+    const grabTotal = grabFinalSubtotal + (grabFinalSubtotal * taxRate);
+    
+    const gojekFinalSubtotal = Math.max(0, gojekSubtotal - loyaltyDiscount - promoDiscount);
+    const gojekTotal = gojekFinalSubtotal + (gojekFinalSubtotal * taxRate);
+    
+    // Legacy support for modal properties if needed until mapped
+    const ojolTotal = Math.max(grabTotal, gojekTotal);
+
 
     // Handlers
     const handleProductClick = (product: Product) => {
@@ -487,7 +505,8 @@ export default function PosTerminal() {
                 isOpen={isPaymentModalOpen}
                 onClose={() => setIsPaymentModalOpen(false)}
                 total={total}
-                ojolTotal={ojolTotal}
+                grabTotal={grabTotal}
+                gojekTotal={gojekTotal}
                 onConfirm={handleCheckout}
                 isLoading={isCheckingOut}
             />
