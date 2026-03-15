@@ -26,7 +26,7 @@ export default function PosHeader() {
     };
 
     return (
-        <header className="h-16 bg-white bg-texture-light border-b border-gray-300 flex items-center justify-between px-6 shadow-md z-40 shrink-0 relative">
+        <header className="h-16 bg-white bg-texture-light border-b border-gray-300 flex items-center justify-between px-6 pl-16 shadow-md z-30 shrink-0 relative">
             <div className="flex items-center gap-4">
                 <Image src="/assets/images/mascot_logo_dark.png" alt="BBC Logo" width={40} height={40} className="object-contain" priority />
                 <div>
@@ -62,13 +62,6 @@ export default function PosHeader() {
             )}
 
             <div className="flex items-center gap-4">
-                <Link href="/pos/shift" className="flex items-center gap-2 px-3 py-2 bg-bbc-primary/10 hover:bg-bbc-primary/20 rounded-lg text-sm font-bold text-bbc-primary transition">
-                    <span className="hidden sm:inline">End of Shift</span>
-                </Link>
-                <Link href="/pos/tools" className="flex items-center gap-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition">
-                    <Wrench className="w-4 h-4" />
-                    <span className="hidden sm:inline">Tools</span>
-                </Link>
                 <div className="text-right">
                     <p className="font-semibold text-sm text-gray-900">Budi Barista</p>
                     <p className="text-xs text-gray-500">Cashier</p>

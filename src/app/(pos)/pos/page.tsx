@@ -5,9 +5,11 @@ import Image from "next/image";
 import { Plus, Minus, Trash2, ShoppingCart, UserPlus, UserCheck } from "lucide-react";
 import LoyaltyModal, { Member } from "@/components/pos/LoyaltyModal";
 import PaymentModal from "@/components/pos/PaymentModal";
-import ModifierModal, { Modifiers } from "@/components/pos/ModifierModal";
+import ModifierModal, { Modifiers, DBModifier } from "@/components/pos/ModifierModal";
 import { usePosLocation } from "@/components/pos/PosLocationContext";
 import { useAlert } from "@/components/ui/AlertContext";
+import { fetchApi } from "@/lib/apiConfig";
+import { enqueueRequest, processSyncQueue } from '@/lib/syncQueue';
 
 // Types
 type Product = {
@@ -29,6 +31,11 @@ type CartItem = {
 
 export default function PosTerminal() {
     const [products, setProducts] = useState<Product[]>([]);
+    const [modifiers, setModifiers] = useState<DBModifier[]>([]);
+    const [promos, setPromos] = useState<any[]>([]);
+    const [taxes, setTaxes] = useState<any[]>([]);
+    const [appliedPromo, setAppliedPromo] = useState<any | null>(null);
+    const [itemPromos, setItemPromos] = useState<Record<string, string[]>>({}); // cartItemId -> promoIds[]
     const [activeCategory, setActiveCategory] = useState<string>("All Items");
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -41,22 +48,27 @@ export default function PosTerminal() {
     const { location, isLoaded } = usePosLocation();
     const { showAlert, showConfirm } = useAlert();
 
-    // Fetch Products
+    // Fetch Products & Modifiers
     useEffect(() => {
-        const fetchProducts = async () => {
+        const fetchInitialData = async () => {
             try {
-                const res = await fetch("/api/products");
-                if (res.ok) {
-                    const data = await res.json();
-                    setProducts(data);
-                }
+                const [prodRes, modRes, promoRes, taxRes] = await Promise.all([
+                    fetchApi("/api/products"),
+                    fetchApi("/api/modifiers"),
+                    fetchApi("/api/promos"),
+                    fetchApi("/api/taxes")
+                ]);
+                if (prodRes.ok) setProducts(await prodRes.json());
+                if (modRes.ok) setModifiers(await modRes.json());
+                if (promoRes.ok) setPromos(await promoRes.json());
+                if (taxRes.ok) setTaxes(await taxRes.json());
             } catch (error) {
-                console.error("Failed to fetch products:", error);
+                console.error("Failed to fetch POS setup data:", error);
             } finally {
                 setIsLoading(false);
             }
         };
-        fetchProducts();
+        fetchInitialData();
     }, []);
 
     // Derived State
@@ -66,7 +78,13 @@ export default function PosTerminal() {
         : products.filter(p => (typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized")) === activeCategory);
 
     const subtotal = useMemo(() => {
-        return cartItems.reduce((total, item) => total + (item.product.basePrice * item.quantity), 0);
+        return cartItems.reduce((total, item) => {
+            let modPrice = 0;
+            if (item.modifiers && item.modifiers.options) {
+                modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
+            }
+            return total + ((item.product.basePrice + modPrice) * item.quantity);
+        }, 0);
     }, [cartItems]);
 
     const loyaltyDiscount = useMemo(() => {
@@ -90,29 +108,62 @@ export default function PosTerminal() {
         return discount;
     }, [cartItems, activeMember]);
 
-    const finalSubtotal = Math.max(0, subtotal - loyaltyDiscount);
-    const tax = finalSubtotal * 0.11; // 11% PPN
+    const promoDiscount = useMemo(() => {
+        let discount = 0;
+
+        // 1. Global promo (dropdown)
+        if (appliedPromo && appliedPromo.scope === "GLOBAL") {
+            discount += appliedPromo.type === "PERCENTAGE"
+                ? subtotal * (appliedPromo.value / 100)
+                : appliedPromo.value;
+        }
+
+        // 2. Per-item promos (checkboxes)
+        cartItems.forEach(item => {
+            const appliedIds = itemPromos[item.cartItemId] || [];
+            appliedIds.forEach(promoId => {
+                const promo = promos.find(p => p.id === promoId);
+                if (!promo) return;
+                const itemPrice = item.product.basePrice + (item.modifiers?.options?.reduce((s: number, o: any) => s + (o.priceDelta || 0), 0) || 0);
+                const lineTotal = itemPrice * item.quantity;
+                discount += promo.type === "PERCENTAGE"
+                    ? lineTotal * (promo.value / 100)
+                    : promo.value * item.quantity;
+            });
+        });
+
+        return discount;
+    }, [appliedPromo, subtotal, cartItems, itemPromos, promos]);
+
+    const finalSubtotal = Math.max(0, subtotal - loyaltyDiscount - promoDiscount);
+    
+    const taxRate = useMemo(() => {
+        if (taxes.length === 0) return 0.11; // Fallback to 11% PPN
+        return taxes.reduce((sum, t) => sum + (t.isActive ? t.rate : 0), 0) / 100;
+    }, [taxes]);
+
+    const tax = finalSubtotal * taxRate;
     const total = finalSubtotal + tax;
 
     const ojolSubtotal = useMemo(() => {
         return cartItems.reduce((total, item) => {
-            const price = item.product.grabPrice || item.product.gojekPrice || item.product.basePrice;
-            return total + (price * item.quantity);
+            const basePrice = item.product.grabPrice || item.product.gojekPrice || item.product.basePrice;
+            let modPrice = 0;
+            if (item.modifiers && item.modifiers.options) {
+                modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
+            }
+            return total + ((basePrice + modPrice) * item.quantity);
         }, 0);
     }, [cartItems]);
 
-    const ojolFinalSubtotal = Math.max(0, ojolSubtotal - loyaltyDiscount);
-    const ojolTax = ojolFinalSubtotal * 0.11;
+    const ojolFinalSubtotal = Math.max(0, ojolSubtotal - loyaltyDiscount - promoDiscount);
+    const ojolTax = ojolFinalSubtotal * taxRate;
     const ojolTotal = ojolFinalSubtotal + ojolTax;
 
     // Handlers
     const handleProductClick = (product: Product) => {
-        if (product.hasModifiers) {
-            setSelectedProductForModifier(product);
-            setIsModifierModalOpen(true);
-        } else {
-            addToCart(product);
-        }
+        setSelectedProductForModifier(product);
+        setIsModifierModalOpen(true);
     };
 
     const addToCart = (product: Product, modifiers?: Modifiers) => {
@@ -158,20 +209,21 @@ export default function PosTerminal() {
         }
 
         setIsCheckingOut(true);
-        try {
-            const payload = {
-                items: cartItems.map(item => ({
-                    productId: item.product.id,
-                    quantity: item.quantity,
-                    modifiers: item.modifiers ? JSON.stringify(item.modifiers) : null
-                })),
-                paymentMethod,
-                memberId: activeMember?.id,
-                totalGross: customGross !== undefined ? customGross : total,
-                locationId: location.id,
-            };
+        const payload = {
+            items: cartItems.map(item => ({
+                productId: item.product.id,
+                quantity: item.quantity,
+                modifiers: item.modifiers ? JSON.stringify(item.modifiers) : null
+            })),
+            paymentMethod,
+            memberId: activeMember?.id,
+            totalGross: customGross !== undefined ? customGross : total,
+            locationId: location.id,
+            discountAmount: Number(loyaltyDiscount) + Number(promoDiscount)
+        };
 
-            const res = await fetch("/api/pos/checkout", {
+        try {
+            const res = await fetchApi("/api/pos/checkout", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
@@ -182,13 +234,20 @@ export default function PosTerminal() {
                 setCartItems([]);
                 setActiveMember(null);
                 setIsPaymentModalOpen(false);
+                
+                // Flush queue when online
+                processSyncQueue().catch(console.error);
             } else {
                 const data = await res.json();
                 showAlert(`Checkout failed: ${data.error || 'Unknown error'}`, { type: "error" });
             }
         } catch (error) {
-            console.error("Checkout error:", error);
-            showAlert("Network error during checkout.", { type: "error" });
+            console.warn("Offline or Checkout Failed. Queuing transaction...");
+            enqueueRequest("/api/pos/checkout", "POST", payload);
+            showAlert("You are offline. Transaction saved and will sync when reconnected.", { type: "warning" });
+            setCartItems([]);
+            setActiveMember(null);
+            setIsPaymentModalOpen(false);
         } finally {
             setIsCheckingOut(false);
         }
@@ -256,6 +315,24 @@ export default function PosTerminal() {
                             </button>
                         )}
                     </div>
+                    {/* Promo Section — GLOBAL only */}
+                    {promos.filter(p => p.isActive && p.scope === "GLOBAL").length > 0 && (
+                        <div className="w-full">
+                            <select 
+                                value={appliedPromo?.id || ""} 
+                                onChange={(e) => setAppliedPromo(promos.find(p => p.id === e.target.value) || null)}
+                                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white font-medium focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                            >
+                                <option value="">-- No Global Promo --</option>
+                                {promos.filter(p => p.isActive && p.scope === "GLOBAL").map(p => (
+                                    <option key={p.id} value={p.id}>
+                                        {p.name} ({p.type === 'PERCENTAGE' ? `${p.value}%` : `Rp ${p.value.toLocaleString("id-ID")}`})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
                     {/* Loyalty Section */}
                     <div className="w-full">
                         {activeMember ? (
@@ -294,7 +371,8 @@ export default function PosTerminal() {
                     ) : (
                         <div className="space-y-3">
                             {cartItems.map(item => (
-                                <div key={item.cartItemId} className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex items-start gap-3 relative">
+                                <div key={item.cartItemId} className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-2 relative">
+                                    <div className="flex items-start gap-3">
                                     <div className="w-12 h-12 bg-gray-100 rounded-md relative overflow-hidden shrink-0">
                                         {item.product.imageUrl ? (
                                             <Image src={item.product.imageUrl} alt={item.product.name} fill className="object-cover" sizes="48px" />
@@ -304,11 +382,11 @@ export default function PosTerminal() {
                                         <h4 className="font-semibold text-gray-900 text-sm truncate leading-tight">{item.product.name}</h4>
                                         {item.modifiers && (
                                             <div className="text-[10px] text-gray-500 font-medium leading-tight mt-0.5 space-y-0.5">
-                                                <p>Ice: {item.modifiers.ice} | Sugar: {item.modifiers.sugar}</p>
+                                                {item.modifiers.options?.map((opt: any) => (<p key={opt.modifierId}>{opt.modifierName}: {opt.optionName}</p>))}
                                                 {item.modifiers.notes && <p className="truncate italic">Note: {item.modifiers.notes}</p>}
                                             </div>
                                         )}
-                                        <p className="text-bbc-primary font-bold text-sm mt-0.5">Rp {item.product.basePrice.toLocaleString("id-ID")}</p>
+                                        <p className="text-bbc-primary font-bold text-sm mt-0.5">Rp {(item.product.basePrice + (item.modifiers?.options?.reduce((s, o) => s + (o.priceDelta||0), 0) || 0)).toLocaleString("id-ID")}</p>
                                     </div>
                                     <div className="flex items-center gap-2 bg-gray-50 rounded-lg p-1 border border-gray-200 shrink-0 self-center">
                                         <button onClick={(e) => { e.stopPropagation(); updateQuantity(item.cartItemId, -1); }} className="w-7 h-7 flex items-center justify-center text-gray-600 hover:bg-white hover:text-red-500 rounded transition-colors shadow-sm">
@@ -319,6 +397,47 @@ export default function PosTerminal() {
                                             <Plus className="w-4 h-4" />
                                         </button>
                                     </div>
+                                    </div>
+                                    {/* Per-item promo checkboxes */}
+                                    {(() => {
+                                        const catName = typeof item.product.category === 'string' ? item.product.category : item.product.category?.name;
+                                        const catId = typeof item.product.category === 'object' ? item.product.category?.id : undefined;
+                                        const matching = promos.filter(p => {
+                                            if (!p.isActive || p.scope === 'GLOBAL') return false;
+                                            const tids: string[] = p.targetIds ? (typeof p.targetIds === 'string' ? JSON.parse(p.targetIds) : p.targetIds) : [];
+                                            if (p.scope === 'ITEM') return tids.includes(item.product.id);
+                                            if (p.scope === 'CATEGORY') return (catId && tids.includes(catId)) || (catName && tids.includes(catName));
+                                            return false;
+                                        });
+                                        if (matching.length === 0) return null;
+                                        return (
+                                            <div className="border-t border-dashed border-gray-200 pt-1.5 space-y-1">
+                                                {matching.map(p => {
+                                                    const checked = (itemPromos[item.cartItemId] || []).includes(p.id);
+                                                    return (
+                                                        <label key={p.id} className={`flex items-center gap-2 text-xs cursor-pointer p-1 rounded ${checked ? 'bg-green-50 text-green-700' : 'text-gray-500 hover:text-gray-700'}`}>
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={checked}
+                                                                onChange={() => {
+                                                                    setItemPromos(prev => {
+                                                                        const cur = prev[item.cartItemId] || [];
+                                                                        return {
+                                                                            ...prev,
+                                                                            [item.cartItemId]: checked ? cur.filter(x => x !== p.id) : [...cur, p.id]
+                                                                        };
+                                                                    });
+                                                                }}
+                                                                className="rounded text-green-600 focus:ring-green-400 w-3.5 h-3.5"
+                                                            />
+                                                            <span className="font-medium">{p.name}</span>
+                                                            <span className="opacity-70">({p.type === 'PERCENTAGE' ? `${p.value}%` : `Rp ${p.value.toLocaleString('id-ID')}`})</span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             ))}
                         </div>
@@ -336,6 +455,12 @@ export default function PosTerminal() {
                             <div className="flex justify-between items-center text-sm text-green-600">
                                 <span className="font-medium">Loyalty Discount</span>
                                 <span className="font-bold">- Rp {loyaltyDiscount.toLocaleString("id-ID")}</span>
+                            </div>
+                        )}
+                        {promoDiscount > 0 && (
+                            <div className="flex justify-between items-center text-sm text-green-600">
+                                <span className="font-medium">Promo Discount</span>
+                                <span className="font-bold">- Rp {Math.round(promoDiscount).toLocaleString("id-ID")}</span>
                             </div>
                         )}
                         <div className="flex justify-between items-center text-sm">
@@ -371,6 +496,7 @@ export default function PosTerminal() {
                 isOpen={isModifierModalOpen}
                 onClose={() => setIsModifierModalOpen(false)}
                 product={selectedProductForModifier}
+                availableModifiers={modifiers}
                 onConfirm={addToCart}
             />
 

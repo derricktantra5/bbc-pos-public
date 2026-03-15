@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import CategoryFormModal from "@/components/CategoryFormModal";
 import { FolderTree , Search, Download } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function CategoriesPage() {
+  const { showConfirm, showAlert } = useAlert();
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,14 +39,15 @@ export default function CategoriesPage() {
   }, []);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete category: ${name}?`)) return;
+    const isConfirmed = await showConfirm(`Are you sure you want to delete category: ${name}?`, { destructive: true });
+    if (!isConfirmed) return;
 
     try {
       const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed");
       fetchCategories();
     } catch (err) {
-      alert("Failed to delete category. It may have products linked.");
+      showAlert("Failed to delete category. It may have products linked.", { type: "error" });
     }
   };
 

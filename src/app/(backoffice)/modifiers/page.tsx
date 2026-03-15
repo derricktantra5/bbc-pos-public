@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import ModifierFormModal from "@/components/ModifierFormModal";
 import { SlidersHorizontal , Search, Download } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function ModifiersPage() {
+  const { showConfirm, showAlert } = useAlert();
   const [modifiers, setModifiers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,14 +39,15 @@ export default function ModifiersPage() {
   }, []);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete modifier: ${name}?`)) return;
+    const isConfirmed = await showConfirm(`Are you sure you want to delete modifier: ${name}?`, { destructive: true });
+    if (!isConfirmed) return;
 
     try {
       const res = await fetch(`/api/modifiers/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed");
       fetchModifiers();
     } catch (err) {
-      alert("Failed to delete modifier");
+      showAlert("Failed to delete modifier", { type: "error" });
     }
   };
 

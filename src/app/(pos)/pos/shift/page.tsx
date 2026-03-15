@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Printer, RefreshCw, BarChart, DollarSign, Coffee } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
+import { usePosLocation } from "@/components/pos/PosLocationContext";
+import { fetchApi } from "@/lib/apiConfig";
 
 type ShiftReport = {
     date: string;
@@ -22,7 +24,12 @@ type ShiftReport = {
 export default function ShiftReportPage() {
     const [report, setReport] = useState<ShiftReport | null>(null);
     const [loading, setLoading] = useState(true);
+    const [actualCash, setActualCash] = useState<number>(0);
+    const [startingCashStr, setStartingCashStr] = useState<string>("0");
+    const [isClosing, setIsClosing] = useState(false);
+    
     const { showAlert, showConfirm } = useAlert();
+    const { location } = usePosLocation();
 
     const fetchReport = async () => {
         setLoading(true);
@@ -40,6 +47,7 @@ export default function ShiftReportPage() {
     };
 
     useEffect(() => {
+        setStartingCashStr(localStorage.getItem("bbc_shift_starting_cash") || "0");
         fetchReport();
     }, []);
 
@@ -49,13 +57,52 @@ export default function ShiftReportPage() {
     };
 
     const handleCloseShift = async () => {
+        if (!location?.id) {
+            showAlert("Location context is missing. Cannot close shift.", { type: "error" });
+            return;
+        }
+
+        const expectedCashWithSales = Number(startingCashStr) + (report?.breakdown?.CASH || 0);
+        const discrepancy = actualCash - expectedCashWithSales;
+        const discrepancyText = discrepancy !== 0 
+            ? `\n\n⚠️ There is a cash discrepancy of Rp ${discrepancy.toLocaleString("id-ID")}.` 
+            : "";
+
         const confirmed = await showConfirm(
-            "Are you sure you want to close this shift? Make sure the physical cash matches the report before closing.",
+            `Are you sure you want to close this shift? Make sure you have counted the physical cash.${discrepancyText}`,
             { title: "Close Shift", destructive: true }
         );
         if (!confirmed) return;
 
-        showAlert("Shift closed successfully. (MVP: Data recorded)", { type: "success" });
+        setIsClosing(true);
+        try {
+            const payload = {
+                locationId: location.id,
+                openedAt: localStorage.getItem("bbc_shift_opened_at") || new Date().toISOString(),
+                expectedCash: expectedCashWithSales, 
+                actualCash: actualCash
+            };
+
+            const res = await fetchApi("/api/pos/close-shift", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) throw new Error("API failed");
+
+            localStorage.removeItem("bbc_shift_status");
+            localStorage.removeItem("bbc_shift_opened_at");
+            localStorage.removeItem("bbc_shift_starting_cash");
+            
+            showAlert("Shift closed successfully. Data recorded.", { type: "success" });
+            window.location.href = "/pos"; 
+        } catch (error) {
+            console.error(error);
+            showAlert("Error closing shift. Please try again.", { type: "error" });
+        } finally {
+            setIsClosing(false);
+        }
     };
 
     return (
@@ -175,11 +222,27 @@ export default function ShiftReportPage() {
                         </div>
 
                         {/* Close Shift Action */}
-                        <div className="pt-6 print:hidden">
-                            <button onClick={handleCloseShift} className="w-full py-4 bg-red-500 text-white rounded-xl font-bold text-lg shadow-md hover:bg-red-600 transition-all active:scale-[0.98]">
-                                Verify & Close Shift
+                        <div className="pt-6 print:hidden border-t-2 border-dashed border-gray-200 mt-6 mt-6">
+                            <div className="bg-orange-50 p-6 rounded-xl border border-orange-200 mb-6">
+                                <label className="block text-lg font-bold text-orange-900 mb-2 font-open-sauce">
+                                    Physical Cash Count (Rp)
+                                </label>
+                                <p className="text-sm text-orange-800 mb-4 bg-orange-100 p-3 rounded-lg border border-orange-200">
+                                    Count physical cash in the drawer. Minimum Expected Cash: <span className="font-bold">Rp {((Number(startingCashStr) || 0) + (report?.breakdown?.CASH || 0)).toLocaleString("id-ID")}</span>
+                                </p>
+                                <input 
+                                    type="number" 
+                                    value={actualCash || ""} 
+                                    onChange={e => setActualCash(Number(e.target.value) || 0)}
+                                    className="w-full text-2xl font-bold font-mono text-center border-2 border-orange-300 rounded-xl p-4 focus:outline-none focus:ring-4 focus:ring-orange-500/20 focus:border-orange-500 transition-all text-orange-900"
+                                    placeholder="0"
+                                />
+                            </div>
+
+                            <button onClick={handleCloseShift} disabled={isClosing || actualCash === 0} className="w-full py-5 bg-red-500 text-white rounded-xl font-bold text-xl shadow-md hover:bg-red-600 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+                                {isClosing ? "Closing Shift..." : "Verify & Close Shift"}
                             </button>
-                            <p className="text-center text-xs text-gray-400 mt-3 font-medium">Closing the shift will reset the drawer count for the next cashier.</p>
+                            <p className="text-center text-xs text-gray-400 mt-4 font-medium">Closing the shift will record this session to the system and lock the terminal.</p>
                         </div>
                     </div>
                 )}

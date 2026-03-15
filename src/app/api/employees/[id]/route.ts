@@ -8,7 +8,7 @@ export async function PUT(
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, baseSalary } = body;
+        const { name, baseSalary, role } = body;
 
         if (!name || baseSalary === undefined) {
             return NextResponse.json({ error: "Name and baseSalary are required" }, { status: 400 });
@@ -18,7 +18,8 @@ export async function PUT(
             where: { id },
             data: { 
                 name, 
-                baseSalary: Number(baseSalary) 
+                baseSalary: Number(baseSalary),
+                role: role || undefined,
             },
         });
         return NextResponse.json(employee);

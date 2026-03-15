@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import SupplierFormModal from "@/components/SupplierFormModal";
 import { Building2 , Search, Download } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function SuppliersPage() {
+  const { showConfirm, showAlert } = useAlert();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,14 +39,15 @@ export default function SuppliersPage() {
   }, []);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete supplier: ${name}?`)) return;
+    const isConfirmed = await showConfirm(`Are you sure you want to delete supplier: ${name}?`, { destructive: true });
+    if (!isConfirmed) return;
 
     try {
       const res = await fetch(`/api/suppliers/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed");
       fetchSuppliers();
     } catch (err) {
-      alert("Failed to delete supplier. It may have purchase orders linked.");
+      showAlert("Failed to delete supplier. It may have purchase orders linked.", { type: "error" });
     }
   };
 

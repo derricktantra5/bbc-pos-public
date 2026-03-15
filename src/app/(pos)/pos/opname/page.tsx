@@ -118,9 +118,9 @@ export default function StockOpnamePage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white max-w-md mx-auto relative shadow-lg">
+    <div className="flex flex-col h-full bg-white w-full max-w-4xl mx-auto md:rounded-2xl md:my-6 md:h-[calc(100%-3rem)] md:border border-gray-200 relative shadow-xl overflow-hidden">
       <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
-        <Link href="/pos/tools" className="mr-4 p-1 hover:bg-white/20 rounded-full transition-colors">
+        <Link href="/pos" className="mr-4 p-1 hover:bg-white/20 rounded-full transition-colors">
           <ArrowLeft className="w-6 h-6" />
         </Link>
         <div className="flex-1">

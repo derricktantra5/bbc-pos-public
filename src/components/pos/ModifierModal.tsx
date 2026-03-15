@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 
 type Product = {
@@ -6,49 +6,85 @@ type Product = {
     name: string;
     category?: { name: string, id: string } | string | null;
     basePrice: number;
-    gojekPrice?: number | null; grabPrice?: number | null;
+    gojekPrice?: number | null; 
+    grabPrice?: number | null;
     imageUrl: string | null;
     hasModifiers?: boolean;
+    modifierIds?: string | null;
+};
+
+export type DBModifierOption = {
+    id: string;
+    name: string;
+    priceDelta: number;
+    inventoryItemId: string | null;
+};
+
+export type DBModifier = {
+    id: string;
+    name: string;
+    options: DBModifierOption[];
 };
 
 export type Modifiers = {
-    ice: "Less" | "Normal" | "Extra";
-    sugar: "Less" | "Normal" | "Extra";
     notes: string;
+    options: DBModifierOption[]; // Array of selected ModifierOption objects
 };
 
 interface ModifierModalProps {
     isOpen: boolean;
     onClose: () => void;
     product: Product | null;
+    availableModifiers: DBModifier[];
     onConfirm: (product: Product, modifiers: Modifiers) => void;
 }
 
-export default function ModifierModal({ isOpen, onClose, product, onConfirm }: ModifierModalProps) {
-    const [ice, setIce] = useState<"Less" | "Normal" | "Extra">("Normal");
-    const [sugar, setSugar] = useState<"Less" | "Normal" | "Extra">("Normal");
+export default function ModifierModal({ isOpen, onClose, product, availableModifiers, onConfirm }: ModifierModalProps) {
+    const [selectedOptions, setSelectedOptions] = useState<Record<string, DBModifierOption>>({});
     const [notes, setNotes] = useState("");
 
-    // Reset state when modal opens with a new product
+    // Identify which modifier groups apply to this specific product
+    const activeModifiers = useMemo(() => {
+        if (!product || !product.hasModifiers || !product.modifierIds) return [];
+        try {
+            const ids = JSON.parse(product.modifierIds) as string[];
+            return availableModifiers.filter(m => ids.includes(m.id));
+        } catch (error) {
+            console.error("Failed to parse modifierIds for product:", product.id);
+            return [];
+        }
+    }, [product, availableModifiers]);
+
+    // Reset state and select the first option of each valid modifier group by default
     useEffect(() => {
-        if (isOpen) {
-            setIce("Normal");
-            setSugar("Normal");
+        if (isOpen && activeModifiers.length > 0) {
+            const initial: Record<string, DBModifierOption> = {};
+            activeModifiers.forEach(m => {
+                if (m.options.length > 0) {
+                    initial[m.id] = m.options[0]; // Auto select the first option
+                }
+            });
+            setSelectedOptions(initial);
+            setNotes("");
+        } else if (isOpen) {
+            setSelectedOptions({});
             setNotes("");
         }
-    }, [isOpen]);
+    }, [isOpen, activeModifiers]);
 
     if (!isOpen || !product) return null;
 
     const handleSubmit = () => {
-        onConfirm(product, { ice, sugar, notes });
+        onConfirm(product, { notes, options: Object.values(selectedOptions) });
         onClose();
     };
 
+    const currentCalculatedPrice = (product.basePrice || 0) + Object.values(selectedOptions).reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
-                <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+            <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh]">
+                <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50 shrink-0">
                     <div>
                         <h2 className="text-xl font-bold font-open-sauce text-gray-900 leading-tight">
                             Customize Order
@@ -60,44 +96,30 @@ export default function ModifierModal({ isOpen, onClose, product, onConfirm }: M
                     </button>
                 </div>
 
-                <div className="p-6 space-y-6">
-                    {/* Ice Level */}
-                    <div>
-                        <label className="block text-sm font-bold text-gray-800 mb-3">🧊 Ice Level</label>
-                        <div className="flex gap-3">
-                            {["Less", "Normal", "Extra"].map((level) => (
-                                <button
-                                    key={`ice-${level}`}
-                                    onClick={() => setIce(level as any)}
-                                    className={`flex-1 py-2.5 rounded-lg border font-semibold transition-all duration-150 active:scale-95 ${ice === level
-                                            ? "bg-bbc-primary border-bbc-primary text-white shadow-md"
-                                            : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-                                        }`}
-                                >
-                                    {level}
-                                </button>
-                            ))}
+                <div className="p-6 space-y-6 overflow-y-auto">
+                    {activeModifiers.map((modGroup) => (
+                        <div key={modGroup.id}>
+                            <label className="block text-sm font-bold text-gray-800 mb-3">{modGroup.name}</label>
+                            <div className="flex flex-wrap gap-2">
+                                {modGroup.options.map((opt) => {
+                                    const isSelected = selectedOptions[modGroup.id]?.id === opt.id;
+                                    return (
+                                        <button
+                                            key={opt.id}
+                                            onClick={() => setSelectedOptions(prev => ({...prev, [modGroup.id]: opt}))}
+                                            className={`flex-1 min-w-[30%] py-2.5 px-3 rounded-lg border font-semibold transition-all duration-150 active:scale-95 text-xs flex flex-col items-center justify-center ${isSelected
+                                                    ? "bg-bbc-primary border-bbc-primary text-white shadow-md"
+                                                    : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+                                                }`}
+                                        >
+                                            <span>{opt.name}</span>
+                                            {opt.priceDelta > 0 && <span className={isSelected ? "text-white/80" : "text-gray-400"}>+Rp {opt.priceDelta.toLocaleString()}</span>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
-                    </div>
-
-                    {/* Sugar Level */}
-                    <div>
-                        <label className="block text-sm font-bold text-gray-800 mb-3">🍬 Sugar Level</label>
-                        <div className="flex gap-3">
-                            {["Less", "Normal", "Extra"].map((level) => (
-                                <button
-                                    key={`sugar-${level}`}
-                                    onClick={() => setSugar(level as any)}
-                                    className={`flex-1 py-2.5 rounded-lg border font-semibold transition-all duration-150 active:scale-95 ${sugar === level
-                                            ? "bg-bbc-primary border-bbc-primary text-white shadow-md"
-                                            : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
-                                        }`}
-                                >
-                                    {level}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
+                    ))}
 
                     {/* Notes */}
                     <div>
@@ -113,12 +135,12 @@ export default function ModifierModal({ isOpen, onClose, product, onConfirm }: M
                 </div>
 
                 {/* Footer Action */}
-                <div className="p-4 border-t border-gray-100 bg-gray-50">
+                <div className="p-4 border-t border-gray-100 bg-gray-50 shrink-0">
                     <button
                         onClick={handleSubmit}
                         className="w-full py-3.5 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-opacity-90 active:scale-[0.98] transition-all"
                     >
-                        Add to Cart - Rp {product.basePrice.toLocaleString("id-ID")}
+                        Add to Cart - Rp {currentCalculatedPrice.toLocaleString("id-ID")}
                     </button>
                 </div>
             </div>

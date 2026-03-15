@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 type LedgerGroup = "OPERATIONAL" | "MARKETING" | "HR" | "ASSET";
 
@@ -12,6 +13,7 @@ export default function CoaFormModal({ isOpen, onClose, onSuccess, initialData }
     isActive: true
   });
   const [loading, setLoading] = useState(false);
+  const { showAlert } = useAlert();
 
   useEffect(() => {
     if (initialData) {
@@ -48,7 +50,7 @@ export default function CoaFormModal({ isOpen, onClose, onSuccess, initialData }
       onClose();
     } catch (error) {
       console.error(error);
-      alert("Error saving COA");
+      showAlert("Error saving COA", { type: "error" });
     } finally {
       setLoading(false);
     }
@@ -56,7 +58,7 @@ export default function CoaFormModal({ isOpen, onClose, onSuccess, initialData }
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-lg w-full max-w-md overflow-hidden">
+      <div className="bg-white bg-texture-light border border-gray-300 rounded-xl shadow-lg w-full max-w-md overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
           <h2 className="text-lg font-bold text-gray-800">
             {initialData ? "Edit Account" : "Add New Account"}

@@ -47,7 +47,7 @@ export async function POST(request: Request) {
                     productId: product.id,
                     quantity: item.quantity,
                     priceAtSale,
-                    modifiers: item.modifiers || null
+                    modifiers: item.modifiers ? (typeof item.modifiers === 'string' ? item.modifiers : JSON.stringify(item.modifiers)) : null
                 });
 
                 // If this is a Coffee or Non-Coffee drink, it counts towards the cups
@@ -89,6 +89,7 @@ export async function POST(request: Request) {
                     cogsTotal: totalCogs,
                     discountAmount: discountAmount ? Number(discountAmount) : 0,
                     memberId: memberId || null,
+                    locationId: locationId,
                     items: {
                         create: transactionItemsData
                     }

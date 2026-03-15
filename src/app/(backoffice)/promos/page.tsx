@@ -10,11 +10,17 @@ type Promo = {
     scope: "GLOBAL" | "CATEGORY" | "ITEM";
     type: "PERCENTAGE" | "FLAT";
     value: number;
+    targetIds: string | null;
     isActive: boolean;
 };
 
+type Product = { id: string; name: string; categoryId?: string };
+type Category = { id: string; name: string };
+
 export default function PromosPage() {
     const [promos, setPromos] = useState<Promo[]>([]);
+    const [products, setProducts] = useState<Product[]>([]);
+    const [categories, setCategories] = useState<Category[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingPromo, setEditingPromo] = useState<Promo | null>(null);
@@ -25,25 +31,30 @@ export default function PromosPage() {
     const [type, setType] = useState<"PERCENTAGE" | "FLAT">("PERCENTAGE");
     const [value, setValue] = useState("");
     const [isActive, setIsActive] = useState(true);
+    const [selectedTargetIds, setSelectedTargetIds] = useState<string[]>([]);
 
     const { showAlert, showConfirm } = useAlert();
 
     useEffect(() => {
         fetchPromos();
+        fetch("/api/products").then(r => r.json()).then(setProducts).catch(console.error);
+        fetch("/api/categories").then(r => r.json()).then(setCategories).catch(console.error);
     }, []);
 
     const fetchPromos = async () => {
         try {
             const res = await fetch("/api/promos");
-            if (res.ok) {
-                const data = await res.json();
-                setPromos(data);
-            }
+            if (res.ok) setPromos(await res.json());
         } catch (error) {
             console.error("Failed to fetch promos:", error);
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const parseTargetIds = (raw: string | null): string[] => {
+        if (!raw) return [];
+        try { return JSON.parse(raw); } catch { return []; }
     };
 
     const openModal = (promo?: Promo) => {
@@ -54,6 +65,7 @@ export default function PromosPage() {
             setType(promo.type);
             setValue(promo.value.toString());
             setIsActive(promo.isActive);
+            setSelectedTargetIds(parseTargetIds(promo.targetIds));
         } else {
             setEditingPromo(null);
             setName("");
@@ -61,6 +73,7 @@ export default function PromosPage() {
             setType("PERCENTAGE");
             setValue("");
             setIsActive(true);
+            setSelectedTargetIds([]);
         }
         setIsModalOpen(true);
     };
@@ -70,8 +83,18 @@ export default function PromosPage() {
         setEditingPromo(null);
     };
 
+    const toggleTargetId = (id: string) => {
+        setSelectedTargetIds(prev =>
+            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+        );
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (scope !== "GLOBAL" && selectedTargetIds.length === 0) {
+            showAlert("Please select at least one target for this promo scope.", { type: "warning" });
+            return;
+        }
         try {
             const payload = {
                 name,
@@ -79,6 +102,7 @@ export default function PromosPage() {
                 type,
                 value: Number(value),
                 isActive,
+                targetIds: scope === "GLOBAL" ? null : selectedTargetIds,
             };
 
             const method = editingPromo ? "PUT" : "POST";
@@ -120,6 +144,15 @@ export default function PromosPage() {
         }
     };
 
+    const getTargetLabel = (promo: Promo): string => {
+        const ids = parseTargetIds(promo.targetIds);
+        if (promo.scope === "GLOBAL" || ids.length === 0) return "All";
+        if (promo.scope === "CATEGORY") {
+            return ids.map(id => categories.find(c => c.id === id)?.name || "?").join(", ");
+        }
+        return ids.map(id => products.find(p => p.id === id)?.name || "?").join(", ");
+    };
+
     if (isLoading) return <div className="p-6">Loading promos...</div>;
 
     return (
@@ -141,6 +174,7 @@ export default function PromosPage() {
                         <tr className="bg-gray-50 border-b border-gray-100 text-gray-600 text-sm">
                             <th className="p-4 font-semibold">Name</th>
                             <th className="p-4 font-semibold">Scope</th>
+                            <th className="p-4 font-semibold">Applies To</th>
                             <th className="p-4 font-semibold">Type</th>
                             <th className="p-4 font-semibold">Value</th>
                             <th className="p-4 font-semibold">Status</th>
@@ -155,6 +189,9 @@ export default function PromosPage() {
                                 </td>
                                 <td className="p-4">
                                     <span className="text-sm bg-gray-100 px-2 py-1 rounded text-gray-600">{promo.scope}</span>
+                                </td>
+                                <td className="p-4">
+                                    <span className="text-xs text-gray-500 max-w-[200px] truncate block">{getTargetLabel(promo)}</span>
                                 </td>
                                 <td className="p-4">
                                     <span className="text-sm bg-blue-50 text-blue-600 px-2 py-1 rounded">{promo.type}</span>
@@ -187,7 +224,7 @@ export default function PromosPage() {
                         ))}
                         {promos.length === 0 && (
                             <tr>
-                                <td colSpan={6} className="p-8 text-center text-gray-500">
+                                <td colSpan={7} className="p-8 text-center text-gray-500">
                                     No promos found. Click &quot;Add Promo&quot; to create one.
                                 </td>
                             </tr>
@@ -199,7 +236,7 @@ export default function PromosPage() {
             {/* Modal */}
             {isModalOpen && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                         <h2 className="text-xl font-bold mb-4">{editingPromo ? "Edit Promo" : "Add New Promo"}</h2>
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
@@ -219,7 +256,10 @@ export default function PromosPage() {
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Scope</label>
                                     <select
                                         value={scope}
-                                        onChange={(e) => setScope(e.target.value as "GLOBAL" | "CATEGORY" | "ITEM")}
+                                        onChange={(e) => {
+                                            setScope(e.target.value as "GLOBAL" | "CATEGORY" | "ITEM");
+                                            setSelectedTargetIds([]);
+                                        }}
                                         className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary"
                                     >
                                         <option value="GLOBAL">Global (All Cart)</option>
@@ -239,6 +279,39 @@ export default function PromosPage() {
                                     </select>
                                 </div>
                             </div>
+
+                            {/* Target Picker — visible when scope is CATEGORY or ITEM */}
+                            {scope !== "GLOBAL" && (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Select {scope === "CATEGORY" ? "Categories" : "Products"} to apply this promo
+                                    </label>
+                                    <div className="border border-gray-200 rounded-lg max-h-48 overflow-y-auto p-2 space-y-1 bg-gray-50">
+                                        {(scope === "CATEGORY" ? categories : products).map((item) => (
+                                            <label
+                                                key={item.id}
+                                                className={`flex items-center gap-2 p-2 rounded-lg cursor-pointer hover:bg-white transition-colors text-sm ${
+                                                    selectedTargetIds.includes(item.id) ? 'bg-bbc-primary/10 border border-bbc-primary/20' : 'border border-transparent'
+                                                }`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedTargetIds.includes(item.id)}
+                                                    onChange={() => toggleTargetId(item.id)}
+                                                    className="rounded text-bbc-primary focus:ring-bbc-primary"
+                                                />
+                                                <span className="font-medium text-gray-800">{item.name}</span>
+                                            </label>
+                                        ))}
+                                        {(scope === "CATEGORY" ? categories : products).length === 0 && (
+                                            <p className="text-xs text-gray-400 text-center py-2">No {scope === "CATEGORY" ? "categories" : "products"} found.</p>
+                                        )}
+                                    </div>
+                                    {selectedTargetIds.length > 0 && (
+                                        <p className="text-xs text-bbc-primary mt-1 font-medium">{selectedTargetIds.length} selected</p>
+                                    )}
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Discount Value</label>

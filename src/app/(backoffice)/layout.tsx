@@ -58,9 +58,6 @@ export default function BackofficeLayout({
                         <Link onClick={() => setIsSidebarOpen(false)} href="/promos" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
                             - Promos
                         </Link>
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/promos" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Promos
-                        </Link>
                     </div>
                     <Link onClick={() => setIsSidebarOpen(false)} href="/inventory" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
                         <Warehouse className="w-5 h-5 opacity-70" />

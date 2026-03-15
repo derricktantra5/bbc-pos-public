@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
     try {
         const body = await request.json();
-        const { name, scope, type, value, isActive } = body;
+        const { name, scope, type, value, isActive, targetIds } = body;
 
         const updatedPromo = await prisma.promo.update({
             where: { id: params.id },
@@ -14,6 +14,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
                 ...(type && { type }),
                 ...(value !== undefined && { value: Number(value) }),
                 ...(isActive !== undefined && { isActive }),
+                targetIds: targetIds !== undefined ? JSON.stringify(targetIds) : undefined,
             },
         });
 

@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import LocationFormModal from "@/components/LocationFormModal";
 import { Store, Warehouse , Search, Download } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function MasterLocationsPage() {
+  const { showConfirm, showAlert } = useAlert();
   const [locations, setLocations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,14 +39,15 @@ export default function MasterLocationsPage() {
   }, []);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete ${name}? This will fail if there is stock mapped to it.`)) return;
+    const isConfirmed = await showConfirm(`Are you sure you want to delete ${name}? This will fail if there is stock mapped to it.`, { destructive: true });
+    if (!isConfirmed) return;
 
     try {
       const res = await fetch(`/api/locations/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed");
       fetchLocations();
     } catch (err) {
-      alert("Failed to delete location. It may be linked to existing inventory or POs.");
+      showAlert("Failed to delete location. It may be linked to existing inventory or POs.", { type: "error" });
     }
   };
 

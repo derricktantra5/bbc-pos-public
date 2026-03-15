@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Search, Download } from "lucide-react";
 import { downloadCSV } from "@/lib/exportCsv";
 import CoaFormModal from "@/components/CoaFormModal";
+import { useAlert } from "@/components/ui/AlertContext";
 
 const LEDGER_COLORS: Record<string, string> = {
   OPERATIONAL: "bg-blue-100 text-blue-800",
@@ -13,6 +14,7 @@ const LEDGER_COLORS: Record<string, string> = {
 };
 
 export default function CoaPage() {
+  const { showConfirm, showAlert } = useAlert();
   const [coaList, setCoaList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,14 +46,15 @@ export default function CoaPage() {
   }, []);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete account ${name}?`)) return;
+    const isConfirmed = await showConfirm(`Are you sure you want to delete account ${name}?`, { destructive: true });
+    if (!isConfirmed) return;
 
     try {
       const res = await fetch(`/api/coa/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed");
       fetchCoa();
     } catch (err) {
-      alert("Failed to delete account. It might be used in expenses.");
+      showAlert("Failed to delete account. It might be used in expenses.", { type: "error" });
     }
   };
 

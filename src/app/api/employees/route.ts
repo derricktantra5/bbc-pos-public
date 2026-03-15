@@ -30,7 +30,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, baseSalary } = body;
+        const { name, baseSalary, role } = body;
 
         if (!name || baseSalary === undefined) {
             return NextResponse.json({ error: "Name and baseSalary are required" }, { status: 400 });
@@ -39,7 +39,8 @@ export async function POST(request: Request) {
         const employee = await prisma.employee.create({
             data: {
                 name,
-                baseSalary: Number(baseSalary)
+                baseSalary: Number(baseSalary),
+                role: role || "BARISTA",
             },
         });
         return NextResponse.json(employee, { status: 201 });

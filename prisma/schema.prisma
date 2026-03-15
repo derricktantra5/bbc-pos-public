@@ -101,6 +101,7 @@ model Location {
   purchaseOrders PurchaseOrder[]
   opnames        StockOpname[]
   shifts         Shift[]
+  transactions   Transaction[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -266,12 +267,14 @@ model Transaction {
   taxAmount      Float    @default(0) @map("tax_amount")
   discountAmount Float    @default(0) @map("discount_amount")
   memberId       String?  @map("member_id")
+  locationId     String?  @map("location_id")
 
   status         String   @default("COMPLETED") // COMPLETED, VOIDED
   voidReason     String?  @map("void_reason")
 
-  member Member?           @relation(fields: [memberId], references: [id])
-  items  TransactionItem[]
+  member   Member?           @relation(fields: [memberId], references: [id])
+  location Location?         @relation(fields: [locationId], references: [id])
+  items    TransactionItem[]
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -299,6 +302,7 @@ model TransactionItem {
 model Employee {
   id         String @id @default(uuid())
   name       String
+  role       String @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
   baseSalary Float  @map("base_salary")
   pin        String @default("1234")
 
@@ -333,7 +337,7 @@ model Attendance {
 model Expense {
   id          String   @id @default(uuid())
   date        DateTime @default(now())
-  ledgerGroup String   @map("ledger_group") // Legacy fallback or direct ref
+  ledgerGroup String   @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
   accountName String?  @map("account_name")
   coaId       String?  @map("coa_id") // Link to ChartOfAccount
   amount      Float
@@ -354,7 +358,7 @@ model PurchaseOrder {
   id             String   @id @default(uuid())
   locationId     String   @map("location_id")
   supplierId     String?  @map("supplier_id")
-  legacySupplier String?  @map("supplier") // Kept for data migration
+  legacySupplier String?  @map("supplier") // Kept for AP fallback
   date           DateTime @default(now())
   status         String   @default("PENDING") // PENDING, PARTIAL_RECEIVED, COMPLETED, CANCELLED
   totalAmount    Float    @map("total_amount")
@@ -529,6 +533,7 @@ model Promo {
   scope     String // "GLOBAL", "CATEGORY", "ITEM"
   type      String // "PERCENTAGE", "FLAT"
   value     Float
+  targetIds String?  @db.Text @map("target_ids") // JSON array of product/category IDs
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -537,15 +542,16 @@ model Promo {
 }
 
 model Shift {
-  id          String   @id @default(uuid())
-  locationId  String   @map("location_id")
-  openedAt    DateTime @default(now()) @map("opened_at")
-  closedAt    DateTime? @map("closed_at")
-  openedBy    String?  @map("opened_by")
-  closedBy    String?  @map("closed_by")
+  id           String   @id @default(uuid())
+  locationId   String   @map("location_id")
+  openedAt     DateTime @default(now()) @map("opened_at")
+  closedAt     DateTime? @map("closed_at")
+  openedBy     String?  @map("opened_by")
+  closedBy     String?  @map("closed_by")
   
-  expectedCash Float   @default(0) @map("expected_cash")
-  actualCash   Float?  @map("actual_cash")
+  startingCash Float    @default(0) @map("starting_cash")
+  expectedCash Float    @default(0) @map("expected_cash")
+  actualCash   Float?   @map("actual_cash")
   
   location    Location @relation(fields: [locationId], references: [id])
   

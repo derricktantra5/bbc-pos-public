@@ -18,9 +18,10 @@ export async function GET(request: Request) {
             },
         };
 
-        // Note: Currently Transaction doesn't store locationId, but we deduct stock from it.
-        // If we want to strictly filter by location, we need locationId on Transaction.
-        // For MVP, we'll return all today's transactions globally assuming 1 cafe front.
+        // Filter by location if provided (now that Transaction stores locationId)
+        if (locationId) {
+            whereClause.locationId = locationId;
+        }
 
         const transactions: any[] = await prisma.transaction.findMany({
             where: whereClause,

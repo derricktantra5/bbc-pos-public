@@ -7,7 +7,8 @@ You are acting as an advanced Software Engineer AI. Do not write large blocks of
 2. **Implementation Plan:** BEFORE writing any actual code, you MUST generate a step-by-step "Implementation Plan" explaining what files you will create/modify, what logic you will use, and how it impacts existing systems.
 3. **Wait for Approval:** Pause and explicitly ask the User: *"Apakah rencana implementasi ini disetujui?"*
 4. **Execute:** Only write the code AFTER the User approves the plan.
-5. **Git Operations:** DO NOT use `git push` or push to any remote repository unless the User explicitly asks you to.
+5. **Task Tracking (REQUIRED):** You MUST use the `manage_todo_list` tool in the chat UI to visually present your Implementation Plan as a To-Do list. ALWAYS wait for the User's approval before modifying any code. Check off items as you go.
+6. **Git Operations:** DO NOT use `git push` or push to any remote repository unless the User explicitly asks you to.
 
 ## 2. PROACTIVE COMMUNICATION & SUGGESTIONS
 - **Never Guess:** If a requirement is ambiguous, or if you find a logical flaw in the user's request or the `docs/` files, STOP and ask the User for clarification.

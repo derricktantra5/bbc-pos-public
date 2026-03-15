@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function ModifierFormModal({ isOpen, onClose, onSuccess, initialData }: any) {
   const [name, setName] = useState("");
@@ -9,6 +10,7 @@ export default function ModifierFormModal({ isOpen, onClose, onSuccess, initialD
   const [options, setOptions] = useState<string[]>([]);
   const [newOption, setNewOption] = useState("");
   const [loading, setLoading] = useState(false);
+  const { showAlert } = useAlert();
 
   useEffect(() => {
     if (initialData) {
@@ -43,7 +45,7 @@ export default function ModifierFormModal({ isOpen, onClose, onSuccess, initialD
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (options.length === 0) {
-      alert("Please add at least one option");
+      showAlert("Please add at least one option", { type: "warning" });
       return;
     }
 
@@ -64,7 +66,7 @@ export default function ModifierFormModal({ isOpen, onClose, onSuccess, initialD
       onSuccess();
       onClose();
     } catch (error) {
-      alert("Error saving modifier");
+      showAlert("Error saving modifier", { type: "error" });
     } finally {
       setLoading(false);
     }
@@ -72,7 +74,7 @@ export default function ModifierFormModal({ isOpen, onClose, onSuccess, initialD
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-lg w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white bg-texture-light border border-gray-300 rounded-xl shadow-lg w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
           <h2 className="text-lg font-bold text-gray-800">
             {initialData ? "Edit Modifier" : "Add Modifier"}

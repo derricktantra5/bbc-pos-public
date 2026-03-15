@@ -29,6 +29,7 @@
 - [x] Global Enhancement: Date Filters, Status Filters, & CSV **Import/Upload** for Data Tables (Bulk upload/Ojol CSV Generator with product descriptions).
 - [x] UI Responsiveness: Fix sidebar and tables to render perfectly on mobile browser (Backoffice on-the-go).
 - [x] Dashboard Upgrade: Implement Recharts/Chart.js. Add Heatmap (busiest hours), Top 5 items, and Total Asset Warehouse Value.
+- [x] UI/UX Audit & Standardization: Replaced native alerts/confirms with useAlert context and unified premium modal styling across components.
 
 **7.3 Core Engine Adaptations & Advanced Finance**
 - [x] Core Engine (POS): Log explicit Ojol prices + fixedCogs. Replace 11% Tax with dynamic DB `Tax`. Calculate Modifier Add-on prices & COGS.
@@ -47,14 +48,14 @@
 - [x] Stock Engine: Re-wire Opname & Transfer to log into new `StockMovementLedger`. Map Opname loss strictly to an automated `Waste Expense` Ledger entry.
 
 **7.5 POS V2 & Hybrid Mobile Tools**
-- [ ] UI/UX Routing: Establish "Dual Flow". Allow POS-integrated view inside the Tablet, vs Standalone App view route for Mobile Users.
+- [x] UI/UX Routing: Establish "Dual Flow". Allow POS-integrated view inside the Tablet, vs Standalone App view route for Mobile Users.
 - [x] POS V2: Smart Modal (Select Variants/Modifiers/Promos upon product click). Refactor ModifierModal to dynamically fetch DB Modifiers and ModifierOptions.
 - [x] POS V2: Dynamic Checkout (Support Ojol-specific gojekPrice/grabPrice based on selected order type).
-- [ ] POS V2: Print Settings configuration (Logo, Header, Footer) customizable inside POS.
-- [ ] POS V2: Refund & Void transaction logging (Requires "Alasan Batal" string, rolls back stock, dedicated backoffice report).
-- [ ] POS V2: Enforce 100% Cashless & Pay-at-order restrictions (Strip legacy cash handling/open-tabs elements to fit leaner Barista/Cashier flow).
+- [x] POS V2: Print Settings configuration (Logo, Header, Footer) customizable inside POS.
+- [x] POS V2: Refund & Void transaction logging (Requires "Alasan Batal" string, rolls back stock, dedicated backoffice report).
+- [x] POS V2: Enforce 100% Cashless & Pay-at-order restrictions (Strip legacy cash handling/open-tabs elements to fit leaner Barista/Cashier flow).
 - [x] POS V2: Digital Shift Module. Opens/Closes shift mapping to Location. Auto-recaps QRIS, EDC, and OTA so handing over shifts skips physical counting.
-- [ ] Hybrid Tools: Fast Opname. Show "Expected Stock" column + `<Sesuai>` quick-match button. Inputting discrepancy auto-files as Waste.
+- [x] Hybrid Tools: Fast Opname. Show "Expected Stock" column + `<Sesuai>` quick-match button. Inputting discrepancy auto-files as Waste.
 - [x] Hybrid Tools: Batch Production. Add multiplier input (e.g. "Brew Sirup x5" cuts ingredient stock x5 instantly).
 - [x] Hybrid Tools: Smart Transfer. Auto-detect requesting branch from current POS. "1-Click order items under buffer".
 

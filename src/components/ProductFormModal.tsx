@@ -7,6 +7,7 @@ import { useAlert } from "@/components/ui/AlertContext";
 export interface ProductFormData {
     id?: string;
     name: string;
+    description: string;
     categoryId: string;
     category?: any;
     basePrice: number;
@@ -27,6 +28,7 @@ interface ProductFormModalProps {
 export default function ProductFormModal({ isOpen, onClose, onSaved, initialData }: ProductFormModalProps) {
     const [formData, setFormData] = useState<ProductFormData>({
         name: "",
+        description: "",
         categoryId: "",
         basePrice: 0,
         gojekPrice: 0,
@@ -68,9 +70,9 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                     parsedIds = (initialData as any).modifierIds;
                 }
             } catch(e) {}
-            setFormData({ ...initialData, modifierIds: parsedIds });
+            setFormData({ ...initialData, description: initialData.description || "", modifierIds: parsedIds });
         } else {
-            setFormData({ name: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [] });
+            setFormData({ name: "", description: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [] });
         }
     }, [initialData, isOpen]);
 
@@ -158,6 +160,11 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Product Name</label>
                         <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Description (Optional)</label>
+                        <textarea name="description" value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary resize-none" />
                     </div>
 
                     <div>

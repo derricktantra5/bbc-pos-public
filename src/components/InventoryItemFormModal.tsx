@@ -12,6 +12,7 @@ export interface InventoryItemFormData {
     averageCost: number;
     fixedCogs: number;
     minStock: number;
+    defaultSource: string;
 }
 
 interface InventoryItemFormModalProps {
@@ -30,7 +31,7 @@ const TYPE_OPTIONS = [
 
 export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initialData }: InventoryItemFormModalProps) {
     const [formData, setFormData] = useState<InventoryItemFormData>({
-        name: "", type: "INGREDIENT", unit: "gram", averageCost: 0, fixedCogs: 0, minStock: 0
+        name: "", type: "INGREDIENT", unit: "gram", averageCost: 0, fixedCogs: 0, minStock: 0, defaultSource: "INTERNAL"
     });
     const [loading, setLoading] = useState(false);
     const { showAlert } = useAlert();
@@ -40,10 +41,11 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
             setFormData({
                 ...initialData,
                 minStock: initialData.minStock ?? 0,
-                fixedCogs: initialData.fixedCogs ?? 0
+                fixedCogs: initialData.fixedCogs ?? 0,
+                defaultSource: initialData.defaultSource ?? "INTERNAL"
             });
         } else {
-            setFormData({ name: "", type: "INGREDIENT", unit: "gram", averageCost: 0, fixedCogs: 0, minStock: 0 });
+            setFormData({ name: "", type: "INGREDIENT", unit: "gram", averageCost: 0, fixedCogs: 0, minStock: 0, defaultSource: "INTERNAL" });
         }
     }, [initialData, isOpen]);
 
@@ -98,6 +100,13 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Type</label>
                         <select required name="type" value={formData.type} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
                             {TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Default Source</label>
+                        <select required name="defaultSource" value={formData.defaultSource} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                            <option value="INTERNAL">INTERNAL (Produced in-house)</option>
+                            <option value="EXTERNAL">EXTERNAL (Purchased from supplier)</option>
                         </select>
                     </div>
                     <div className="grid grid-cols-2 gap-4">

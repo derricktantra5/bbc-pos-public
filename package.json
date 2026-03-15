@@ -5,11 +5,13 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
+    "build:mobile": "node build-mobile.js",
     "start": "next start",
     "lint": "next lint",
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@capacitor/core": "^8.2.0",
     "@prisma/client": "^6.4.1",
     "date-fns": "^4.1.0",
     "dotenv": "^17.3.1",
@@ -20,6 +22,7 @@
     "recharts": "^3.8.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.2.0",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",

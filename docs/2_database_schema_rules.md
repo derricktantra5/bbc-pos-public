@@ -21,7 +21,8 @@ model ChartOfAccount {
   ledgerGroup String  @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
   isActive    Boolean @default(true) @map("is_active")
 
-  expenses Expense[]
+  expenses     Expense[]
+  journalLines JournalLine[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -56,15 +57,31 @@ model Category {
 }
 
 model Modifier {
-  id         String @id @default(uuid())
-  name       String // "Ice", "Sugar", "Shot"
-  options    String @db.Text // JSON: ["Normal", "Less", "Extra"]
-  priceDelta Float  @default(0) @map("price_delta")
+  id   String @id @default(uuid())
+  name String // "Ice", "Sugar", "Shot"
+
+  options ModifierOption[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("modifiers")
+}
+
+model ModifierOption {
+  id              String  @id @default(uuid())
+  modifierId      String  @map("modifier_id")
+  name            String // "Normal", "Less", "Extra"
+  priceDelta      Float   @default(0) @map("price_delta")
+  inventoryItemId String? @map("inventory_item_id") // Link strictly to InventoryItem
+
+  modifier      Modifier       @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("modifier_options")
 }
 
 // ============================================
@@ -83,6 +100,8 @@ model Location {
   transfersOut   StockTransfer[] @relation("TransferFrom")
   purchaseOrders PurchaseOrder[]
   opnames        StockOpname[]
+  shifts         Shift[]
+  transactions   Transaction[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -91,20 +110,22 @@ model Location {
 }
 
 model InventoryItem {
-  id          String @id @default(uuid())
-  name        String
-  type        String // "INGREDIENT", "SUPPLY", "DIRECT_SELL"
-  unit        String // "gram", "ml", "pcs"
-  minStock    Float  @default(0) @map("min_stock")
-  averageCost Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
-  fixedCogs   Float  @default(0) @map("fixed_cogs") // For DIRECT_SELL
+  id            String @id @default(uuid())
+  name          String
+  type          String // "INGREDIENT", "SUPPLY", "DIRECT_SELL"
+  unit          String // "gram", "ml", "pcs"
+  minStock      Float  @default(0) @map("min_stock")
+  averageCost   Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
+  fixedCogs     Float  @default(0) @map("fixed_cogs") // For DIRECT_SELL
+  defaultSource String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
 
-  stocks        Stock[]
-  recipeDetails RecipeDetail[]
-  transferItems TransferItem[]
-  purchaseItems PurchaseOrderItem[]
-  opnames       StockOpname[]
-  ledgerEntries StockLedger[]
+  stocks          Stock[]
+  recipeDetails   RecipeDetail[]
+  transferItems   TransferItem[]
+  purchaseItems   PurchaseOrderItem[]
+  opnames         StockOpname[]
+  ledgerEntries   StockLedger[]
+  modifierOptions ModifierOption[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -185,11 +206,13 @@ model Product {
   id           String  @id @default(uuid())
   name         String
   categoryId   String? @map("category_id")
+  description  String? @db.Text
   basePrice    Float   @map("base_price")
   gojekPrice   Float   @default(0) @map("gojek_price")
   grabPrice    Float   @default(0) @map("grab_price")
   imageUrl     String? @map("image_url") // Optional image path for POS display
   hasModifiers Boolean @default(false) @map("has_modifiers")
+  modifierIds String? @db.Text
 
   category         Category?         @relation(fields: [categoryId], references: [id])
   recipes          RecipeDetail[]
@@ -236,15 +259,22 @@ model Member {
 // ============================================
 
 model Transaction {
-  id            String   @id @default(uuid())
-  date          DateTime @default(now())
-  totalGross    Float    @map("total_gross")
-  paymentMethod String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
-  cogsTotal     Float    @default(0) @map("cogs_total")
-  memberId      String?  @map("member_id")
+  id             String   @id @default(uuid())
+  date           DateTime @default(now())
+  totalGross     Float    @map("total_gross")
+  paymentMethod  String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
+  cogsTotal      Float    @default(0) @map("cogs_total")
+  taxAmount      Float    @default(0) @map("tax_amount")
+  discountAmount Float    @default(0) @map("discount_amount")
+  memberId       String?  @map("member_id")
+  locationId     String?  @map("location_id")
 
-  member Member?           @relation(fields: [memberId], references: [id])
-  items  TransactionItem[]
+  status         String   @default("COMPLETED") // COMPLETED, VOIDED
+  voidReason     String?  @map("void_reason")
+
+  member   Member?           @relation(fields: [memberId], references: [id])
+  location Location?         @relation(fields: [locationId], references: [id])
+  items    TransactionItem[]
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -272,6 +302,7 @@ model TransactionItem {
 model Employee {
   id         String @id @default(uuid())
   name       String
+  role       String @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
   baseSalary Float  @map("base_salary")
   pin        String @default("1234")
 
@@ -306,7 +337,7 @@ model Attendance {
 model Expense {
   id          String   @id @default(uuid())
   date        DateTime @default(now())
-  ledgerGroup String   @map("ledger_group") // Legacy fallback or direct ref
+  ledgerGroup String   @map("ledger_group") // "OPERATIONAL", "MARKETING", "HR", "ASSET"
   accountName String?  @map("account_name")
   coaId       String?  @map("coa_id") // Link to ChartOfAccount
   amount      Float
@@ -327,7 +358,7 @@ model PurchaseOrder {
   id             String   @id @default(uuid())
   locationId     String   @map("location_id")
   supplierId     String?  @map("supplier_id")
-  legacySupplier String?  @map("supplier") // Kept for data migration
+  legacySupplier String?  @map("supplier") // Kept for AP fallback
   date           DateTime @default(now())
   status         String   @default("PENDING") // PENDING, PARTIAL_RECEIVED, COMPLETED, CANCELLED
   totalAmount    Float    @map("total_amount")
@@ -450,10 +481,80 @@ model Payroll {
   @@map("payrolls")
 }
 
+// ============================================
+// GENERAL LEDGER (DOUBLE-ENTRY)
+// ============================================
 
-## 7. SCHEMA EXPANSIONS (PHASE 7)
-- **Product:** Tambahkan kolom `description` (untuk ekspor menu Ojol CSV).
-- **InventoryItem:** Tambahkan `defaultSource` (Internal vs External) untuk rute Supply Chain PO otomatis.
-- **ModifierOption:** Harus tertaut ke `InventoryItem` (agar ekstra sirup otomatis potong HPP & stok).
-- **Promo & Tax:** Entitas baru di DB dengan Scope (Global, Category, Item) dan Tipe Diskon (Rp / %).
-- **Ledger & COA:** Akun-akun terstruktur (Operational, Marketing, HR, Asset). Semua PO (Penerimaan Hutang) dan Checkout POS wajib nge-jurnal (Double-entry).
+model JournalEntry {
+  id          String   @id @default(uuid())
+  date        DateTime @default(now())
+  referenceId String?  @map("reference_id") // ID of POS transaction, PO receipt, etc
+  description String   @db.Text
+
+  lines JournalLine[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String @id @default(uuid())
+  journalEntryId String @map("journal_entry_id")
+  coaId          String @map("coa_id")
+  debit          Float  @default(0)
+  credit         Float  @default(0)
+
+  journalEntry JournalEntry   @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  coa          ChartOfAccount @relation(fields: [coaId], references: [id])
+
+  @@map("journal_lines")
+}
+
+// ============================================
+// PROMO & TAXES (PHASE 7.3)
+// ============================================
+
+model Tax {
+  id        String   @id @default(uuid())
+  name      String // e.g. "PB1", "Service Charge"
+  rate      Float // e.g. 10 for 10%
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("taxes")
+}
+
+model Promo {
+  id        String   @id @default(uuid())
+  name      String // e.g. "Opening Promo"
+  scope     String // "GLOBAL", "CATEGORY", "ITEM"
+  type      String // "PERCENTAGE", "FLAT"
+  value     Float
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("promos")
+}
+
+model Shift {
+  id           String   @id @default(uuid())
+  locationId   String   @map("location_id")
+  openedAt     DateTime @default(now()) @map("opened_at")
+  closedAt     DateTime? @map("closed_at")
+  openedBy     String?  @map("opened_by")
+  closedBy     String?  @map("closed_by")
+  
+  startingCash Float    @default(0) @map("starting_cash")
+  expectedCash Float    @default(0) @map("expected_cash")
+  actualCash   Float?   @map("actual_cash")
+  
+  location    Location @relation(fields: [locationId], references: [id])
+  
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("shifts")
+}

@@ -19,7 +19,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, scope, type, value, isActive } = body;
+        const { name, scope, type, value, isActive, targetIds } = body;
 
         if (!name || !scope || !type || value === undefined) {
             return NextResponse.json(
@@ -35,6 +35,7 @@ export async function POST(request: Request) {
                 type,
                 value: Number(value),
                 isActive: isActive ?? true,
+                targetIds: targetIds ? JSON.stringify(targetIds) : null,
             },
         });
 

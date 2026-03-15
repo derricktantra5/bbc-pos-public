@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { Plus, Wallet, PiggyBank, RefreshCw } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function AssetTrackingPage() {
+  const { showAlert } = useAlert();
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -55,7 +57,7 @@ export default function AssetTrackingPage() {
       setDescription("");
       fetchAssets();
     } catch (err) {
-      alert("Error injecting capital");
+      showAlert("Error injecting capital", { type: "error" });
     } finally {
       setSaving(false);
     }
