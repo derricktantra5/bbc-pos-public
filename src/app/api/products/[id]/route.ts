@@ -37,11 +37,11 @@ export async function PUT(
                 if (v.id) {
                     await prisma.productVariant.update({
                         where: { id: v.id },
-                        data: { name: v.name, sku: v.sku || null, price: Number(v.price), gojekPrice: v.gojekPrice ? Number(v.gojekPrice) : null, grabPrice: v.grabPrice ? Number(v.grabPrice) : null, sortOrder: i, stock: Number(v.stock) || 0, isActive: v.isActive ?? true }
+                        data: { name: v.name, sku: v.sku || null, price: Number(v.price), gojekPrice: v.gojekPrice ? Number(v.gojekPrice) : null, grabPrice: v.grabPrice ? Number(v.grabPrice) : null, sortOrder: i, isActive: v.isActive ?? true }
                     });
                 } else {
                     await prisma.productVariant.create({
-                        data: { productId: id, name: v.name, sku: v.sku || null, price: Number(v.price), gojekPrice: v.gojekPrice ? Number(v.gojekPrice) : null, grabPrice: v.grabPrice ? Number(v.grabPrice) : null, sortOrder: i, stock: Number(v.stock) || 0, isActive: v.isActive ?? true }
+                        data: { productId: id, name: v.name, sku: v.sku || null, price: Number(v.price), gojekPrice: v.gojekPrice ? Number(v.gojekPrice) : null, grabPrice: v.grabPrice ? Number(v.grabPrice) : null, sortOrder: i, isActive: v.isActive ?? true }
                     });
                 }
             }

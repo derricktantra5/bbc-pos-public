@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import DateRangePicker, { DateRange } from "@/components/ui/DateRangePicker";
+
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { downloadCSV } from "@/lib/exportCsv";
 import Image from "next/image";
 import { Plus, Edit2, Trash2, Box , Search, Download } from "lucide-react";
@@ -13,14 +16,15 @@ export default function ProductsPage() {
 
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("ALL");
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
+    const [dateRange, setDateRange] = useState<DateRange>({ from: undefined, to: undefined });
     
     const filteredData = products.filter((item: any) => {
         let matchDate = true;
-        if (startDate && endDate) {
+        if (dateRange.from && dateRange.to) {
             const itemDate = new Date(item.createdAt || new Date());
-            matchDate = itemDate >= new Date(startDate) && itemDate <= new Date(endDate + 'T23:59:59');
+            let end = new Date(dateRange.to);
+            end.setHours(23,59,59,999);
+            matchDate = itemDate >= dateRange.from && itemDate <= end;
         }
         let matchStatus = true;
         if (statusFilter === "ACTIVE") matchStatus = item.basePrice > 0;
@@ -169,18 +173,7 @@ export default function ProductsPage() {
                 <option value="ACTIVE">Active Price</option>
                 <option value="INACTIVE">Zero Price</option>
             </select>
-            <input 
-                type="date" 
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none"
-            />
-            <input 
-                type="date" 
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none"
-            />
+            <DateRangePicker value={dateRange} onChange={setDateRange} align="right" placeholder="Filter Tanggal" />
         </div>
         <div className="flex gap-2 w-full sm:w-auto overflow-x-auto pb-2 sm:pb-0">
             <label className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100 transition-colors whitespace-nowrap">
@@ -202,7 +195,7 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+        <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading products...</div>
                 ) : products.length === 0 ? (
@@ -215,20 +208,20 @@ export default function ProductsPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
-                                    <th className="px-6 py-4 font-semibold">Image</th>
-                                    <th className="px-6 py-4 font-semibold">Name</th>
-                                    <th className="px-6 py-4 font-semibold">Category</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Base Price</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Gojek Price</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Grab Price</th>
-                                    <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
+                                <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                    <th className="px-6 py-4 font-bold">Image</th>
+                                    <th className="px-6 py-4 font-bold">Name</th>
+                                    <th className="px-6 py-4 font-bold">Category</th>
+                                    <th className="px-6 py-4 font-bold text-right">Base Price</th>
+                                    <th className="px-6 py-4 font-bold text-right">Gojek Price</th>
+                                    <th className="px-6 py-4 font-bold text-right">Grab Price</th>
+                                    <th className="px-6 py-4 text-center font-bold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200/50">
+                            <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredData.map((p) => {
                                     return (
-                                        <tr key={p.id} className="hover:bg-white/60 transition-colors">
+                                        <tr key={p.id} className="hover:bg-gray-50 transition-colors group">
                                             <td className="px-6 py-4">
                                                 {p.imageUrl ? (
                                                     <div className="w-10 h-10 rounded-md bg-white border border-gray-200 overflow-hidden flex items-center justify-center">
@@ -240,7 +233,7 @@ export default function ProductsPage() {
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 font-medium text-gray-900">
+                                            <td className="px-6 py-4 font-bold text-gray-900">
                                                 <div className="flex flex-col gap-1">
                                                     <span>{p.name}</span>
                                                     {p.variants && p.variants.length > 0 && (
@@ -267,15 +260,15 @@ export default function ProductsPage() {
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 text-right font-medium">Rp {p.basePrice.toLocaleString("id-ID")}</td>
-                                            <td className="px-6 py-4 text-right text-orange-500 font-medium">Rp {(p.gojekPrice || 0).toLocaleString("id-ID")}</td>
-                                            <td className="px-6 py-4 text-right font-medium text-green-600">Rp {(p.grabPrice || 0).toLocaleString("id-ID")}</td>
+                                            <td className="px-6 py-4 text-right font-semibold text-gray-600">Rp {p.basePrice.toLocaleString("id-ID")}</td>
+                                            <td className="px-6 py-4 text-right text-orange-500 font-semibold">Rp {(p.gojekPrice || 0).toLocaleString("id-ID")}</td>
+                                            <td className="px-6 py-4 text-right font-semibold text-green-600">Rp {(p.grabPrice || 0).toLocaleString("id-ID")}</td>
                                             <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    <button onClick={() => handleEdit(p)} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button onClick={() => handleEdit(p)} className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors">
                                                         <Edit2 className="w-4 h-4" />
                                                     </button>
-                                                    <button onClick={() => handleDelete(p.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                    <button onClick={() => handleDelete(p.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors">
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>
                                                 </div>

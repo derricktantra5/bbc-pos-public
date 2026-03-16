@@ -7,8 +7,14 @@ export async function GET(
 ) {
     try {
         const { productId } = params;
+        const { searchParams } = new URL(request.url);
+        const variantId = searchParams.get('variantId');
+
         const recipe = await prisma.recipeDetail.findMany({
-            where: { productId },
+            where: { 
+                productId,
+                variantId: variantId || null
+            },
             include: { inventoryItem: true },
         });
         return NextResponse.json(recipe);
@@ -25,16 +31,23 @@ export async function POST(
     try {
         const { productId } = params;
         const body = await request.json();
-        const { ingredients } = body as {
+        const { ingredients, variantId } = body as {
+            variantId?: string | null;
             ingredients: { inventoryItemId: string; quantityNeeded: number }[];
         };
 
         // Fully replace the recipe: delete all existing lines, then insert new ones
         await prisma.$transaction([
-            prisma.recipeDetail.deleteMany({ where: { productId } }),
+            prisma.recipeDetail.deleteMany({ 
+                where: { 
+                    productId,
+                    variantId: variantId || null 
+                } 
+            }),
             prisma.recipeDetail.createMany({
                 data: ingredients.map((ing) => ({
                     productId,
+                    variantId: variantId || null,
                     inventoryItemId: ing.inventoryItemId,
                     quantityNeeded: Number(ing.quantityNeeded),
                 })),
@@ -42,7 +55,10 @@ export async function POST(
         ]);
 
         const saved = await prisma.recipeDetail.findMany({
-            where: { productId },
+            where: { 
+                productId,
+                variantId: variantId || null 
+            },
             include: { inventoryItem: true },
         });
         return NextResponse.json(saved);

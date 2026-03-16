@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { Plus, Search, Banknote, ListFilter } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
+import DatePicker from "@/components/ui/DatePicker";
+import { format } from "date-fns";
 
 export default function CashWithdrawalsPage() {
     const [expenses, setExpenses] = useState<any[]>([]);
@@ -99,8 +101,8 @@ export default function CashWithdrawalsPage() {
                 </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-                <div className="p-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center gap-4 flex-wrap">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden flex flex-col mt-6">
+                <div className="p-4 border-b border-gray-200 bg-white/50 flex justify-between items-center gap-4 flex-wrap">
                     <div className="relative flex-1 max-w-md">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input
@@ -128,31 +130,36 @@ export default function CashWithdrawalsPage() {
                             <p>No withdrawals or OPEX records found.</p>
                         </div>
                     ) : (
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className="bg-white">
-                                <tr className="text-sm text-gray-500">
-                                    <th className="px-6 py-3 text-left font-medium">Date</th>
-                                    <th className="px-6 py-3 text-left font-medium">Category Structure</th>
-                                    <th className="px-6 py-3 text-left font-medium">Description (Notes)</th>
-                                    <th className="px-6 py-3 text-right font-medium">Amount</th>
+                        <table className="min-w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                    <th className="px-6 py-4 font-bold">Date</th>
+                                    <th className="px-6 py-4 font-bold">Category Structure</th>
+                                    <th className="px-6 py-4 font-bold">Description (Notes)</th>
+                                    <th className="px-6 py-4 font-bold text-right">Amount</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredExpenses.map((exp: any) => (
-                                    <tr key={exp.id} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                    <tr key={exp.id} className="hover:bg-gray-50 transition-colors group">
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
                                             {new Date(exp.date).toLocaleDateString('id-ID')}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <div className="text-sm font-semibold text-gray-900">{exp.accountName}</div>
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800 mt-1">
+                                            <div className="text-sm font-bold text-gray-900">{exp.accountName}</div>
+                                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold border mt-1
+                                                ${exp.ledgerGroup === 'OPERATIONAL' ? 'bg-orange-50 text-orange-700 border-orange-200' :
+                                                    exp.ledgerGroup === 'MARKETING' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                        exp.ledgerGroup === 'HR' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                                                            'bg-gray-50 text-gray-700 border-gray-200' // ASSET & OTHERS
+                                                }`}>
                                                 {exp.ledgerGroup}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">
+                                        <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate font-medium">
                                             {exp.description || "-"}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-semibold text-red-600">
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-bold text-red-600">
                                             Rp {Number(exp.amount).toLocaleString("id-ID")}
                                         </td>
                                     </tr>
@@ -178,12 +185,10 @@ export default function CashWithdrawalsPage() {
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                                    <input
-                                        type="date"
-                                        required
-                                        value={formData.date}
-                                        onChange={(e) => setFormData({...formData, date: e.target.value})}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-bbc-primary"
+                                    <DatePicker
+                                        value={formData.date ? new Date(formData.date) : undefined}
+                                        onChange={d => setFormData({ ...formData, date: d ? format(d, 'yyyy-MM-dd') : '' })}
+                                        className="w-full block"
                                     />
                                 </div>
                                 <div>

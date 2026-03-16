@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { BookMarked, Plus, AlertCircle, Save, X, Trash2, RefreshCw } from "lucide-react";
+import DatePicker from "@/components/ui/DatePicker";
+import { format } from "date-fns";
 
 export default function JournalPage() {
     const [journals, setJournals] = useState<any[]>([]);
@@ -185,7 +187,11 @@ export default function JournalPage() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                                        <input type="date" required className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
+                                        <DatePicker
+                                            value={form.date ? new Date(form.date) : undefined}
+                                            onChange={d => setForm({ ...form, date: d ? format(d, 'yyyy-MM-dd') : '' })}
+                                            className="w-full block"
+                                        />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">Description / Narration</label>
@@ -267,50 +273,51 @@ export default function JournalPage() {
             )}
 
             {/* List */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[800px]">
                         <thead>
-                            <tr className="bg-gray-50 border-b border-gray-100 text-xs text-gray-500 uppercase tracking-wider font-semibold">
-                                <th className="px-6 py-4">Date</th>
-                                <th className="px-6 py-4">Ref / Note</th>
-                                <th className="px-6 py-4">Accounts</th>
-                                <th className="px-6 py-4 text-right">Debit</th>
-                                <th className="px-6 py-4 text-right">Credit</th>
+                            <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                <th className="px-6 py-4 font-bold">Date</th>
+                                <th className="px-6 py-4 font-bold">Ref / Note</th>
+                                <th className="px-6 py-4 font-bold">Accounts</th>
+                                <th className="px-6 py-4 font-bold text-right">Debit</th>
+                                <th className="px-6 py-4 font-bold text-right">Credit</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100 text-sm">
+                        <tbody className="divide-y divide-gray-100 text-sm bg-white">
                             {journals.map((j) => (
                                 <React.Fragment key={j.id}>
-                                    <tr className="bg-white/50 group hover:bg-gray-50/50 transition-colors">
-                                        <td className="px-6 py-4 align-top pt-4 font-medium text-gray-900 whitespace-nowrap" rowSpan={j.lines.length}>
+                                    <tr className="hover:bg-gray-50 transition-colors group">
+                                        <td className="px-6 py-4 align-top pt-4 font-bold text-gray-900 whitespace-nowrap" rowSpan={j.lines.length}>
                                             {new Date(j.date).toLocaleDateString("en-GB")}
                                         </td>
                                         <td className="px-6 py-4 align-top pt-4" rowSpan={j.lines.length}>
-                                            <p className="font-semibold text-gray-800 text-xs bg-gray-100 inline-block px-2 py-0.5 rounded mb-1">{j.referenceId}</p>
+                                            <p className="font-bold text-gray-700 text-xs bg-gray-100 border border-gray-200 inline-block px-2 py-0.5 rounded mb-1">{j.referenceId}</p>
                                             <p className="text-gray-600 max-w-xs">{j.description}</p>
                                         </td>
                                         <td className="px-6 py-2 pb-0 pt-4">
-                                            <span className="font-medium text-gray-800">{j.lines[0]?.coa.name}</span>
+                                            <span className="font-bold text-gray-900">{j.lines[0]?.coa.name}</span>
                                         </td>
-                                        <td className="px-6 py-2 pb-0 pt-4 text-right font-medium text-gray-900">{j.lines[0]?.debit > 0 ? formatRp(j.lines[0].debit) : ""}</td>
-                                        <td className="px-6 py-2 pb-0 pt-4 text-right font-medium text-gray-900">{j.lines[0]?.credit > 0 ? formatRp(j.lines[0].credit) : ""}</td>
+                                        <td className="px-6 py-2 pb-0 pt-4 text-right font-semibold text-gray-800">{j.lines[0]?.debit > 0 ? formatRp(j.lines[0].debit) : ""}</td>
+                                        <td className="px-6 py-2 pb-0 pt-4 text-right font-semibold text-gray-800">{j.lines[0]?.credit > 0 ? formatRp(j.lines[0].credit) : ""}</td>
                                     </tr>
                                     {j.lines.slice(1).map((line: any, idx: number) => (
-                                        <tr key={line.id} className="bg-white/50 group hover:bg-gray-50/50 transition-colors">
+                                        <tr key={line.id} className="hover:bg-gray-50 transition-colors group">
                                             <td className={`px-6 py-2 ${idx === j.lines.length - 2 ? 'pb-4' : ''}`}>
-                                                <span className={`${line.credit > 0 ? 'ml-4' : ''} font-medium text-gray-800`}>{line.coa.name}</span>
+                                                <span className={`${line.credit > 0 ? 'ml-4' : ''} font-bold text-gray-900`}>{line.coa.name}</span>
                                             </td>
-                                            <td className={`px-6 py-2 text-right font-medium text-gray-900 ${idx === j.lines.length - 2 ? 'pb-4' : ''}`}>{line.debit > 0 ? formatRp(line.debit) : ""}</td>
-                                            <td className={`px-6 py-2 text-right font-medium text-gray-900 ${idx === j.lines.length - 2 ? 'pb-4' : ''}`}>{line.credit > 0 ? formatRp(line.credit) : ""}</td>
+                                            <td className={`px-6 py-2 text-right font-semibold text-gray-800 ${idx === j.lines.length - 2 ? 'pb-4' : ''}`}>{line.debit > 0 ? formatRp(line.debit) : ""}</td>
+                                            <td className={`px-6 py-2 text-right font-semibold text-gray-800 ${idx === j.lines.length - 2 ? 'pb-4' : ''}`}>{line.credit > 0 ? formatRp(line.credit) : ""}</td>
                                         </tr>
                                     ))}
                                 </React.Fragment>
                             ))}
                             {!loading && journals.length === 0 && (
                                 <tr>
-                                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
-                                        No manual journals recorded.
+                                    <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                                        <p className="font-medium text-lg">No manual journals recorded.</p>
+                                        <p className="text-sm mt-1">Add an entry to see it here.</p>
                                     </td>
                                 </tr>
                             )}

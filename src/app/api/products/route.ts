@@ -50,7 +50,6 @@ export async function POST(request: Request) {
                             name: v.name,
                             sku: v.sku || null,
                             price: Number(v.price),
-                            stock: Number(v.stock) || 0,
                         }))
                     }
                 })

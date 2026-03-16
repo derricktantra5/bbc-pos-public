@@ -74,7 +74,7 @@ export default function MembersPage() {
         </button>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+      <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading members...</div>
                 ) : members.length === 0 ? (
@@ -87,29 +87,29 @@ export default function MembersPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
-                                    <th className="px-6 py-4 font-semibold">Name</th>
-                                    <th className="px-6 py-4 font-semibold">Phone Number</th>
-                                    <th className="px-6 py-4 font-semibold text-center">Cup Count</th>
-                                    <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
+                                <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                    <th className="px-6 py-4 font-bold">Name</th>
+                                    <th className="px-6 py-4 font-bold">Phone Number</th>
+                                    <th className="px-6 py-4 font-bold text-center">Cup Count</th>
+                                    <th className="px-6 py-4 text-center font-bold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200/50">
+                            <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredData.map((member) => (
-                                    <tr key={member.id} className="hover:bg-white/60 transition-colors">
-                                        <td className="px-6 py-4 font-medium text-gray-900">{member.name}</td>
-                                        <td className="px-6 py-4 text-gray-600">{member.phone}</td>
+                                    <tr key={member.id} className="hover:bg-gray-50 transition-colors group">
+                                        <td className="px-6 py-4 font-bold text-gray-900">{member.name}</td>
+                                        <td className="px-6 py-4 text-sm font-medium text-gray-600">{member.phone}</td>
                                         <td className="px-6 py-4 text-center">
-                                            <span className="inline-block px-3 py-1 bg-bbc-primary/10 text-bbc-primary font-bold rounded-full text-sm">
+                                            <span className="inline-block px-3 py-1 bg-bbc-primary/10 border border-bbc-primary/20 text-bbc-primary font-bold rounded-full text-xs">
                                                 {member.cupCount || 0} Cups
                                             </span>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="flex items-center justify-center gap-2">
-                                                <button onClick={() => { setSelected(member); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                            <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <button onClick={() => { setSelected(member); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors">
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
-                                                <button onClick={() => handleDelete(member.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                <button onClick={() => handleDelete(member.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors">
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
                                             </div>

@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { Scale, RefreshCw, AlertCircle, Download } from "lucide-react";
+import DatePicker from "@/components/ui/DatePicker";
+import { format } from "date-fns";
 
 export default function BalanceSheetPage() {
     const [data, setData] = useState<any>(null);
@@ -84,11 +86,10 @@ export default function BalanceSheetPage() {
                     <button onClick={handleExportCSV} className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg transition-colors font-semibold border border-green-200" title="Export CSV">
                         <Download className="w-4 h-4" /> CSV
                     </button>
-                    <input
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none font-medium text-gray-700 bg-gray-50 hover:bg-white transition-colors"
+                    <DatePicker 
+                        value={date ? new Date(date) : undefined} 
+                        onChange={(d) => setDate(d ? format(d, 'yyyy-MM-dd') : '')} 
+                        align="right" 
                     />
                     <button onClick={fetchData} className="p-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors" title="Refresh Data">
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />

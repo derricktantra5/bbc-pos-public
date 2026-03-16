@@ -1,19 +1,28 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import DateRangePicker, { DateRange } from "@/components/ui/DateRangePicker";
+
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { TrendingUp, RefreshCw, AlertCircle, Download } from "lucide-react";
 
 export default function IncomeStatementPage() {
     const [data, setData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [month, setMonth] = useState(new Date().toISOString().substring(0, 7)); // YYYY-MM
+    const [dateRange, setDateRange] = useState<DateRange>({
+        from: startOfMonth(new Date()),
+        to: endOfMonth(new Date())
+    }); // YYYY-MM
 
     const fetchData = async () => {
         setLoading(true);
         setError("");
         try {
-            const res = await fetch(`/api/finance/income-statement?month=${month}`);
+            const params = new URLSearchParams();
+            if (dateRange.from) params.set("from", dateRange.from.toISOString());
+            if (dateRange.to) params.set("to", dateRange.to.toISOString());
+            const res = await fetch(`/api/finance/income-statement?${params.toString()}`);
             if (!res.ok) throw new Error("Failed to fetch income statement");
             const json = await res.json();
             setData(json);
@@ -25,8 +34,10 @@ export default function IncomeStatementPage() {
     };
 
     useEffect(() => {
-        fetchData();
-    }, [month]);
+        if (dateRange.from && dateRange.to) {
+            fetchData();
+        }
+    }, [dateRange]);
 
     const formatRp = (amount: number | undefined) => {
         if (amount === undefined) return "Rp 0";
@@ -60,7 +71,7 @@ export default function IncomeStatementPage() {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.setAttribute("href", url);
-        link.setAttribute("download", `Income_Statement_${month}.csv`);
+        link.setAttribute("download", `Income_Statement_${format(dateRange.from || new Date(), "yyyy-MM")}.csv`);
         link.click();
     };
 
@@ -81,12 +92,7 @@ export default function IncomeStatementPage() {
                     <button onClick={handleExportCSV} className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg transition-colors font-semibold border border-green-200" title="Export CSV">
                         <Download className="w-4 h-4" /> CSV
                     </button>
-                    <input
-                        type="month"
-                        value={month}
-                        onChange={(e) => setMonth(e.target.value)}
-                        className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none font-medium text-gray-700 bg-gray-50 hover:bg-white transition-colors"
-                    />
+                    <DateRangePicker value={dateRange} onChange={setDateRange} align="right" />
                     <button onClick={fetchData} className="p-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors" title="Refresh Data">
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                     </button>

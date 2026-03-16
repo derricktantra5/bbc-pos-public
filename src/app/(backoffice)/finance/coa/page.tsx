@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, Download } from "lucide-react";
+import { Search, Download, Edit2, Trash2 } from "lucide-react";
 import { downloadCSV } from "@/lib/exportCsv";
 import CoaFormModal from "@/components/CoaFormModal";
 import { useAlert } from "@/components/ui/AlertContext";
@@ -97,64 +97,67 @@ export default function CoaPage() {
         </button>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+      <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading accounts...</div>
+          <div className="p-8 text-center text-gray-500 font-medium">Loading accounts...</div>
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
-                <th className="px-6 py-4 font-semibold">Code</th>
-                <th className="px-6 py-4 font-semibold">Account Name</th>
-                <th className="px-6 py-4 font-semibold">Group</th>
-                <th className="px-6 py-4 font-semibold">Status</th>
-                <th className="px-6 py-4 font-semibold text-right">Actions</th>
+              <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-4 font-bold">Code</th>
+                <th className="px-6 py-4 font-bold">Account Name</th>
+                <th className="px-6 py-4 font-bold">Group</th>
+                <th className="px-6 py-4 font-bold">Status</th>
+                <th className="px-6 py-4 font-bold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200/50">
+            <tbody className="divide-y divide-gray-100 bg-white">
               {filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
-                    No accounts found. Add one to get started.
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                    <p className="font-medium text-lg">No accounts found</p>
+                    <p className="text-sm mt-1">Add one to get started.</p>
                   </td>
                 </tr>
               ) : (
                 coaList.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/60 transition-colors">
-                    <td className="px-6 py-4 font-medium text-gray-800">{item.code}</td>
-                    <td className="px-6 py-4 text-gray-600">{item.name}</td>
+                  <tr key={item.id} className="hover:bg-gray-50 transition-colors group">
+                    <td className="px-6 py-4 font-bold text-gray-900">{item.code}</td>
+                    <td className="px-6 py-4 font-bold text-gray-900">{item.name}</td>
                     <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${LEDGER_COLORS[item.ledgerGroup] || "bg-gray-100 text-gray-800"}`}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-bold border ${item.ledgerGroup === 'OPERATIONAL' ? 'bg-blue-50 text-blue-700 border-blue-200' : item.ledgerGroup === 'HR' ? 'bg-orange-50 text-orange-700 border-orange-200' : item.ledgerGroup === 'MARKETING' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-teal-50 text-teal-700 border-teal-200'}`}>
                         {item.ledgerGroup}
                       </span>
                     </td>
                     <td className="px-6 py-4">
                       {item.isActive ? (
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-3 py-1 bg-green-50 text-green-700 border border-green-200 text-xs font-bold rounded-full">
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                        <span className="inline-flex items-center px-3 py-1 bg-gray-50 text-gray-700 border border-gray-200 text-xs font-bold rounded-full">
                           Inactive
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-right space-x-3">
-                      <button
-                        onClick={() => {
-                          setEditingItem(item);
-                          setIsModalOpen(true);
-                        }}
-                        className="text-bbc-primary hover:text-bbc-primary/80 font-medium"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(item.id, item.name)}
-                        className="text-red-600 hover:text-red-800 font-medium"
-                      >
-                        Delete
-                      </button>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => {
+                            setEditingItem(item);
+                            setIsModalOpen(true);
+                          }}
+                          className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(item.id, item.name)}
+                          className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

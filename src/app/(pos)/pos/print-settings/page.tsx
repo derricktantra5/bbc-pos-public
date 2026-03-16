@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
-import { ArrowLeft, Save, CheckCircle, Upload, Image as ImageIcon } from "lucide-react";
+import { Save, CheckCircle, Upload, Image as ImageIcon } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
+import PosPageHeader from "@/components/pos/PosPageHeader";
 
 export default function PrintSettingsPage() {
     const [settings, setSettings] = useState({
@@ -26,7 +26,7 @@ export default function PrintSettingsPage() {
         const stored = localStorage.getItem("bbc_print_settings");
         if (stored) {
             try {
-                setSettings({...settings, ...JSON.parse(stored)});
+                setSettings(prev => ({...prev, ...JSON.parse(stored)}));
             } catch (e) {
                 console.error("Failed to parse print settings");
             }
@@ -78,20 +78,24 @@ export default function PrintSettingsPage() {
     };
 
     return (
-        <div className="min-h-full bg-gray-50 flex items-start justify-center p-4 py-8">
-            <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl overflow-hidden">
-                <header className="bg-bbc-primary text-white p-6 flex flex-col items-center relative">
-                    <Link href="/pos" className="absolute left-6 top-6 p-2 rounded-full hover:bg-white/20 transition">
-                        <ArrowLeft className="w-6 h-6" />
-                    </Link>
-                    <h1 className="text-2xl font-bold font-open-sauce">Receipt Print Settings</h1>
-                    <p className="opacity-80 text-sm mt-1">Configure layout & behavior for this POS device</p>
-                </header>
+        <div className="flex flex-col h-full bg-gray-50">
+            <PosPageHeader
+                title="Receipt Print Settings"
+                subtitle="Configure layout & behavior for this POS device"
+                actions={
+                    saved ? (
+                        <span className="text-sm text-green-300 font-bold flex items-center gap-1">
+                            <CheckCircle className="w-4 h-4" /> Saved!
+                        </span>
+                    ) : undefined
+                }
+            />
 
-                <div className="p-6 flex flex-col lg:flex-row gap-8">
+            <div className="flex-1 overflow-y-auto p-6">
+                <div className="flex flex-col lg:flex-row gap-8 max-w-5xl mx-auto">
                     <form onSubmit={handleSave} className="flex-[2] space-y-6">
                         
-                        <div className="bg-gray-50 p-4 border border-gray-100 rounded-xl space-y-4">
+                        <div className="bg-white p-4 border border-gray-200 rounded-xl space-y-4 shadow-sm">
                             <h2 className="font-bold text-gray-900 border-b pb-2">Receipt Info</h2>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Store Name (Header)</label>
@@ -126,7 +130,7 @@ export default function PrintSettingsPage() {
                             </div>
                         </div>
 
-                        <div className="bg-gray-50 p-4 border border-gray-100 rounded-xl space-y-4">
+                        <div className="bg-white p-4 border border-gray-200 rounded-xl space-y-4 shadow-sm">
                             <h2 className="font-bold text-gray-900 border-b pb-2">Logo Settings</h2>
                             <div className="flex items-center gap-3">
                                 <input
@@ -171,10 +175,10 @@ export default function PrintSettingsPage() {
                             )}
                         </div>
 
-                        <div className="bg-gray-50 p-4 border border-gray-100 rounded-xl space-y-4">
+                        <div className="bg-white p-4 border border-gray-200 rounded-xl space-y-4 shadow-sm">
                             <h2 className="font-bold text-gray-900 border-b pb-2">Printing Behavior</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-white cursor-pointer hover:border-bbc-primary">
+                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50 cursor-pointer hover:border-bbc-primary">
                                     <input
                                         type="checkbox"
                                         name="autoPrintReceipt"
@@ -188,7 +192,7 @@ export default function PrintSettingsPage() {
                                     </div>
                                 </label>
 
-                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-white cursor-pointer hover:border-bbc-primary">
+                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50 cursor-pointer hover:border-bbc-primary">
                                     <input
                                         type="checkbox"
                                         name="printChecker"
@@ -202,7 +206,7 @@ export default function PrintSettingsPage() {
                                     </div>
                                 </label>
 
-                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-white cursor-pointer hover:border-bbc-primary">
+                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50 cursor-pointer hover:border-bbc-primary">
                                     <input
                                         type="checkbox"
                                         name="printSticker"
@@ -218,13 +222,10 @@ export default function PrintSettingsPage() {
                             </div>
                         </div>
 
-                        <div className="pt-4 flex items-center justify-between">
-                            <span className="text-sm text-green-600 font-bold flex items-center gap-1 opacity-0 transition-opacity" style={{ opacity: saved ? 1 : 0 }}>
-                                <CheckCircle className="w-5 h-5" /> Saved Globally
-                            </span>
+                        <div className="pt-2">
                             <button
                                 type="submit"
-                                className="px-8 py-3 bg-bbc-primary text-white rounded-xl font-bold hover:bg-bbc-primary/90 flex items-center gap-2 transition"
+                                className="w-full px-8 py-3 bg-bbc-primary text-white rounded-xl font-bold hover:bg-bbc-primary/90 flex items-center justify-center gap-2 transition shadow-md"
                             >
                                 <Save className="w-5 h-5" />
                                 Save Configuration
@@ -243,7 +244,7 @@ export default function PrintSettingsPage() {
                             
                             <hr className="border-t-2 border-dashed border-gray-800 my-4" />
                             <div className="text-left text-xs mb-2">
-                                <p>Date: {new Date().toLocaleDateString('id-ID')}</p>
+                                <p>Date: {new Date().toLocaleDateString("id-ID")}</p>
                                 <p>Order: #PREVIEW-001</p>
                             </div>
                             <hr className="border-t-2 border-dashed border-gray-800 my-4" />

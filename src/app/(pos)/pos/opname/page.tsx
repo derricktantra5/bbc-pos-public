@@ -1,19 +1,18 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, Save, ShieldAlert, CheckCircle } from "lucide-react";
-import Link from "next/link";
+import { Save, ShieldAlert, CheckCircle } from "lucide-react";
+import PosPageHeader from "@/components/pos/PosPageHeader";
 
 export default function StockOpnamePage() {
   const [locations, setLocations] = useState<any[]>([]);
-  const [items, setItems] = useState<any[]>([]); // To hold all items mapped with current stocks
+  const [items, setItems] = useState<any[]>([]);
   const [locationId, setLocationId] = useState("");
   
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  // Form state
   const [opnameData, setOpnameData] = useState<Record<string, number | "">>({});
 
   useEffect(() => {
@@ -28,7 +27,6 @@ export default function StockOpnamePage() {
     fetchLocations();
   }, []);
 
-  // When location changes, fetch stocks to build the checklist
   useEffect(() => {
     if (!locationId) {
       setItems([]);
@@ -36,30 +34,31 @@ export default function StockOpnamePage() {
       return;
     }
 
+    const controller = new AbortController();
+
     async function fetchStocksForLocation() {
       try {
-        // Here we ideally need an API that gets InventoryItems + Stocks for a specific location.
-        // Let's just fetch all inventory items and match. In a real scenario, an optimized endpoint is better.
-        // I will use /api/inventory.
-        const res = await fetch("/api/inventory");
+        const res = await fetch("/api/inventory", { signal: controller.signal });
         if (!res.ok) return;
         const allItems = await res.json();
-        setItems(allItems);
 
-        // Pre-fill opnameData with their current system stock for convenience, or leave empty.
-        // We will leave them empty so the user is forced to input.
+        // Deduplicate by id (safety net)
+        const unique = Array.from(new Map(allItems.map((i: any) => [i.id, i])).values()) as any[];
+        setItems(unique);
+
         const initialData: Record<string, number | ""> = {};
-        allItems.forEach((i: any) => {
-          initialData[i.id] = ""; // empty initially
+        unique.forEach((i: any) => {
+          initialData[i.id] = "";
         });
         setOpnameData(initialData);
 
-      } catch (err) {
-         console.error(err);
+      } catch (err: any) {
+        if (err.name !== "AbortError") console.error(err);
       }
     }
 
     fetchStocksForLocation();
+    return () => controller.abort();
   }, [locationId]);
 
   const handleInputChange = (itemId: string, val: string) => {
@@ -78,7 +77,6 @@ export default function StockOpnamePage() {
     try {
       if (!locationId) throw new Error("Silakan pilih lokasi terlebih dahulu.");
       
-      // Filter out items that were not filled
       const itemsToSubmit = Object.keys(opnameData)
         .filter(id => opnameData[id] !== "")
         .map(id => ({
@@ -103,7 +101,6 @@ export default function StockOpnamePage() {
       }
 
       setSuccess(true);
-      // Reset form
       const resetData: Record<string, ""> = {};
       items.forEach(i => resetData[i.id] = "");
       setOpnameData(resetData);
@@ -118,16 +115,11 @@ export default function StockOpnamePage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white w-full max-w-4xl mx-auto md:rounded-2xl md:my-6 md:h-[calc(100%-3rem)] md:border border-gray-200 relative shadow-xl overflow-hidden">
-      <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
-        <Link href="/pos" className="mr-4 p-1 hover:bg-white/20 rounded-full transition-colors">
-          <ArrowLeft className="w-6 h-6" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="font-bold text-lg leading-none">Stock Opname</h1>
-          <p className="text-xs opacity-80">Sinkronisasi Fisik & Sistem</p>
-        </div>
-      </header>
+    <div className="flex flex-col h-full">
+      <PosPageHeader
+        title="Stock Opname"
+        subtitle="Sinkronisasi Stok Fisik & Sistem"
+      />
 
       <div className="flex-1 overflow-y-auto p-4 bg-gray-50 flex flex-col">
         {error && <div className="bg-red-100 text-red-700 p-3 rounded-lg text-sm mb-4">{error}</div>}

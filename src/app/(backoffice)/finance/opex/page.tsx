@@ -5,6 +5,7 @@ import { downloadCSV } from "@/lib/exportCsv";
 import { Plus, Trash2, ReceiptText, Tags , Search, Download } from "lucide-react";
 import { format } from "date-fns";
 import { useAlert } from "@/components/ui/AlertContext";
+import DatePicker from "@/components/ui/DatePicker";
 
 export default function OpexPage() {
     const [expenses, setExpenses] = useState<any[]>([]);
@@ -105,7 +106,7 @@ export default function OpexPage() {
                 </button>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
                 {loading ? (
                     <div className="p-12 text-center text-gray-500">Loading expenses...</div>
                 ) : expenses.length === 0 ? (
@@ -117,27 +118,27 @@ export default function OpexPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse min-w-[800px]">
                             <thead>
-                                <tr className="bg-gray-50 border-b border-gray-100 text-sm text-gray-500 uppercase tracking-wider">
-                                    <th className="px-6 py-4 font-semibold">Date</th>
-                                    <th className="px-6 py-4 font-semibold">Ledger Group</th>
-                                    <th className="px-6 py-4 font-semibold">Account / Category</th>
-                                    <th className="px-6 py-4 font-semibold">Description</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Amount</th>
-                                    <th className="px-6 py-4 text-center font-semibold">Actions</th>
+                                <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                    <th className="px-6 py-4 font-bold">Date</th>
+                                    <th className="px-6 py-4 font-bold">Ledger Group</th>
+                                    <th className="px-6 py-4 font-bold">Account / Category</th>
+                                    <th className="px-6 py-4 font-bold">Description</th>
+                                    <th className="px-6 py-4 font-bold text-right">Amount</th>
+                                    <th className="px-6 py-4 text-center font-bold">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200/50">
+                            <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredData.map((expense) => (
-                                    <tr key={expense.id} className="hover:bg-white/60 transition-colors">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                    <tr key={expense.id} className="hover:bg-gray-50 transition-colors group">
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
                                             {format(new Date(expense.date), "dd MMM yyyy")}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold
-                                                ${expense.ledgerGroup === 'OPERATIONAL' ? 'bg-orange-100 text-orange-700' :
-                                                    expense.ledgerGroup === 'MARKETING' ? 'bg-blue-100 text-bbc-primary' :
-                                                        expense.ledgerGroup === 'HR' ? 'bg-purple-100 text-purple-700' :
-                                                            'bg-gray-100 text-gray-700' // ASSET
+                                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border
+                                                ${expense.ledgerGroup === 'OPERATIONAL' ? 'bg-orange-50 text-orange-700 border-orange-200' :
+                                                    expense.ledgerGroup === 'MARKETING' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                        expense.ledgerGroup === 'HR' ? 'bg-purple-50 text-purple-700 border-purple-200' :
+                                                            'bg-gray-50 text-gray-700 border-gray-200' // ASSET
                                                 }`}>
                                                 <Tags className="w-3 h-3" />
                                                 {expense.ledgerGroup}
@@ -146,16 +147,16 @@ export default function OpexPage() {
                                         <td className="px-6 py-4 font-bold text-gray-900">
                                             {expense.accountName}
                                         </td>
-                                        <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate" title={expense.description}>
+                                        <td className="px-6 py-4 text-sm text-gray-600 max-w-xs truncate font-medium" title={expense.description}>
                                             {expense.description || "-"}
                                         </td>
                                         <td className="px-6 py-4 text-right font-bold text-red-600 whitespace-nowrap">
                                             - Rp {expense.amount.toLocaleString("id-ID")}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="flex items-center justify-center">
-                                                <button onClick={() => handleDelete(expense.id, expense.accountName)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
-                                                    <Trash2 className="w-5 h-5" />
+                                            <div className="flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <button onClick={() => handleDelete(expense.id, expense.accountName)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors">
+                                                    <Trash2 className="w-4 h-4" />
                                                 </button>
                                             </div>
                                         </td>
@@ -177,12 +178,10 @@ export default function OpexPage() {
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                                <input
-                                    type="date"
-                                    required
-                                    className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-bbc-primary focus:outline-none transition-all"
-                                    value={form.date}
-                                    onChange={e => setForm({ ...form, date: e.target.value })}
+                                <DatePicker
+                                    value={form.date ? new Date(form.date) : undefined}
+                                    onChange={d => setForm({ ...form, date: d ? format(d, 'yyyy-MM-dd') : '' })}
+                                    className="w-full block"
                                 />
                             </div>
 

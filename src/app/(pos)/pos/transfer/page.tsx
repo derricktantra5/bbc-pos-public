@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, Save, Plus, Trash2, GitCompareArrows } from "lucide-react";
-import Link from "next/link";
+import { Save, Plus, Trash2, GitCompareArrows } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
+import PosPageHeader from "@/components/pos/PosPageHeader";
 
 export default function StockTransferPage() {
   const [locations, setLocations] = useState<any[]>([]);
@@ -16,7 +16,7 @@ export default function StockTransferPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"request" | "list">("list"); // toggle between view list & request
+  const [mode, setMode] = useState<"request" | "list">("list");
   const { showAlert, showConfirm } = useAlert();
 
   const fetchData = async () => {
@@ -37,9 +37,7 @@ export default function StockTransferPage() {
   useEffect(() => {
     fetchData();
     const storedLoc = localStorage.getItem("bbc_pos_location_id");
-    if (storedLoc) {
-      setToLocationId(storedLoc);
-    }
+    if (storedLoc) setToLocationId(storedLoc);
   }, []);
 
   const handleSmartFill = async () => {
@@ -66,14 +64,8 @@ export default function StockTransferPage() {
     }
   };
 
-  const handleAddItem = () => {
-    setItems([...items, { inventoryItemId: "", quantity: 1 }]);
-  };
-
-  const handleRemoveItem = (index: number) => {
-    setItems(items.filter((_, i) => i !== index));
-  };
-
+  const handleAddItem = () => setItems([...items, { inventoryItemId: "", quantity: 1 }]);
+  const handleRemoveItem = (index: number) => setItems(items.filter((_, i) => i !== index));
   const updateItem = (index: number, field: string, val: string | number) => {
     const newItems = [...items];
     newItems[index][field] = val;
@@ -142,27 +134,22 @@ export default function StockTransferPage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white w-full max-w-4xl mx-auto md:rounded-2xl md:my-6 md:h-[calc(100%-3rem)] md:border border-gray-200 relative shadow-xl overflow-hidden">
-      <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
-        <Link href="/pos" className="mr-4 p-1 hover:bg-white/20 rounded-full transition-colors">
-          <ArrowLeft className="w-6 h-6" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="font-bold text-lg leading-none">Stock Transfer</h1>
-          <p className="text-xs opacity-80">Device 1 Mobile Features</p>
-        </div>
-      </header>
+    <div className="flex flex-col h-full">
+      <PosPageHeader
+        title="Stock Transfer"
+        subtitle="Transfer Stock Between Locations"
+      />
 
       <div className="flex bg-gray-100 p-2 shrink-0">
         <button
           onClick={() => setMode("list")}
-          className={`flex-1 py-2 text-sm font-bold text-center rounded-lg transition-colors ${mode === 'list' ? 'bg-white shadow text-bbc-primary' : 'text-gray-500 hover:bg-gray-200'}`}
+          className={`flex-1 py-2 text-sm font-bold text-center rounded-lg transition-colors ${mode === "list" ? "bg-white shadow text-bbc-primary" : "text-gray-500 hover:bg-gray-200"}`}
         >
           Transfer List
         </button>
         <button
           onClick={() => setMode("request")}
-          className={`flex-1 py-2 text-sm font-bold text-center rounded-lg transition-colors ${mode === 'request' ? 'bg-white shadow text-bbc-primary' : 'text-gray-500 hover:bg-gray-200'}`}
+          className={`flex-1 py-2 text-sm font-bold text-center rounded-lg transition-colors ${mode === "request" ? "bg-white shadow text-bbc-primary" : "text-gray-500 hover:bg-gray-200"}`}
         >
           New Request
         </button>
@@ -235,7 +222,7 @@ export default function StockTransferPage() {
                       <p className="font-bold text-gray-800">{transfer.fromLocation?.name} → {transfer.toLocation?.name}</p>
                       <p className="text-xs text-gray-500 mt-1">{new Date(transfer.createdAt).toLocaleDateString("id-ID")} • {transfer.items.length} items</p>
                     </div>
-                    <span className={`text-xs px-2 py-1 rounded-full font-bold ${transfer.status === 'RECEIVED' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                    <span className={`text-xs px-2 py-1 rounded-full font-bold ${transfer.status === "RECEIVED" ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}`}>
                       {transfer.status}
                     </span>
                   </div>

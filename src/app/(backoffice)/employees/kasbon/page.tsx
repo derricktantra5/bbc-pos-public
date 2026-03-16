@@ -5,6 +5,7 @@ import { downloadCSV } from "@/lib/exportCsv";
 import { Plus, Edit2, Trash2, CheckCircle, HandCoins , Search, Download } from "lucide-react";
 import { format } from "date-fns";
 import { useAlert } from "@/components/ui/AlertContext";
+import DatePicker from "@/components/ui/DatePicker";
 
 export default function KasbonPage() {
     const [cashAdvances, setCashAdvances] = useState<any[]>([]);
@@ -107,7 +108,7 @@ export default function KasbonPage() {
                 </button>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
                 {loading ? (
                     <div className="p-12 text-center text-gray-500">Memuat data...</div>
                 ) : cashAdvances.length === 0 ? (
@@ -118,44 +119,44 @@ export default function KasbonPage() {
                 ) : (
                     <table className="w-full text-left border-collapse">
                         <thead>
-                            <tr className="bg-gray-50 border-b border-gray-100 text-sm text-gray-500 uppercase tracking-wider">
-                                <th className="px-6 py-4 font-semibold">Tanggal</th>
-                                <th className="px-6 py-4 font-semibold">Karyawan</th>
-                                <th className="px-6 py-4 font-semibold">Deskripsi</th>
-                                <th className="px-6 py-4 font-semibold text-right">Nominal</th>
-                                <th className="px-6 py-4 font-semibold text-center">Status</th>
-                                <th className="px-6 py-4 text-center font-semibold">Aksi</th>
+                            <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                <th className="px-6 py-4 font-bold">Tanggal</th>
+                                <th className="px-6 py-4 font-bold">Karyawan</th>
+                                <th className="px-6 py-4 font-bold">Deskripsi</th>
+                                <th className="px-6 py-4 font-bold text-right">Nominal</th>
+                                <th className="px-6 py-4 font-bold text-center">Status</th>
+                                <th className="px-6 py-4 text-center font-bold">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200/50">
+                        <tbody className="divide-y divide-gray-100 bg-white">
                             {filteredData.map((ca) => (
-                                <tr key={ca.id} className="hover:bg-white/60 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                <tr key={ca.id} className="hover:bg-gray-50 transition-colors group">
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
                                         {format(new Date(ca.date), "dd MMM yyyy")}
                                     </td>
-                                    <td className="px-6 py-4 font-medium text-gray-900">
+                                    <td className="px-6 py-4 font-bold text-gray-900">
                                         {ca.employee?.name}
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-gray-600">
+                                    <td className="px-6 py-4 text-sm font-medium text-gray-600">
                                         {ca.description || "-"}
                                     </td>
                                     <td className="px-6 py-4 text-right font-bold text-red-500 whitespace-nowrap">
                                         Rp {ca.amount.toLocaleString("id-ID")}
                                     </td>
                                     <td className="px-6 py-4 text-center">
-                                        <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold ${ca.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                                        <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold border ${ca.status === 'PAID' ? 'bg-green-50 text-green-700 border-green-200' : 'bg-orange-50 text-orange-700 border-orange-200'
                                             }`}>
                                             {ca.status}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4">
-                                        <div className="flex items-center justify-center gap-2">
+                                        <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                             {ca.status === 'UNPAID' && (
-                                                <button onClick={() => markAsPaid(ca.id)} title="Tandai Lunas" className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                                                <button onClick={() => markAsPaid(ca.id)} title="Tandai Lunas" className="p-2 text-green-600 hover:bg-gray-100 rounded-lg transition-colors">
                                                     <CheckCircle className="w-5 h-5" />
                                                 </button>
                                             )}
-                                            <button onClick={() => handleDelete(ca.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                                            <button onClick={() => handleDelete(ca.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors">
                                                 <Trash2 className="w-5 h-5" />
                                             </button>
                                         </div>
@@ -201,12 +202,10 @@ export default function KasbonPage() {
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
-                                <input
-                                    type="date"
-                                    required
-                                    className="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:outline-none"
-                                    value={form.date}
-                                    onChange={e => setForm({ ...form, date: e.target.value })}
+                                <DatePicker
+                                    value={form.date ? new Date(form.date) : undefined}
+                                    onChange={d => setForm({ ...form, date: d ? format(d, 'yyyy-MM-dd') : '' })}
+                                    className="w-full block"
                                 />
                             </div>
                             <div>

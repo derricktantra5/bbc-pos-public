@@ -168,53 +168,53 @@ export default function PromosPage() {
                 </button>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-gray-50 border-b border-gray-100 text-gray-600 text-sm">
-                            <th className="p-4 font-semibold">Name</th>
-                            <th className="p-4 font-semibold">Scope</th>
-                            <th className="p-4 font-semibold">Applies To</th>
-                            <th className="p-4 font-semibold">Type</th>
-                            <th className="p-4 font-semibold">Value</th>
-                            <th className="p-4 font-semibold">Status</th>
-                            <th className="p-4 font-semibold text-right">Actions</th>
+                        <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                            <th className="px-6 py-4 font-bold">Name</th>
+                            <th className="px-6 py-4 font-bold">Scope</th>
+                            <th className="px-6 py-4 font-bold">Applies To</th>
+                            <th className="px-6 py-4 font-bold text-center">Type</th>
+                            <th className="px-6 py-4 font-bold text-right">Value</th>
+                            <th className="px-6 py-4 font-bold text-center">Status</th>
+                            <th className="px-6 py-4 font-bold text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-gray-100 bg-white">
                         {promos.map((promo) => (
-                            <tr key={promo.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
-                                <td className="p-4">
-                                    <span className="font-semibold text-gray-900">{promo.name}</span>
+                            <tr key={promo.id} className="hover:bg-gray-50 transition-colors group">
+                                <td className="px-6 py-4">
+                                    <span className="font-bold text-gray-900">{promo.name}</span>
                                 </td>
-                                <td className="p-4">
-                                    <span className="text-sm bg-gray-100 px-2 py-1 rounded text-gray-600">{promo.scope}</span>
+                                <td className="px-6 py-4">
+                                    <span className="px-3 py-1 bg-bbc-secondary text-bbc-primary text-xs font-bold rounded-full border border-gray-200">{promo.scope}</span>
                                 </td>
-                                <td className="p-4">
-                                    <span className="text-xs text-gray-500 max-w-[200px] truncate block">{getTargetLabel(promo)}</span>
+                                <td className="px-6 py-4">
+                                    <span className="text-sm text-gray-500 max-w-[200px] truncate block font-medium">{getTargetLabel(promo)}</span>
                                 </td>
-                                <td className="p-4">
-                                    <span className="text-sm bg-blue-50 text-blue-600 px-2 py-1 rounded">{promo.type}</span>
+                                <td className="px-6 py-4 text-center">
+                                    <span className="px-3 py-1 bg-bbc-primary/10 text-bbc-primary text-xs font-bold rounded-full border border-bbc-primary/20">{promo.type}</span>
                                 </td>
-                                <td className="p-4 font-medium text-gray-800">
+                                <td className="px-6 py-4 font-semibold text-right text-gray-900">
                                     {promo.type === "PERCENTAGE" ? `${promo.value}%` : `Rp ${promo.value.toLocaleString("id-ID")}`}
                                 </td>
-                                <td className="p-4">
-                                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${promo.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                <td className="px-6 py-4 text-center">
+                                    <span className={`text-xs px-3 py-1 rounded-full font-bold border ${promo.isActive ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
                                         {promo.isActive ? 'Active' : 'Inactive'}
                                     </span>
                                 </td>
-                                <td className="p-4 text-right">
-                                    <div className="flex justify-end gap-2">
+                                <td className="px-6 py-4">
+                                    <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <button
                                             onClick={() => openModal(promo)}
-                                            className="p-1.5 text-gray-400 hover:text-bbc-primary hover:bg-blue-50 rounded transition-colors"
+                                            className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
                                         >
                                             <Edit className="w-4 h-4" />
                                         </button>
                                         <button
                                             onClick={() => handleDelete(promo.id)}
-                                            className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
+                                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -224,8 +224,9 @@ export default function PromosPage() {
                         ))}
                         {promos.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="p-8 text-center text-gray-500">
-                                    No promos found. Click &quot;Add Promo&quot; to create one.
+                                <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
+                                    <p className="font-medium text-lg">No promos found</p>
+                                    <p className="text-sm mt-1">Click &quot;Add Promo&quot; to create one.</p>
                                 </td>
                             </tr>
                         )}

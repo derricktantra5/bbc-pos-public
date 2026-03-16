@@ -5,6 +5,7 @@ import { downloadCSV } from "@/lib/exportCsv";
 import { format } from "date-fns";
 import { Plus, Printer, FileText , Search, Download } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
+import DateRangePicker from "@/components/ui/DateRangePicker";
 
 export default function PayrollPage() {
     const [payrolls, setPayrolls] = useState<any[]>([]);
@@ -155,7 +156,7 @@ export default function PayrollPage() {
                 </button>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
                 {loading ? (
                     <div className="p-12 text-center text-gray-500">Memuat data...</div>
                 ) : payrolls.length === 0 ? (
@@ -166,35 +167,35 @@ export default function PayrollPage() {
                 ) : (
                     <table className="w-full text-left border-collapse">
                         <thead>
-                            <tr className="bg-gray-50 border-b border-gray-100 text-sm text-gray-500 uppercase tracking-wider">
-                                <th className="px-6 py-4 font-semibold">Tanggal Gen.</th>
-                                <th className="px-6 py-4 font-semibold">Karyawan</th>
-                                <th className="px-6 py-4 font-semibold">Periode</th>
-                                <th className="px-6 py-4 font-semibold text-right">Potongan</th>
-                                <th className="px-6 py-4 font-semibold text-right">Gaji Bersih</th>
-                                <th className="px-6 py-4 text-center font-semibold">Aksi</th>
+                            <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                <th className="px-6 py-4 font-bold">Tanggal Gen.</th>
+                                <th className="px-6 py-4 font-bold">Karyawan</th>
+                                <th className="px-6 py-4 font-bold">Periode</th>
+                                <th className="px-6 py-4 font-bold text-right">Potongan</th>
+                                <th className="px-6 py-4 font-bold text-right">Gaji Bersih</th>
+                                <th className="px-6 py-4 text-center font-bold">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200/50">
+                        <tbody className="divide-y divide-gray-100 bg-white">
                             {filteredData.map((pr) => (
-                                <tr key={pr.id} className="hover:bg-white/60 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                <tr key={pr.id} className="hover:bg-gray-50 transition-colors group">
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
                                         {format(new Date(pr.date || pr.createdAt), "dd MMM yyyy")}
                                     </td>
-                                    <td className="px-6 py-4 font-medium text-gray-900">
+                                    <td className="px-6 py-4 font-bold text-gray-900">
                                         {pr.employee?.name}
                                     </td>
-                                    <td className="px-6 py-4 text-sm text-gray-500 whitespace-nowrap">
+                                    <td className="px-6 py-4 text-sm font-medium text-gray-600 whitespace-nowrap">
                                         {format(new Date(pr.periodStart), "dd/MM")} - {format(new Date(pr.periodEnd), "dd/MM/yy")}
                                     </td>
-                                    <td className="px-6 py-4 text-right text-sm text-red-500 whitespace-nowrap">
+                                    <td className="px-6 py-4 text-right text-sm font-semibold text-red-500 whitespace-nowrap">
                                         - {((pr.totalLateDeduction || 0) + (pr.totalCashAdvanceDeduction || 0)).toLocaleString("id-ID")}
                                     </td>
                                     <td className="px-6 py-4 text-right font-bold text-bbc-primary whitespace-nowrap">
                                         Rp {pr.netSalary.toLocaleString("id-ID")}
                                     </td>
                                     <td className="px-6 py-4">
-                                        <div className="flex items-center justify-center gap-2">
+                                        <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                             <button onClick={() => handlePrint(pr)} title="Cetak Slip PDF/Print" className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
                                                 <Printer className="w-4 h-4" /> Slip
                                             </button>
@@ -232,27 +233,23 @@ export default function PayrollPage() {
                                     ))}
                                 </select>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Mulai Periode</label>
-                                    <input
-                                        type="date"
-                                        required
-                                        className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50"
-                                        value={form.periodStart}
-                                        onChange={e => setForm({ ...form, periodStart: e.target.value })}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Akhir Periode</label>
-                                    <input
-                                        type="date"
-                                        required
-                                        className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50"
-                                        value={form.periodEnd}
-                                        onChange={e => setForm({ ...form, periodEnd: e.target.value })}
-                                    />
-                                </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Periode Payroll</label>
+                                <DateRangePicker
+                                    value={{
+                                        from: form.periodStart ? new Date(form.periodStart) : undefined,
+                                        to: form.periodEnd ? new Date(form.periodEnd) : undefined,
+                                    }}
+                                    onChange={(range) => {
+                                        setForm({
+                                            ...form,
+                                            periodStart: range.from ? format(range.from, 'yyyy-MM-dd') : '',
+                                            periodEnd: range.to ? format(range.to, 'yyyy-MM-dd') : ''
+                                        });
+                                    }}
+                                    align="left"
+                                    className="w-full block"
+                                />
                             </div>
                             <div className="flex gap-3 pt-6 mt-2 border-t border-gray-100">
                                 <button type="button" onClick={() => setIsOpen(false)} className="flex-1 py-3 px-4 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-white/60 transition-colors">

@@ -26,6 +26,10 @@ export async function POST(request: Request) {
             const transactionItemsData: any[] = [];
 
             // Pre-fetch all recipes for the products being bought to calculate COGS and Stock Deduction
+            
+            const stockDeductions: any[] = [];
+
+            // Pre-fetch all recipes for the products being bought to calculate COGS and Stock Deduction
             for (const item of items) {
                 const product = await tx.product.findUnique({
                     where: { id: item.productId },
@@ -49,11 +53,11 @@ export async function POST(request: Request) {
                 let basePrice = currentItemVariant ? currentItemVariant.price : product.basePrice;
                 if (paymentMethod === "GRABFOOD") {
                     basePrice = currentItemVariant 
-                        ? (currentItemVariant.grabPrice ?? (currentItemVariant.price * 1.2))
+                        ? (currentItemVariant.grabPrice ?? (currentItemVariant.price * 1.2)) 
                         : (product.grabPrice ?? (product.basePrice * 1.2));
                 } else if (paymentMethod === "GOFOOD") {
                     basePrice = currentItemVariant 
-                        ? (currentItemVariant.gojekPrice ?? (currentItemVariant.price * 1.2))
+                        ? (currentItemVariant.gojekPrice ?? (currentItemVariant.price * 1.2)) 
                         : (product.gojekPrice ?? (product.basePrice * 1.2));
                 }
 
@@ -63,6 +67,17 @@ export async function POST(request: Request) {
                         let delta = opt.priceDelta || 0;
                         if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta ?? (delta > 0 ? delta * 1.2 : 0);
                         if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta ?? (delta > 0 ? delta * 1.2 : 0);
+                        
+                        // Queue modifier stock deductions
+                        if (opt.inventoryItemId) {
+                            const modInvQty = opt.inventoryQty || 1;
+                            const modTotalQty = modInvQty * item.quantity;
+                            stockDeductions.push({
+                                inventoryItemId: opt.inventoryItemId,
+                                quantity: modTotalQty
+                            });
+                        }
+
                         return sum + delta;
                     }, 0);
                 }
@@ -85,47 +100,79 @@ export async function POST(request: Request) {
                 // Calculate COGS and Queue Stock Deductions based on BOM (Bill of Materials)
                 const activeRecipes = (currentItemVariant && currentItemVariant.recipes && currentItemVariant.recipes.length > 0) 
                     ? currentItemVariant.recipes 
-                    : product.recipes;
+                    : (product.recipes || []);
 
                 for (const recipeLine of activeRecipes) {
                     const requiredQtyPerCup = recipeLine.quantityNeeded;
                     const totalRequiredQty = requiredQtyPerCup * item.quantity;
                     const avgCost = recipeLine.inventoryItem.averageCost || 0;
 
-                    // Add to COGS
-                    totalCogs += totalRequiredQty * avgCost;
-
-                    // Deduct physical stock from the CAFE location
-                    // Note: We use updateMany as a safe way in case the specific stock row doesn't perfectly exist yet, 
-                    // though ideally all items should be seeded to all locations.
-                    await tx.stock.updateMany({
-                        where: {
-                            locationId: cafeLocation.id,
-                            inventoryItemId: recipeLine.inventoryItemId,
-                        },
-                        data: {
-                            quantity: {
-                                decrement: totalRequiredQty,
-                            },
-                        },
+                    stockDeductions.push({
+                        inventoryItemId: recipeLine.inventoryItemId,
+                        quantity: totalRequiredQty,
+                        avgCost
                     });
                 }
             }
 
+            // Group modifiers and recipes deductions to get correct COGS for modifiers too
+            const groupedDeductions: Record<string, { quantity: number; avgCost: number }> = {};
+            for (const ded of stockDeductions) {
+                if (!groupedDeductions[ded.inventoryItemId]) {
+                    const invItem = await tx.inventoryItem.findUnique({ where: { id: ded.inventoryItemId } });
+                    groupedDeductions[ded.inventoryItemId] = { quantity: 0, avgCost: invItem?.averageCost || 0 };
+                }
+                groupedDeductions[ded.inventoryItemId].quantity += ded.quantity;
+            }
+            
+            // Recalculate totalCogs cleanly from groupedDeductions!
+            totalCogs = 0;
+            for (const [invId, data] of Object.entries(groupedDeductions)) {
+                totalCogs += data.quantity * data.avgCost;
+            }
+
             // 3. Create the Transaction Record WITH Items
             const createdTransaction = await tx.transaction.create({
-                data: {
-                    totalGross: Number(totalGross),
-                    paymentMethod,
-                    cogsTotal: totalCogs,
-                    discountAmount: discountAmount ? Number(discountAmount) : 0,
-                    memberId: memberId || null,
-                    locationId: locationId,
-                    items: {
-                        create: transactionItemsData
-                    }
-                },
-            });
+                  data: {
+                      totalGross: Number(totalGross),
+                      paymentMethod,
+                      cogsTotal: totalCogs,
+                      discountAmount: discountAmount ? Number(discountAmount) : 0,
+                      memberId: memberId || null,
+                      locationId: locationId,
+                      items: {
+                          create: transactionItemsData
+                      }
+                  },
+              });
+
+              // Apply grouped stock deductions to Stock and StockLedger
+              for (const [invId, data] of Object.entries(groupedDeductions)) {
+                  // Decrement stock in location
+                  const currentStock = await tx.stock.findFirst({
+                      where: { locationId: cafeLocation.id, inventoryItemId: invId }
+                  });
+
+                  if (currentStock) {
+                      const updatedStock = await tx.stock.update({
+                          where: { id: currentStock.id },
+                          data: { quantity: { decrement: data.quantity } }
+                      });
+
+                      // Write Stock Ledger
+                      await tx.stockLedger.create({
+                          data: {
+                              inventoryItemId: invId,
+                              locationId: cafeLocation.id,
+                              transactionType: "SALE",
+                              referenceId: createdTransaction.id,
+                              quantityChange: -data.quantity,
+                              balance: updatedStock.quantity,
+                              costAtTime: data.avgCost
+                          }
+                      });
+                  }
+              }
 
             // 4. Update Member Cup Count (Smart Loyalty)
             if (memberId && totalCups > 0) {
@@ -170,17 +217,23 @@ export async function POST(request: Request) {
                 journalLines.push({ coaId: invCoa.id, debit: 0, credit: totalCogs });
             }
 
-            await tx.journalEntry.create({
-                data: {
-                    referenceId: createdTransaction.id,
-                    description: `POS Sale - ${createdTransaction.id.slice(-6)}`,
-                    lines: {
-                        create: journalLines
-                    }
-                }
-            });
+            const createdJournal = await tx.journalEntry.create({
+                  data: {
+                      referenceId: createdTransaction.id,
+                      description: `POS Sale - ${createdTransaction.id.slice(-6)}`,
+                      lines: {
+                          create: journalLines
+                      }
+                  }
+              });
 
-            return createdTransaction;
+              // Link to transaction
+              await tx.transaction.update({
+                  where: { id: createdTransaction.id },
+                  data: { journalEntryId: createdJournal.id }
+              });
+
+              return createdTransaction;
         });
 
         return NextResponse.json(transactionResult, { status: 201 });

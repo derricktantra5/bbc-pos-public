@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import ModifierFormModal from "@/components/ModifierFormModal";
-import { SlidersHorizontal , Search, Download } from "lucide-react";
+import { SlidersHorizontal , Search, Download, Edit2, Trash2 } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function ModifiersPage() {
@@ -90,24 +90,26 @@ export default function ModifiersPage() {
         </button>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+      <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading...</div>
+          <div className="p-8 text-center text-gray-500 font-medium">Loading modifiers...</div>
         ) : (
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
-                <th className="px-6 py-4 font-semibold">Modifier Group</th>
-                <th className="px-6 py-4 font-semibold">Options configured</th>
-                <th className="px-6 py-4 font-semibold">Price Impact</th>
-                <th className="px-6 py-4 font-semibold text-right">Actions</th>
+              <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-4 font-bold">Modifier Group</th>
+                <th className="px-6 py-4 font-bold">Options configured</th>
+                <th className="px-6 py-4 font-bold text-right">Price Impact</th>
+                <th className="px-6 py-4 font-bold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200/50">
+            <tbody className="divide-y divide-gray-100 bg-white">
               {filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-8 text-center text-gray-500">
-                    No modifiers found. Create some to add customization to products.
+                  <td colSpan={4} className="px-6 py-12 text-center text-gray-400">
+                    <SlidersHorizontal className="w-12 h-12 mb-4 opacity-50 mx-auto" />
+                    <p className="font-medium text-lg">No modifiers found</p>
+                    <p className="text-sm mt-1">Create some to add customization to products.</p>
                   </td>
                 </tr>
               ) : (
@@ -120,49 +122,51 @@ export default function ModifiersPage() {
                   }
 
                   return (
-                    <tr key={item.id} className="hover:bg-white/60 transition-colors">
-                      <td className="px-6 py-4 font-medium text-gray-800">
+                    <tr key={item.id} className="hover:bg-gray-50 transition-colors group">
+                      <td className="px-6 py-4 font-bold text-gray-900">
                         <div className="flex items-center gap-2">
-                            <SlidersHorizontal className="w-4 h-4 text-gray-400" />
+                            <SlidersHorizontal className="w-4 h-4 text-bbc-primary/60" />
                             {item.name}
                         </div>
                       </td>
                       <td className="px-6 py-4 text-gray-600">
                         <div className="flex flex-wrap gap-1">
                             {parsed.map((opt: string, i: number) => (
-                                <span key={i} className="px-2 py-0.5 bg-gray-100 border border-gray-200 rounded text-xs">
+                                <span key={i} className="px-2 py-0.5 bg-bbc-primary/5 border border-bbc-primary/10 text-bbc-primary rounded text-xs font-semibold">
                                     {opt}
                                 </span>
                             ))}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 text-right">
                         {(() => {
                             if (Array.isArray(item.options)) {
                                 const maxPrice = Math.max(0, ...item.options.map((o: any) => o.priceDelta || 0));
                                 if (maxPrice > 0) {
-                                    return <span className="text-green-600 font-medium">Up to + Rp {maxPrice.toLocaleString()}</span>;
+                                    return <span className="text-green-600 font-semibold">Up to + Rp {maxPrice.toLocaleString()}</span>;
                                 }
                             }
-                            return <span className="text-gray-400">Fixed</span>;
+                            return <span className="text-gray-400 font-medium">Fixed / Included</span>;
                         })()}
                       </td>
-                      <td className="px-6 py-4 text-right space-x-3">
-                        <button
-                          onClick={() => {
-                            setEditingItem(item);
-                            setIsModalOpen(true);
-                          }}
-                          className="text-bbc-primary hover:text-bbc-primary/80 font-medium"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item.id, item.name)}
-                          className="text-red-600 hover:text-red-800 font-medium"
-                        >
-                          Delete
-                        </button>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                                onClick={() => {
+                                setEditingItem(item);
+                                setIsModalOpen(true);
+                                }}
+                                className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
+                            >
+                                <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                                onClick={() => handleDelete(item.id, item.name)}
+                                className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </button>
+                        </div>
                       </td>
                     </tr>
                   )

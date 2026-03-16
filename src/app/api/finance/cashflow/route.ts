@@ -8,11 +8,16 @@ export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
         const monthParam = searchParams.get("month"); 
+        const fromParam = searchParams.get("from");
+        const toParam = searchParams.get("to");
 
         let startDate: Date;
         let endDate: Date;
 
-        if (monthParam) {
+        if (fromParam && toParam) {
+            startDate = new Date(fromParam);
+            endDate = new Date(toParam);
+        } else if (monthParam) {
             const [year, month] = monthParam.split("-").map(Number);
             const targetDate = new Date(year, month - 1, 1);
             startDate = startOfMonth(targetDate);

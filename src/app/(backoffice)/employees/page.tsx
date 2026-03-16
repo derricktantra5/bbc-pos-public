@@ -74,7 +74,7 @@ export default function EmployeesPage() {
         </button>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+      <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500 font-medium">Loading employees...</div>
                 ) : employees.length === 0 ? (
@@ -87,27 +87,27 @@ export default function EmployeesPage() {
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
-                                    <th className="px-6 py-4 font-semibold">Name</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Base Salary</th>
-                                    <th className="px-6 py-4 font-semibold text-right">Kasbon Balance</th>
-                                    <th className="px-6 py-4 text-center font-semibold text-gray-400">Actions</th>
+                                <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                                    <th className="px-6 py-4 font-bold">Name</th>
+                                    <th className="px-6 py-4 font-bold text-right">Base Salary</th>
+                                    <th className="px-6 py-4 font-bold text-right">Kasbon Balance</th>
+                                    <th className="px-6 py-4 text-center font-bold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200/50">
+                            <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredData.map((emp) => (
-                                    <tr key={emp.id} className="hover:bg-white/60 transition-colors">
-                                        <td className="px-6 py-4 font-medium text-gray-900">{emp.name}</td>
-                                        <td className="px-6 py-4 text-right font-medium text-gray-700">Rp {emp.baseSalary?.toLocaleString("id-ID") || 0}</td>
-                                        <td className="px-6 py-4 text-right font-medium text-orange-600">
+                                    <tr key={emp.id} className="hover:bg-gray-50 transition-colors group">
+                                        <td className="px-6 py-4 font-bold text-gray-900">{emp.name}</td>
+                                        <td className="px-6 py-4 text-right font-semibold text-gray-800">Rp {emp.baseSalary?.toLocaleString("id-ID") || 0}</td>
+                                        <td className="px-6 py-4 text-right font-bold text-orange-600">
                                             {emp.kasbonBal && emp.kasbonBal > 0 ? `Rp ${emp.kasbonBal.toLocaleString("id-ID")}` : "-"}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="flex items-center justify-center gap-2">
-                                                <button onClick={() => { setSelected(emp); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                            <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <button onClick={() => { setSelected(emp); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors">
                                                     <Edit2 className="w-4 h-4" />
                                                 </button>
-                                                <button onClick={() => handleDelete(emp.id)} className="p-2 text-gray-400 hover:text-red-500 transition-colors hover:bg-white rounded-lg shadow-sm border border-transparent hover:border-gray-200">
+                                                <button onClick={() => handleDelete(emp.id)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors">
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>
                                             </div>

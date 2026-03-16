@@ -54,3 +54,5 @@ To maintain consistency across all Phase 2 and Phase 3 features, strictly use th
 - **Checklist as Private To-Do List:** `docs/4_master_checklist.md` is strictly your internal roadmap and primary tracking mechanism. 
 - **The "Domino Effect" Rule:** Whenever you make a core update (UI form fields, database schema enhancements, master data definitions), it is your **MANDATORY RESPONSIBILITY** to immediately trace what other parts of the system are affected (POS Engine calculations, APIs, Ledger hookups, Report generators). 
 - **Proactive Emplacement:** If you identify affected downstream systems, immediately append them as new `- [ ]` operational tasks directly into `docs/4_master_checklist.md` without being prompted. Never leave hanging integrations.
+## 6. TEMPORARY SCRIPT HYGIENE (NEW)
+- **Delete Helper Scripts:** Whenever you create temporary Node.js (`.js`, `.jsx`), Python (`.py`), or bash shell scripts to patch files, perform string replacements, or debug issues across the workspace, you **MUST MUST MUST** delete those helper files immediately after they are executed and their job is done. Do not leave `.js` or `.sh` script clutter in the root directory.

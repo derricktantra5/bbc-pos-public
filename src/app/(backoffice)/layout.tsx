@@ -1,9 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, TrendingUp, TrendingDown, BadgeDollarSign, ReceiptText, Menu, X, BookMarked, Scale } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { 
+    Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, 
+    TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
+    ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store, 
+    ClipboardCheck, CreditCard, FileText, Building2, LineChart,
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart
+} from "lucide-react";
+
+const navGroups = [
+    {
+        title: "Main",
+        icon: LayoutDashboard,
+        items: [
+            { label: "Dashboard", href: "/", icon: Home },
+            { label: "Master Locations", href: "/locations", icon: MapPin },
+        ]
+    },
+    {
+        title: "Menu & Catalog",
+        icon: Utensils,
+        items: [
+            { label: "Products", href: "/products", icon: Package },
+            { label: "Categories", href: "/categories", icon: Layers },
+            { label: "Modifiers", href: "/modifiers", icon: SlidersHorizontal },
+            { label: "Promos", href: "/promos", icon: Tag },
+            { label: "Recipe Builder", href: "/recipes", icon: ChefHat },
+        ]
+    },
+    {
+        title: "Inventory & Supply",
+        icon: Box,
+        items: [
+            { label: "Inventory Items", href: "/inventory", icon: Warehouse },
+            { label: "Suppliers", href: "/suppliers", icon: Store },
+            { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Truck },
+        ]
+    },
+    {
+        title: "HR & Team",
+        icon: UsersRound,
+        items: [
+            { label: "Employees Master", href: "/employees", icon: Users },
+            { label: "Attendance Logs", href: "/employees/attendance", icon: ClipboardCheck },
+            { label: "Cash Advances", href: "/employees/kasbon", icon: CreditCard },
+            { label: "Payroll", href: "/employees/payroll", icon: FileText },
+        ]
+    },
+    {
+        title: "Finance & Accounting",
+        icon: Calculator,
+        items: [
+            { label: "Chart of Accounts", href: "/finance/coa", icon: Layers },
+            { label: "Manual Journal", href: "/finance/journal", icon: BookMarked },
+            { label: "OPEX Tracker", href: "/finance/opex", icon: ReceiptText },
+            { label: "Asset & Capital", href: "/finance/assets", icon: Building2 },
+        ]
+    },
+    {
+        title: "Reports & Analytics",
+        icon: BarChart3,
+        items: [
+            { label: "Sales Report", href: "/reports/sales", icon: LineChart },
+            { label: "Income Statement", href: "/finance/income-statement", icon: TrendingUp },
+            { label: "Cashflow", href: "/finance/cashflow", icon: TrendingDown },
+            { label: "Balance Sheet", href: "/finance/balance-sheet", icon: Scale },
+        ]
+    },
+    {
+        title: "Customer Retention",
+        icon: Heart,
+        items: [
+            { label: "Members", href: "/members", icon: Award },
+        ]
+    }
+];
 
 export default function BackofficeLayout({
     children,
@@ -11,6 +86,31 @@ export default function BackofficeLayout({
     children: React.ReactNode;
 }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+    const pathname = usePathname();
+
+    // Auto-open groups that contain the active path
+    useEffect(() => {
+        const newOpenGroups: Record<string, boolean> = { ...openGroups };
+        navGroups.forEach(group => {
+            const hasActiveItem = group.items.some(item => 
+                item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href)
+            );
+            if (hasActiveItem) {
+                newOpenGroups[group.title] = true;
+            } else if (newOpenGroups[group.title] === undefined) {
+                // By default, open Main, Menu, and Reports
+                if (group.title === "Main" || group.title === "Menu & Catalog" || group.title === "Reports & Analytics") {
+                    newOpenGroups[group.title] = true;
+                }
+            }
+        });
+        setOpenGroups(newOpenGroups);
+    }, [pathname]);
+
+    const toggleGroup = (title: string) => {
+        setOpenGroups(prev => ({ ...prev, [title]: !prev[title] }));
+    };
 
     return (
         <div className="flex h-screen bg-bbc-secondary bg-texture-light overflow-hidden">
@@ -30,112 +130,65 @@ export default function BackofficeLayout({
                 <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setIsSidebarOpen(false)} />
             )}
             
-            <aside className={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-bbc-primary bg-texture-dark text-white flex flex-col transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 overflow-y-auto max-h-screen`}>
-                <div className="p-4 border-b border-white/10 flex items-center justify-center py-6">
+            {/* Sidebar */}
+            <aside className={`fixed md:static inset-y-0 left-0 z-50 w-72 bg-[#1A1F2B] bg-texture-dark text-white flex flex-col transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'} md:translate-x-0 overflow-hidden`}>
+                <div className="p-4 border-b border-white/10 flex items-center justify-center py-6 shrink-0 bg-transparent">
                     <Image src="/assets/images/mascot_traced.png" alt="BBC Mascot" width={80} height={80} className="object-contain" priority />
                 </div>
-                <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                    {/* Menu items will go here */}
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <Home className="w-5 h-5 opacity-70" />
-                        <span>Dashboard</span>
-                    </Link>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/locations" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <MapPin className="w-5 h-5 opacity-70" />
-                        <span>Master Locations</span>
-                    </Link>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/products" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <Package className="w-5 h-5 opacity-70" />
-                        <span>Products</span>
-                    </Link>
-                    <div className="pl-12 flex flex-col space-y-1">
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/categories" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Categories
-                        </Link>
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/modifiers" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Modifiers
-                        </Link>
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/promos" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Promos
-                        </Link>
-                    </div>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/inventory" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <Warehouse className="w-5 h-5 opacity-70" />
-                        <span>Inventory Items</span>
-                    </Link>
-                    <div className="pl-12 flex flex-col space-y-1">
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/suppliers" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Suppliers
-                        </Link>
-                    </div>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/inventory/purchase-orders" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <Truck className="w-5 h-5 opacity-70" />
-                        <span>Purchase Orders</span>
-                    </Link>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/recipes" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <ChefHat className="w-5 h-5 opacity-70" />
-                        <span>Recipe Builder</span>
-                    </Link>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/employees" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <Users className="w-5 h-5 opacity-70" />
-                        <span>Employees</span>
-                    </Link>
-                    <div className="pl-12 flex flex-col space-y-1">
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/employees/attendance" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Attendance Logs
-                        </Link>
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/employees/kasbon" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Cash Advances
-                        </Link>
-                        <Link onClick={() => setIsSidebarOpen(false)} href="/employees/payroll" className="text-sm opacity-70 hover:opacity-100 hover:text-white transition-opacity py-1 block">
-                            - Payroll Generator
-                        </Link>
-                    </div>
-                    {/* Finance & Reports Group */}
-                    <div className="pt-2">
-                        <span className="text-xs font-semibold uppercase text-white/50 px-4">Finance & Reports</span>
-                        <div className="flex flex-col space-y-1 mt-1">
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/coa" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <BadgeDollarSign className="w-5 h-5 opacity-70" />
-                                <span>Chart of Accounts</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/journal" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <BookMarked className="w-5 h-5 opacity-70" />
-                                <span>Manual Journal</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/income-statement" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <TrendingUp className="w-5 h-5 opacity-70" />
-                                <span>Income Statement</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/cashflow" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <TrendingDown className="w-5 h-5 opacity-70" />
-                                <span>Cashflow</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/balance-sheet" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <Scale className="w-5 h-5 opacity-70" />
-                                <span>Balance Sheet</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/reports/sales" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <BadgeDollarSign className="w-5 h-5 opacity-70" />
-                                <span>Sales Report</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/opex" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <ReceiptText className="w-5 h-5 opacity-70" />
-                                <span>OPEX Tracker</span>
-                            </Link>
-                            <Link onClick={() => setIsSidebarOpen(false)} href="/finance/assets" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                                <BadgeDollarSign className="w-5 h-5 opacity-70" />
-                                <span>Asset & Capital</span>
-                            </Link>
+                
+                <nav className="flex-1 p-4 space-y-4 overflow-y-auto">
+                    {navGroups.map((group) => {
+                        const isOpen = openGroups[group.title];
+                        return (
+                            <div key={group.title} className="space-y-1">
+                                <button 
+                                    onClick={() => toggleGroup(group.title)}
+                                    className="w-full flex items-center justify-between px-2 py-2 text-[11px] font-bold uppercase tracking-wider text-white/50 hover:text-white/80 transition-colors"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <group.icon className="w-4 h-4" />
+                                        <span>{group.title}</span>
+                                    </div>
+                                    {isOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                                </button>
+                                
+                                <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
+                                    <div className="flex flex-col space-y-0.5 pt-1 border-l border-white/10 ml-4 pl-3">
+                                        {group.items.map((item) => {
+                                            const isActive = item.href === "/" ? pathname === "/" : pathname?.startsWith(item.href);
+                                            return (
+                                                <Link 
+                                                    key={item.href}
+                                                    onClick={() => setIsSidebarOpen(false)} 
+                                                    href={item.href} 
+                                                    className={`px-3 py-2 rounded-lg cursor-pointer transition-colors flex items-center gap-3 text-sm font-medium
+                                                        ${isActive 
+                                                            ? 'bg-bbc-primary text-white shadow-md font-bold border border-white/10' 
+                                                            : 'text-white/70 hover:bg-white/5 hover:text-white'
+                                                        }`}
+                                                >
+                                                    <item.icon className={`w-4 h-4 ${isActive ? 'opacity-100' : 'opacity-60'}`} />
+                                                    <span>{item.label}</span>
+                                                </Link>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </nav>
+                
+                <div className="p-4 border-t border-white/10 shrink-0 bg-transparent">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-bbc-primary flex items-center justify-center font-bold text-lg shadow-inner">
+                            A
+                        </div>
+                        <div>
+                            <p className="text-sm font-bold text-white">Admin User</p>
+                            <p className="text-xs text-white/50">Owner</p>
                         </div>
                     </div>
-                    <Link onClick={() => setIsSidebarOpen(false)} href="/members" className="px-4 py-2 hover:bg-white/10 rounded cursor-pointer transition-colors flex items-center gap-3">
-                        <Award className="w-5 h-5 opacity-70" />
-                        <span>Members</span>
-                    </Link>
-                </nav>
-                <div className="p-4 border-t border-white/10 text-sm opacity-50">
-                    Admin User
                 </div>
             </aside>
 

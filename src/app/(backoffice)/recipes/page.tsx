@@ -4,10 +4,18 @@ import React, { useEffect, useState } from "react";
 import { Plus, Trash2, ChefHat, Save } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
+interface ProductVariant {
+    id: string;
+    name: string;
+    sku?: string | null;
+    price: number;
+}
+
 interface Product {
     id: string;
     name: string;
     category?: { name: string, id: string } | string | null;
+    variants?: ProductVariant[];
 }
 
 interface InventoryItem {
@@ -28,6 +36,8 @@ interface RecipeDetail extends RecipeRow {
 
 export default function RecipesPage() {
     const [products, setProducts] = useState<Product[]>([]);
+    const [variants, setVariants] = useState<ProductVariant[]>([]);
+    const [selectedVariantId, setSelectedVariantId] = useState<string>("");
     const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
     const [selectedProductId, setSelectedProductId] = useState<string>("");
     const [rows, setRows] = useState<RecipeRow[]>([]);
@@ -40,11 +50,14 @@ export default function RecipesPage() {
         fetch("/api/inventory").then(r => r.json()).then(setInventoryItems);
     }, []);
 
-    const loadRecipe = async (productId: string) => {
+    const loadRecipe = async (productId: string, variantId?: string) => {
         if (!productId) { setRows([]); return; }
         setLoading(true);
         try {
-            const res = await fetch(`/api/recipes/${productId}`);
+            const url = variantId 
+                ? `/api/recipes/${productId}?variantId=${variantId}`
+                : `/api/recipes/${productId}`;
+            const res = await fetch(url);
             const data: RecipeDetail[] = await res.json();
             setRows(data.map(d => ({ inventoryItemId: d.inventoryItemId, quantityNeeded: d.quantityNeeded })));
         } catch { setRows([]); } finally { setLoading(false); }
@@ -53,7 +66,16 @@ export default function RecipesPage() {
     const handleProductChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const id = e.target.value;
         setSelectedProductId(id);
-        loadRecipe(id);
+        setSelectedVariantId(""); // Reset variant
+        setRows([]);
+        
+        if (id) {
+            const product = products.find(p => p.id === id);
+            setVariants(product?.variants || []);
+            loadRecipe(id); // load base recipe first
+        } else {
+            setVariants([]);
+        }
     };
 
     const addRow = () => {
@@ -80,10 +102,13 @@ export default function RecipesPage() {
         }
         setSaving(true);
         try {
-            const res = await fetch(`/api/recipes/${selectedProductId}`, {
+            const url = selectedVariantId
+                ? `/api/recipes/${selectedProductId}?variantId=${selectedVariantId}`
+                : `/api/recipes/${selectedProductId}`;
+            const res = await fetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ingredients: validRows }),
+                body: JSON.stringify({ ingredients: validRows, variantId: selectedVariantId || null }),
             });
             if (!res.ok) throw new Error("Failed");
             showAlert("Recipe saved successfully!", { type: "success" });
@@ -119,6 +144,28 @@ export default function RecipesPage() {
                     ))}
                 </select>
             </div>
+
+            {/* Ingredient Rows */}
+            {selectedProductId && variants.length > 0 && (
+                <div className="bg-white bg-texture-light rounded-xl shadow-md border border-gray-300 p-6">
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Select Variant (Optional)</label>
+                    <select 
+                        value={selectedVariantId} 
+                        onChange={(e) => {
+                            setSelectedVariantId(e.target.value);
+                            loadRecipe(selectedProductId, e.target.value);
+                        }} 
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                    >
+                        <option value="">— Base Recipe (No specific variant) —</option>
+                        {variants.map(v => (
+                            <option key={v.id} value={v.id}>
+                                {v.name} {v.sku ? `(${v.sku})` : ''} - ${v.price.toFixed(2)}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            )}
 
             {/* Ingredient Rows */}
             {selectedProductId && (

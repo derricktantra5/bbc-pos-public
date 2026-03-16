@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { Save, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
+import PosPageHeader from "@/components/pos/PosPageHeader";
 
 export default function BatchProductionPage() {
   const router = useRouter();
   const [locations, setLocations] = useState<any[]>([]);
-  const [items, setItems] = useState<any[]>([]); // ALL items
+  const [items, setItems] = useState<any[]>([]);
 
   const [locationId, setLocationId] = useState("");
   const [outputItemId, setOutputItemId] = useState("");
@@ -26,7 +26,7 @@ export default function BatchProductionPage() {
       try {
         const [locRes, itmRes] = await Promise.all([
           fetch("/api/locations"),
-          fetch("/api/inventory"), // Assuming this returns all items RAW and SEMI
+          fetch("/api/inventory"),
         ]);
         if (locRes.ok) setLocations(await locRes.json());
         if (itmRes.ok) setItems(await itmRes.json());
@@ -97,20 +97,15 @@ export default function BatchProductionPage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white w-full max-w-4xl mx-auto md:rounded-2xl md:my-6 md:h-[calc(100%-3rem)] md:border border-gray-200 relative shadow-xl overflow-hidden">
-      <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
-        <Link href="/pos" className="mr-4 p-1 hover:bg-white/20 rounded">
-          <ArrowLeft className="w-6 h-6" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="font-bold text-lg leading-none">Batch Production</h1>
-          <p className="text-xs opacity-80">Device 1 Mobile Features</p>
-        </div>
-      </header>
+    <div className="flex flex-col h-full">
+      <PosPageHeader
+        title="Batch Production"
+        subtitle="Record Production & Update Stock"
+      />
 
       <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-6">
         {error && (
-          <div className="bg-red-100 text-red-700 p-3 rounded-lg text-sm mb-4">
+          <div className="bg-red-100 text-red-700 p-3 rounded-lg text-sm">
             {error}
           </div>
         )}
@@ -232,9 +227,7 @@ export default function BatchProductionPage() {
           {isLoading ? (
             "Memproses..."
           ) : (
-            <>
-              <Save className="w-5 h-5 mr-2" /> Simpan Batch Production
-            </>
+            <><Save className="w-5 h-5 mr-2" /> Simpan Batch Production</>
           )}
         </button>
       </div>

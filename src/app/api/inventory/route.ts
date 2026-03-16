@@ -37,8 +37,14 @@ export async function POST(request: Request) {
         });
 
         return NextResponse.json(newItem, { status: 201 });
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error creating inventory item:", error);
+        if (error.code === 'P2002') {
+            return NextResponse.json(
+                { error: "Item with this name already exists" },
+                { status: 400 }
+            );
+        }
         return NextResponse.json({ error: "Failed to create item" }, { status: 500 });
     }
 }

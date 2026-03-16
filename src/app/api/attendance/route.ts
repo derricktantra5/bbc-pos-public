@@ -50,9 +50,28 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const fromParam = searchParams.get('from');
+    const toParam = searchParams.get('to');
+
+    let whereClause = {};
+
+    if (fromParam && toParam) {
+      const fromDate = new Date(fromParam);
+      const toDate = new Date(toParam);
+      toDate.setHours(23, 59, 59, 999);
+      whereClause = {
+        timestamp: {
+          gte: fromDate,
+          lte: toDate,
+        }
+      };
+    }
+
     const records = await prisma.attendance.findMany({
+      where: whereClause,
       include: {
         employee: true,
       },

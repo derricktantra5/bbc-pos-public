@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Camera, MapPin, CheckCircle, ArrowLeft, RefreshCw, Upload } from "lucide-react";
-import Link from "next/link";
+import { Camera, MapPin, CheckCircle, RefreshCw, Upload } from "lucide-react";
 import Image from "next/image";
+import PosPageHeader from "@/components/pos/PosPageHeader";
 
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -70,16 +70,11 @@ export default function AttendancePage() {
       if (streamRef.current && streamRef.current !== activeStream) {
         streamRef.current.getTracks().forEach(track => {
            track.stop();
-           console.log("[Camera] Stopped additional tracks from streamRef");
         });
       }
       if (stream) {
-        stream.getTracks().forEach(track => {
-            track.stop();
-            console.log("[Camera] Stopped additional tracks from state stream");
-        });
+        stream.getTracks().forEach(track => { track.stop(); });
       }
-      // Global fallback attempt
       navigator.mediaDevices.getUserMedia({ video: true }).then(s => {
          s.getTracks().forEach(t => t.stop());
       }).catch(() => {});
@@ -91,30 +86,6 @@ export default function AttendancePage() {
       videoRef.current.srcObject = stream;
     }
   }, [employee, stream, photo]);
-
-  const startCamera = async () => {
-    // Keep this if needed for manual retries
-    try {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      setStream(mediaStream);
-      streamRef.current = mediaStream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
-      }
-    } catch (err) {
-      console.error("Camera access denied", err);
-      setMsg({ text: "Akses kamera ditolak atau kamera tidak ditemukan.", type: "error" });
-    }
-  };
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-    }
-  };
 
   const capturePhoto = () => {
     if (videoRef.current && canvasRef.current) {
@@ -146,10 +117,9 @@ export default function AttendancePage() {
         setLocation({ lat, lng });
         setLoading(false);
 
-        // Calculate distance to Cafe purely for UI warning
         const CAFE_LAT = -6.29054877320715;
         const CAFE_LNG = 106.63303639560576;
-        const R = 6371e3; // meters
+        const R = 6371e3;
         const dLat = (CAFE_LAT - lat) * Math.PI / 180;
         const dLon = (CAFE_LNG - lng) * Math.PI / 180;
         const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
@@ -176,7 +146,7 @@ export default function AttendancePage() {
     if (emp) {
       setEmployee(emp);
       setMsg({ text: "", type: "" });
-      getLocation(); // Auto trigger location when logged in
+      getLocation();
     } else {
       setMsg({ text: "PIN tidak ditemukan", type: "error" });
     }
@@ -200,17 +170,14 @@ export default function AttendancePage() {
           type,
           latitude: location.lat,
           longitude: location.lng,
-          photoUrl: photo, // Usually you'd upload this to S3/Cloudinary first, but for MVP we store Base64
+          photoUrl: photo,
         }),
       });
 
-      if (!res.ok) {
-        throw new Error("Gagal merekam absensi");
-      }
+      if (!res.ok) throw new Error("Gagal merekam absensi");
 
       setMsg({ text: `Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, type: "success" });
       
-      // Reset after 3 seconds
       setTimeout(() => {
         setEmployee(null);
         setSelectedPin("");
@@ -226,18 +193,13 @@ export default function AttendancePage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 relative">
-      <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
-        <Link href="/pos" className="mr-4 p-1 hover:bg-white/20 rounded-full transition-colors">
-          <ArrowLeft className="w-6 h-6" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="font-bold text-lg leading-none">Kehadiran (Absensi)</h1>
-          <p className="text-xs opacity-80">Clock In / Clock Out</p>
-        </div>
-      </header>
+    <div className="flex flex-col h-full bg-gray-50">
+      <PosPageHeader
+        title="Kehadiran (Absensi)"
+        subtitle="Clock In / Clock Out Karyawan"
+      />
 
-      <div className="flex-1 overflow-y-auto p-4 md:p-8 flex items-center justify-center">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 flex items-center justify-center">
         <div className="w-full max-w-5xl flex flex-col gap-4">
           {msg.text && (
             <div className={`p-4 rounded-xl text-sm font-medium flex items-center shadow-sm w-full max-w-md mx-auto ${msg.type === "error" ? "bg-red-50 border border-red-200 text-red-700" : "bg-green-50 border border-green-200 text-green-700"}`}>
