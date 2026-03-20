@@ -14,6 +14,14 @@ export async function PUT(request: Request, { params }: { params: { id: string }
             );
         }
 
+        const VALID_TYPES = ["INGREDIENT", "SEMI_FINISHED", "SUPPLY"];
+        if (!VALID_TYPES.includes(type)) {
+            return NextResponse.json(
+                { error: `Invalid type. Must be one of: ${VALID_TYPES.join(", ")}` },
+                { status: 400 }
+            );
+        }
+
         const updatedItem = await prisma.inventoryItem.update({
             where: { id },
             data: {
@@ -21,7 +29,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
                 type,
                 unit,
                 averageCost: Number(averageCost) || 0,
-                fixedCogs: type === "DIRECT_SELL" ? Number(fixedCogs) || 0 : 0,
+                fixedCogs: 0,
                 minStock: Number(minStock) || 0,
             }
         });

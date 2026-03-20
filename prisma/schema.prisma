@@ -115,11 +115,11 @@ model Location {
 model InventoryItem {
   id            String @id @default(uuid())
   name          String @unique
-  type          String // "INGREDIENT", "SUPPLY", "DIRECT_SELL"
+  type          String // "INGREDIENT", "SEMI_FINISHED", "SUPPLY"
   unit          String // "gram", "ml", "pcs"
   minStock      Float  @default(0) @map("min_stock")
   averageCost   Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
-  fixedCogs     Float  @default(0) @map("fixed_cogs") // For DIRECT_SELL
+  fixedCogs     Float  @default(0) @map("fixed_cogs") // Legacy field, kept for compatibility
   defaultSource String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
 
   stocks          Stock[]

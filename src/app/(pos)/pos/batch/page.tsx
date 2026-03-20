@@ -37,7 +37,7 @@ export default function BatchProductionPage() {
     fetchData();
   }, []);
 
-  const rawItems = items.filter(i => i.type === "RAW");
+  const rawItems = items.filter(i => i.type === "INGREDIENT");
   const semiFinishedItems = items.filter(i => i.type === "SEMI_FINISHED");
 
   const handleAddInput = () => {

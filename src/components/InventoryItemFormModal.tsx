@@ -24,9 +24,9 @@ interface InventoryItemFormModalProps {
 
 const UNIT_OPTIONS = ["gram", "ml", "pcs", "liter", "kg"];
 const TYPE_OPTIONS = [
-    { value: "INGREDIENT", label: "INGREDIENT — Bahan Baku/Bahan Mentah" },
-    { value: "SUPPLY", label: "SUPPLY — Packaging/Perlengkapan" },
-    { value: "DIRECT_SELL", label: "DIRECT_SELL — Barang Jadi (RTD/RTE)" },
+    { value: "INGREDIENT", label: "INGREDIENT — Bahan Baku" },
+    { value: "SEMI_FINISHED", label: "SEMI_FINISHED — Barang Setengah Jadi" },
+    { value: "SUPPLY", label: "SUPPLY — Packaging / Perlengkapan" },
 ];
 
 export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initialData }: InventoryItemFormModalProps) {
@@ -121,12 +121,7 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
                             <input type="number" name="averageCost" value={formData.averageCost === 0 ? "" : formData.averageCost} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                         </div>
                     </div>
-                    {formData.type === "DIRECT_SELL" && (
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1">Fixed COGS (Rp) for Direct Sell</label>
-                            <input type="number" name="fixedCogs" value={formData.fixedCogs === 0 ? "" : formData.fixedCogs} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
-                        </div>
-                    )}
+
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Batas Minimum Stok (Alert)</label>
                         <input type="number" name="minStock" value={formData.minStock === 0 ? "" : formData.minStock} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" placeholder="Kosongkan jika tidak ada" />

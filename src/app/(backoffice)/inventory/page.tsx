@@ -54,9 +54,9 @@ export default function InventoryPage() {
     };
 
     const TYPE_COLORS: Record<string, string> = {
-        INGREDIENT: "bg-orange-100 text-orange-700",
-        SUPPLY: "bg-blue-100 text-bbc-primary",
-        DIRECT_SELL: "bg-green-100 text-green-700",
+        INGREDIENT: "bg-orange-50 text-orange-700 border-orange-200",
+        SEMI_FINISHED: "bg-purple-50 text-purple-700 border-purple-200",
+        SUPPLY: "bg-blue-50 text-bbc-primary border-blue-200",
     };
 
     return (
@@ -91,8 +91,8 @@ export default function InventoryPage() {
             >
                 <option value="ALL">All Types</option>
                 <option value="INGREDIENT">Ingredient</option>
+                <option value="SEMI_FINISHED">Semi-Finished</option>
                 <option value="SUPPLY">Supply</option>
-                <option value="DIRECT_SELL">Direct Sell</option>
             </select>
         </div>
         <button 
@@ -132,11 +132,7 @@ export default function InventoryPage() {
                                     <tr key={item.id} className="hover:bg-gray-50 transition-colors group">
                                         <td className="px-6 py-4 font-bold text-gray-900">{item.name}</td>
                                         <td className="px-6 py-4">
-                                            <span className={`px-3 py-1 text-xs font-bold rounded-full border ${
-                                                item.type === 'INGREDIENT' ? 'bg-orange-50 text-orange-700 border-orange-200' :
-                                                item.type === 'SUPPLY' ? 'bg-blue-50 text-bbc-primary border-blue-200' :
-                                                'bg-green-50 text-green-700 border-green-200'
-                                            }`}>
+                                            <span className={`px-3 py-1 text-xs font-bold rounded-full border ${TYPE_COLORS[item.type] ?? 'bg-gray-100 text-gray-600 border-gray-200'}`}>
                                                 {item.type}
                                             </span>
                                         </td>
@@ -144,7 +140,7 @@ export default function InventoryPage() {
                                         <td className="px-6 py-4 text-right text-gray-600 font-medium">{item.minStock}</td>
                                         <td className="px-6 py-4 text-right font-semibold text-gray-800">Rp {item.averageCost.toLocaleString("id-ID")}</td>
                                         <td className="px-6 py-4 text-right font-semibold text-gray-800">
-                                            {item.type === "DIRECT_SELL" && item.fixedCogs ? `Rp ${item.fixedCogs.toLocaleString("id-ID")}` : "-"}
+                                            -
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
