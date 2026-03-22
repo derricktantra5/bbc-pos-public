@@ -284,7 +284,7 @@ export default function RecipesPage() {
                             ) : rows.length === 0 ? (
                                 <div className="p-12 text-center text-gray-400">
                                     <p className="font-medium">No ingredients added yet</p>
-                                    <p className="text-xs mt-1">Click "Add Line" to begin mapping components.</p>
+                                    <p className="text-xs mt-1">Click &quot;Add Line&quot; to begin mapping components.</p>
                                 </div>
                             ) : (
                                 <div className="max-h-[400px] overflow-y-auto">
