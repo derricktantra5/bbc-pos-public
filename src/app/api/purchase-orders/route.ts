@@ -7,6 +7,7 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       include: {
         location: true,
+        supplier: true,
         items: {
           include: {
             inventoryItem: true,
@@ -25,7 +26,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { locationId, supplier, items } = body;
+    const { locationId, supplierId, items } = body;
 
     // Calculate total amount
     const totalAmount = items.reduce((sum: number, item: { quantity: number; unitPrice: number }) => sum + item.quantity * item.unitPrice, 0);
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     const po = await prisma.purchaseOrder.create({
       data: {
         locationId,
-        supplier,
+        supplierId,
         status: "PENDING",
         totalAmount,
         items: {

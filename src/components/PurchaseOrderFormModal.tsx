@@ -9,6 +9,7 @@ type PurchaseOrderFormModalProps = {
   onSuccess: () => void;
   locations: any[];
   inventoryItems: any[];
+  suppliers: any[];
 };
 
 export default function PurchaseOrderFormModal({
@@ -17,8 +18,9 @@ export default function PurchaseOrderFormModal({
   onSuccess,
   locations,
   inventoryItems,
+  suppliers,
 }: PurchaseOrderFormModalProps) {
-  const [supplier, setSupplier] = useState("");
+  const [supplierId, setSupplierId] = useState("");
   const [locationId, setLocationId] = useState("");
   
   const [items, setItems] = useState<any[]>([
@@ -63,7 +65,7 @@ export default function PurchaseOrderFormModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           locationId,
-          supplier,
+          supplierId,
           items: items.map(i => ({
             ...i,
             quantity: Number(i.quantity),
@@ -77,7 +79,7 @@ export default function PurchaseOrderFormModal({
         throw new Error(data.error || "Failed to create PO");
       }
 
-      setSupplier("");
+      setSupplierId("");
       setLocationId("");
       setItems([{ inventoryItemId: "", quantity: 1, unitPrice: 0 }]);
       onSuccess();
@@ -109,14 +111,19 @@ export default function PurchaseOrderFormModal({
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
               <label className="block text-sm font-medium mb-1">Supplier Name</label>
-              <input
-                type="text"
+              <select
                 required
-                value={supplier}
-                onChange={(e) => setSupplier(e.target.value)}
-                className="w-full border rounded-md px-3 py-2"
-                placeholder="e.g. Toko Makmur"
-              />
+                value={supplierId}
+                onChange={(e) => setSupplierId(e.target.value)}
+                className="w-full border rounded-md px-3 py-2 bg-white"
+              >
+                <option value="">Select Supplier...</option>
+                {suppliers.map((sup) => (
+                  <option key={sup.id} value={sup.id}>
+                    {sup.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Receive At Location</label>

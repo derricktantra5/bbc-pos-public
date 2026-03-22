@@ -11,6 +11,7 @@ export default function PurchaseOrdersPage() {
   const [pos, setPos] = useState<any[]>([]);
   const [locations, setLocations] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [receiveModalOpen, setReceiveModalOpen] = useState(false);
@@ -30,14 +31,16 @@ export default function PurchaseOrdersPage() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [posRes, locRes, invRes] = await Promise.all([
+      const [posRes, locRes, invRes, supRes] = await Promise.all([
         fetch("/api/purchase-orders"),
         fetch("/api/locations"), // Assuming we need this. I'll check if it exists, if not I'll create it.
         fetch("/api/inventory"),
+        fetch("/api/suppliers"),
       ]);
       if (posRes.ok) setPos(await posRes.json());
       if (locRes.ok) setLocations(await locRes.json());
       if (invRes.ok) setInventoryItems(await invRes.json());
+      if (supRes.ok) setSuppliers(await supRes.json());
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -119,7 +122,7 @@ export default function PurchaseOrdersPage() {
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{po.supplier}</div>
+                    <div className="text-sm text-gray-900">{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</div>
                     <div className="text-xs text-gray-500">{po.items?.length || 0} items</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -160,6 +163,7 @@ export default function PurchaseOrdersPage() {
         }}
         locations={locations}
         inventoryItems={inventoryItems}
+        suppliers={suppliers}
       />
     </div>
   );
