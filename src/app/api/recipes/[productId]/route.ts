@@ -67,3 +67,26 @@ export async function POST(
         return NextResponse.json({ error: "Failed to save recipe" }, { status: 500 });
     }
 }
+
+export async function DELETE(
+    request: Request,
+    { params }: { params: { productId: string } }
+) {
+    try {
+        const { productId } = params;
+        const { searchParams } = new URL(request.url);
+        const variantId = searchParams.get('variantId');
+
+        await prisma.recipeDetail.deleteMany({
+            where: {
+                productId,
+                variantId: variantId || null
+            }
+        });
+
+        return NextResponse.json({ message: "Recipe deleted successfully" });
+    } catch (error) {
+        console.error("Error deleting recipe:", error);
+        return NextResponse.json({ error: "Failed to delete recipe" }, { status: 500 });
+    }
+}

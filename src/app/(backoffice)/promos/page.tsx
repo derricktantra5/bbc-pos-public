@@ -205,7 +205,7 @@ export default function PromosPage() {
                                     </span>
                                 </td>
                                 <td className="px-6 py-4">
-                                    <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="flex justify-end gap-2 transition-opacity">
                                         <button
                                             onClick={() => openModal(promo)}
                                             className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
