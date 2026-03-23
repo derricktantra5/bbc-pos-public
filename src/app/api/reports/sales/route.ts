@@ -100,6 +100,7 @@ export async function GET(request: Request) {
             },
             overview: {
                 totalRevenue,
+                totalCollected: totalRevenue, // alias used by the UI
                 totalTransactions,
                 totalCups
             },

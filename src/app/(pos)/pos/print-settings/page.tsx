@@ -1,17 +1,24 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Save, CheckCircle, Upload, Image as ImageIcon } from "lucide-react";
+import { Save, CheckCircle, Upload, Image as ImageIcon, MapPin, Link2, Printer, Store, Smartphone } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import PosPageHeader from "@/components/pos/PosPageHeader";
 
 export default function PrintSettingsPage() {
     const [settings, setSettings] = useState({
+        // DB Settings (StoreSetting)
         storeName: "BBC Cafe",
-        address: "Jl. Example No. 123",
+        address: "",
+        phoneWa: "",
+        instagram: "",
+        website: "",
+        printerAddress: "",
+        logoUrl: "/icon-512x512.png",
+        
+        // Local Device Settings
         footerText: "Thank you for your visit!",
         showLogo: true,
-        logoUrl: "/icon-512x512.png",
         autoPrintReceipt: true,
         printChecker: false,
         printSticker: false,
@@ -19,18 +26,55 @@ export default function PrintSettingsPage() {
     
     const [saved, setSaved] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { showAlert } = useAlert();
 
     useEffect(() => {
-        const stored = localStorage.getItem("bbc_print_settings");
-        if (stored) {
+        const loadSettings = async () => {
+            // Load DB Settings
             try {
-                setSettings(prev => ({...prev, ...JSON.parse(stored)}));
-            } catch (e) {
-                console.error("Failed to parse print settings");
+                const res = await fetch("/api/settings");
+                if (res.ok) {
+                    const dbData = await res.json();
+                    if (dbData) {
+                        setSettings(prev => ({
+                            ...prev,
+                            storeName: dbData.storeName || prev.storeName,
+                            address: dbData.address || prev.address,
+                            phoneWa: dbData.phoneWa || prev.phoneWa,
+                            instagram: dbData.instagram || prev.instagram,
+                            website: dbData.website || prev.website,
+                            printerAddress: dbData.printerAddress || prev.printerAddress,
+                            logoUrl: dbData.logoUrl || prev.logoUrl,
+                        }));
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to load global store settings:", err);
             }
-        }
+
+            // Load Local Settings
+            const stored = localStorage.getItem("bbc_print_settings");
+            if (stored) {
+                try {
+                    const p = JSON.parse(stored);
+                    setSettings(prev => ({
+                        ...prev, 
+                        footerText: p.footerText ?? prev.footerText,
+                        showLogo: p.showLogo ?? prev.showLogo,
+                        autoPrintReceipt: p.autoPrintReceipt ?? prev.autoPrintReceipt,
+                        printChecker: p.printChecker ?? prev.printChecker,
+                        printSticker: p.printSticker ?? prev.printSticker
+                    }));
+                } catch (e) {
+                    console.error("Failed to parse local print settings");
+                }
+            }
+            setLoading(false);
+        };
+
+        loadSettings();
     }, []);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -42,12 +86,40 @@ export default function PrintSettingsPage() {
         }
     };
 
-    const handleSave = (e: React.FormEvent) => {
+    const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        localStorage.setItem("bbc_print_settings", JSON.stringify(settings));
+        
+        // Save Global Settings to DB
+        try {
+            await fetch("/api/settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    storeName: settings.storeName,
+                    address: settings.address,
+                    phoneWa: settings.phoneWa,
+                    instagram: settings.instagram,
+                    website: settings.website,
+                    printerAddress: settings.printerAddress,
+                    logoUrl: settings.logoUrl
+                })
+            });
+        } catch (e) {
+            console.error("Failed to save global settings:", e);
+        }
+
+        // Save Local Settings to localStorage
+        localStorage.setItem("bbc_print_settings", JSON.stringify({
+            footerText: settings.footerText,
+            showLogo: settings.showLogo,
+            autoPrintReceipt: settings.autoPrintReceipt,
+            printChecker: settings.printChecker,
+            printSticker: settings.printSticker
+        }));
+
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
-        showAlert("Print settings saved to device!", { type: "success" });
+        showAlert("Configuration saved successfully!", { type: "success" });
     };
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -77,189 +149,236 @@ export default function PrintSettingsPage() {
         }
     };
 
+    if (loading) {
+        return (
+            <div className="flex flex-col h-full bg-gray-50">
+                <PosPageHeader title="Receipt Print Settings" subtitle="Configure layout & behavior for this POS device" />
+                <div className="flex justify-center p-12"><span className="animate-spin w-8 h-8 border-4 border-gray-300 border-t-bbc-primary rounded-full" /></div>
+            </div>
+        )
+    }
+
     return (
         <div className="flex flex-col h-full bg-gray-50">
             <PosPageHeader
                 title="Receipt Print Settings"
-                subtitle="Configure layout & behavior for this POS device"
+                subtitle="Configure global store data & local printing behaviors"
                 actions={
                     saved ? (
-                        <span className="text-sm text-green-300 font-bold flex items-center gap-1">
-                            <CheckCircle className="w-4 h-4" /> Saved!
+                        <span className="text-sm text-green-300 font-bold flex items-center gap-1.5 px-3 py-1 bg-black/20 rounded-full border border-green-400/30">
+                            <CheckCircle className="w-4 h-4" /> Config Saved
                         </span>
                     ) : undefined
                 }
             />
 
-            <div className="flex-1 overflow-y-auto p-6">
-                <div className="flex flex-col lg:flex-row gap-8 max-w-5xl mx-auto">
+            <div className="flex-1 overflow-y-auto p-4 md:p-8">
+                <div className="flex flex-col lg:flex-row gap-8 w-full max-w-none">
                     <form onSubmit={handleSave} className="flex-[2] space-y-6">
                         
-                        <div className="bg-white p-4 border border-gray-200 rounded-xl space-y-4 shadow-sm">
-                            <h2 className="font-bold text-gray-900 border-b pb-2">Receipt Info</h2>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Store Name (Header)</label>
-                                <input
-                                    type="text"
-                                    name="storeName"
-                                    value={settings.storeName}
-                                    onChange={handleChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-bbc-primary focus:border-bbc-primary text-sm"
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Address / Contact</label>
-                                <textarea
-                                    name="address"
-                                    value={settings.address}
-                                    onChange={handleChange}
-                                    rows={2}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-bbc-primary focus:border-bbc-primary text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Footer Message</label>
-                                <textarea
-                                    name="footerText"
-                                    value={settings.footerText}
-                                    onChange={handleChange}
-                                    rows={2}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-bbc-primary focus:border-bbc-primary text-sm"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="bg-white p-4 border border-gray-200 rounded-xl space-y-4 shadow-sm">
-                            <h2 className="font-bold text-gray-900 border-b pb-2">Logo Settings</h2>
-                            <div className="flex items-center gap-3">
-                                <input
-                                    type="checkbox"
-                                    name="showLogo"
-                                    id="showLogo"
-                                    checked={settings.showLogo}
-                                    onChange={handleChange}
-                                    className="w-4 h-4 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
-                                />
-                                <label htmlFor="showLogo" className="text-sm font-bold text-gray-700 cursor-pointer">
-                                    Include Logo on Receipt
-                                </label>
-                            </div>
-                            {settings.showLogo && (
-                                <div className="pl-7">
-                                    <label className="block text-sm text-gray-500 mb-2">Upload a black & white logo for best thermal printing results.</label>
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-16 h-16 border rounded bg-white flex items-center justify-center overflow-hidden">
-                                            {settings.logoUrl ? 
-                                                <img src={settings.logoUrl} alt="Logo" className="w-full h-full object-contain p-1" /> :
-                                                <ImageIcon className="text-gray-300 w-8 h-8" />
-                                            }
-                                        </div>
-                                        <button 
-                                            type="button"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            disabled={uploading}
-                                            className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-100 transition flex items-center gap-2"
-                                        >
-                                            <Upload className="w-4 h-4" /> {uploading ? "Uploading..." : "Change Logo"}
-                                        </button>
-                                        <input 
-                                            type="file" 
-                                            accept="image/*" 
-                                            ref={fileInputRef}
-                                            onChange={handleFileUpload}
-                                            className="hidden"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="bg-white p-4 border border-gray-200 rounded-xl space-y-4 shadow-sm">
-                            <h2 className="font-bold text-gray-900 border-b pb-2">Printing Behavior</h2>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50 cursor-pointer hover:border-bbc-primary">
+                        <div className="bg-white p-5 md:p-8 border border-gray-200 rounded-3xl space-y-5 shadow-sm">
+                            <h2 className="font-black text-gray-900 border-b border-gray-100 pb-3 flex items-center gap-2">
+                                <Store className="w-5 h-5 text-bbc-primary" /> Store Information (Global)
+                            </h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <div className="col-span-1 md:col-span-2">
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">Store Name (Header)</label>
                                     <input
-                                        type="checkbox"
-                                        name="autoPrintReceipt"
-                                        checked={settings.autoPrintReceipt}
-                                        onChange={handleChange}
-                                        className="w-5 h-5 mt-0.5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
+                                        type="text" name="storeName" value={settings.storeName} onChange={handleChange} required
+                                        className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-bold outline-none transition-colors"
+                                    />
+                                </div>
+                                <div className="col-span-1 md:col-span-2">
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">Full Address</label>
+                                    <textarea
+                                        name="address" value={settings.address} onChange={handleChange} rows={2}
+                                        className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-medium outline-none transition-colors"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">WhatsApp / Phone</label>
+                                    <input
+                                        type="text" name="phoneWa" value={settings.phoneWa} onChange={handleChange}
+                                        className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-medium outline-none transition-colors"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-bold text-gray-700 mb-2 whitespace-nowrap">Instagram / Social Link</label>
+                                    <input
+                                        type="text" name="instagram" value={settings.instagram} onChange={handleChange}
+                                        placeholder="@bbccoffee"
+                                        className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-medium outline-none transition-colors"
+                                    />
+                                </div>
+                                <div className="col-span-1 md:col-span-2">
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">Footer Message (Local Config)</label>
+                                    <textarea
+                                        name="footerText" value={settings.footerText} onChange={handleChange} rows={2}
+                                        className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-medium outline-none transition-colors"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-5 md:p-6 border border-gray-200 rounded-3xl space-y-5 shadow-sm">
+                            <h2 className="font-black text-gray-900 border-b border-gray-100 pb-3 flex items-center gap-2">
+                                <Printer className="w-5 h-5 text-bbc-primary" /> Hardware & Logo Setting
+                            </h2>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Thermal IP Printer Address</label>
+                                <input
+                                    type="text" name="printerAddress" value={settings.printerAddress} onChange={handleChange}
+                                    placeholder="192.168.1.100 or Bluetooth MAC"
+                                    className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-mono font-bold outline-none transition-colors"
+                                />
+                                <p className="text-xs text-orange-600 font-bold bg-orange-50 border border-orange-100 rounded-lg p-2.5 mt-3 inline-block uppercase tracking-wider">Required for raw direct IP printing. Leave blank for web-print dialog.</p>
+                            </div>
+
+                            <div className="pt-4 border-t border-gray-100">
+                                <label className="flex items-center gap-3 p-4 border-2 border-gray-200 rounded-xl bg-gray-50/50 cursor-pointer hover:border-bbc-primary transition-colors mb-4">
+                                    <input
+                                        type="checkbox" name="showLogo" checked={settings.showLogo} onChange={handleChange}
+                                        className="w-5 h-5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary flex-shrink-0"
+                                    />
+                                    <span className="font-bold text-gray-800">Include Logo on Receipt Printout</span>
+                                </label>
+                                
+                                {settings.showLogo && (
+                                    <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100/50 border-dashed animate-in fade-in slide-in-from-top-2">
+                                        <p className="block text-sm text-gray-500 font-medium mb-3 pl-1">Upload a high-contrast monochrome image for perfect thermal rendering.</p>
+                                        <div className="flex items-center gap-5">
+                                            <div className="w-20 h-20 border-2 border-gray-200 rounded-xl bg-white flex items-center justify-center overflow-hidden shadow-sm">
+                                                {settings.logoUrl ? 
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img src={settings.logoUrl} alt="Logo" className="w-full h-full object-contain p-2 grayscale contrast-125" /> :
+                                                    <ImageIcon className="text-gray-300 w-8 h-8" />
+                                                }
+                                            </div>
+                                            <div className="flex-1">
+                                                <button 
+                                                    type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
+                                                    className="px-5 py-2.5 border-2 border-gray-200 bg-white rounded-xl text-sm font-bold hover:bg-gray-50 hover:border-bbc-primary hover:text-bbc-primary transition-all flex items-center gap-2 active:scale-95"
+                                                >
+                                                    <Upload className="w-4 h-4" /> {uploading ? "Uploading..." : "Change Logo"}
+                                                </button>
+                                                <input type="file" accept="image/*" ref={fileInputRef} onChange={handleFileUpload} className="hidden" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-5 md:p-6 border border-gray-200 rounded-3xl space-y-4 shadow-sm">
+                            <h2 className="font-black text-gray-900 border-b border-gray-100 pb-3">Local Device Behaviors</h2>
+                            <div className="grid grid-cols-1 gap-3">
+                                <label className="flex items-start gap-4 p-4 border-2 border-gray-200 rounded-xl bg-gray-50/50 cursor-pointer hover:border-bbc-primary transition-colors">
+                                    <input
+                                        type="checkbox" name="autoPrintReceipt" checked={settings.autoPrintReceipt} onChange={handleChange}
+                                        className="w-5 h-5 mt-0.5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary flex-shrink-0"
                                     />
                                     <div>
                                         <span className="block font-bold text-gray-900 text-sm">Post-Transaction Print</span>
-                                        <span className="block text-xs text-gray-500">Auto-print customer receipt when order succeeds.</span>
+                                        <span className="block text-xs font-medium text-gray-500 mt-0.5">Auto-print customer receipt when order succeeds without prompting.</span>
                                     </div>
                                 </label>
 
-                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50 cursor-pointer hover:border-bbc-primary">
+                                <label className="flex items-start gap-4 p-4 border-2 border-gray-200 rounded-xl bg-gray-50/50 cursor-pointer hover:border-bbc-primary transition-colors">
                                     <input
-                                        type="checkbox"
-                                        name="printChecker"
-                                        checked={settings.printChecker}
-                                        onChange={handleChange}
-                                        className="w-5 h-5 mt-0.5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
+                                        type="checkbox" name="printChecker" checked={settings.printChecker} onChange={handleChange}
+                                        className="w-5 h-5 mt-0.5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary flex-shrink-0"
                                     />
                                     <div>
                                         <span className="block font-bold text-gray-900 text-sm">Kitchen Checker</span>
-                                        <span className="block text-xs text-gray-500">Print a secondary docket for bar/kitchen.</span>
+                                        <span className="block text-xs font-medium text-gray-500 mt-0.5">Print a secondary docket for bar/kitchen fulfillment.</span>
                                     </div>
                                 </label>
 
-                                <label className="flex items-start gap-3 p-3 border rounded-lg bg-gray-50 cursor-pointer hover:border-bbc-primary">
+                                <label className="flex items-start gap-4 p-4 border-2 border-gray-200 rounded-xl bg-gray-50/50 cursor-pointer hover:border-bbc-primary transition-colors">
                                     <input
-                                        type="checkbox"
-                                        name="printSticker"
-                                        checked={settings.printSticker}
-                                        onChange={handleChange}
-                                        className="w-5 h-5 mt-0.5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
+                                        type="checkbox" name="printSticker" checked={settings.printSticker} onChange={handleChange}
+                                        className="w-5 h-5 mt-0.5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary flex-shrink-0"
                                     />
                                     <div>
                                         <span className="block font-bold text-gray-900 text-sm">Cup Stickers</span>
-                                        <span className="block text-xs text-gray-500">Print label stickers per item (if compatible printer).</span>
+                                        <span className="block text-xs font-medium text-gray-500 mt-0.5">Generate and print label stickers per item (requires compatible ESC/POS sticker mode).</span>
                                     </div>
                                 </label>
                             </div>
                         </div>
 
-                        <div className="pt-2">
+                        {/* Spacer for fixed floating button */}
+                        <div className="h-10"></div>
+                        
+                        <div className="fixed bottom-0 left-0 lg:left-0 right-0 p-4 border-t border-gray-200 bg-white/80 backdrop-blur-md shadow-[0_-10px_30px_rgba(0,0,0,0.05)] z-20 md:static md:bg-transparent md:border-t-0 md:p-0 md:shadow-none">
                             <button
                                 type="submit"
-                                className="w-full px-8 py-3 bg-bbc-primary text-white rounded-xl font-bold hover:bg-bbc-primary/90 flex items-center justify-center gap-2 transition shadow-md"
+                                className="w-full px-8 py-4 bg-black text-white rounded-xl font-bold hover:bg-gray-800 flex items-center justify-center gap-2 transition-all shadow-lg active:scale-95 text-lg max-w-4xl mx-auto"
                             >
-                                <Save className="w-5 h-5" />
-                                Save Configuration
+                                <Save className="w-6 h-6" /> Save Print Configurations
                             </button>
                         </div>
                     </form>
 
                     <div className="flex-1 flex flex-col items-center">
-                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Thermal Preview</p>
-                        <div className="bg-white border-x border-b border-t-4 border-t-gray-300 shadow-lg w-full max-w-[300px] p-6 font-mono text-center flex flex-col text-sm leading-relaxed text-black selection:bg-gray-200">
-                            {settings.showLogo && (
-                                <img src={settings.logoUrl || "/icon-512x512.png"} alt="Logo" className="w-16 h-16 mx-auto grayscale mb-4 object-contain brightness-0 contrast-125 mix-blend-multiply" />
-                            )}
-                            <h2 className="font-bold text-lg tracking-wide uppercase leading-tight">{settings.storeName}</h2>
-                            <p className="whitespace-pre-line mb-6 text-xs text-gray-600">{settings.address}</p>
+                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Receipt Preview</p>
+                        <div className="bg-white border-x border-b border-t-8 border-t-bbc-primary shadow-xl w-full max-w-[320px] p-6 lg:p-8 font-mono text-center flex flex-col leading-relaxed text-gray-900 selection:bg-gray-200 relative mb-12 transform hover:scale-105 transition-transform duration-300">
                             
-                            <hr className="border-t-2 border-dashed border-gray-800 my-4" />
-                            <div className="text-left text-xs mb-2">
-                                <p>Date: {new Date().toLocaleDateString("id-ID")}</p>
-                                <p>Order: #PREVIEW-001</p>
-                            </div>
-                            <hr className="border-t-2 border-dashed border-gray-800 my-4" />
+                            {/* Zig-zag bottom edge effect using CSS */}
+                            <div className="absolute -bottom-2 left-0 w-full h-4 bg-[length:16px_16px] bg-[linear-gradient(-45deg,transparent_75%,white_75%),linear-gradient(45deg,transparent_75%,white_75%)] drop-shadow-[0_4px_2px_rgba(0,0,0,0.05)]"></div>
 
-                            <div className="flex justify-between w-full font-bold"><span>Americano</span><span>20.000</span></div>
-                            <div className="text-left text-xs text-gray-500 pl-2">- Less Sugar</div>
+                            {settings.showLogo && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={settings.logoUrl || "/icon-512x512.png"} alt="Logo" className="w-20 h-20 mx-auto grayscale mb-5 object-contain brightness-0 contrast-125 mix-blend-multiply opacity-90" />
+                            )}
+                            <h2 className="font-black text-xl tracking-wide uppercase leading-tight mb-2 text-black">{settings.storeName || "STORE NAME"}</h2>
+                            <p className="whitespace-pre-line text-[11px] text-gray-600 font-bold px-4 leading-snug">{settings.address || "123 Street Name, City, Country"}</p>
                             
-                            <div className="flex justify-between w-full font-bold mt-2"><span>Croissant</span><span>15.000</span></div>
+                            {settings.phoneWa && <p className="text-[11px] mt-2 font-bold text-gray-600">Tel: {settings.phoneWa}</p>}
                             
-                            <hr className="border-t border-gray-800 my-4" />
-                            <div className="flex justify-between w-full font-bold text-base"><span>TOTAL</span><span>35.000</span></div>
-                            <hr className="border-t border-gray-800 my-4" />
+                            <hr className="border-t-2 border-dashed border-gray-400 my-5" />
+                            <div className="text-left text-[11px] mb-2 font-bold flex justify-between">
+                                <div>
+                                    <p>22/03/24 14:30</p>
+                                    <p>Trx: <span className="text-black">#INV-123456</span></p>
+                                    <p>Kasir: BBC Admin</p>
+                                </div>
+                                <div className="text-right">
+                                    <p>Pelanggan:</p>
+                                    <p className="text-black">WALK-IN</p>
+                                </div>
+                            </div>
+                            <hr className="border-t-2 border-dashed border-gray-400 my-5" />
+
+                            <div className="flex justify-between w-full font-black text-sm mb-1 text-black"><span>Mochaccino Ice</span><span>38.000</span></div>
+                            <div className="text-left text-[11px] text-gray-600 font-bold pl-2 flex justify-between"><span>- Less Sugar</span><span></span></div>
+                            <div className="text-left text-[11px] text-gray-600 font-bold pl-2 flex justify-between"><span>- Oat Milk</span><span>+10.000</span></div>
                             
-                            <p className="whitespace-pre-line mt-4 italic text-xs tracking-tight">{settings.footerText}</p>
-                            <p className="text-[10px] mt-2 text-gray-400">Powered by BBC POS</p>
+                            <div className="flex justify-between w-full font-black text-sm mt-3 mb-1 text-black"><span>Butter Croissant</span><span>25.000</span></div>
+                            
+                            <hr className="border-t border-gray-800 my-5" />
+                            <div className="flex justify-between w-full font-bold text-sm mb-1 text-gray-600"><span>Subtotal</span><span>73.000</span></div>
+                            <div className="flex justify-between w-full font-bold text-sm mb-2 text-gray-600"><span>Tax (10%)</span><span>7.300</span></div>
+                            
+                            <div className="flex justify-between w-full font-black text-lg text-black bg-gray-100 p-2 -mx-2 mb-2"><span>TOTAL</span><span>80.300</span></div>
+                            <div className="flex justify-between w-full font-bold text-sm text-gray-600"><span>CASH</span><span>100.000</span></div>
+                            <div className="flex justify-between w-full font-bold text-sm text-gray-600"><span>CHANGE</span><span>19.700</span></div>
+                            
+                            <hr className="border-t border-gray-800 my-5" />
+                            <p className="whitespace-pre-line mt-2 text-[11px] font-bold tracking-tight text-gray-700 leading-snug">{settings.footerText}</p>
+                            
+                            {(settings.instagram || settings.website) && (
+                                <div className="mt-3 text-[11px] font-bold text-gray-500">
+                                    {settings.instagram && <p>{settings.instagram}</p>}
+                                    {settings.website && <p>{settings.website}</p>}
+                                </div>
+                            )}
+
+                            {/* Barcode mock */}
+                            <div className="mt-5 h-12 w-3/4 mx-auto opacity-70 border-x-4 border-black" style={{backgroundImage: "repeating-linear-gradient(to right, transparent, transparent 1px, black 1px, black 3px, transparent 3px, transparent 4px, black 4px, black 6px)", backgroundSize: "100% 100%"}}></div>
+                            <p className="text-[9px] font-bold mt-1 tracking-widest text-black/60">1234567890123</p>
+
+                            <p className="text-[9px] mt-6 text-gray-400 font-bold uppercase tracking-widest mb-2">Powered by BBC POS</p>
                         </div>
                     </div>
                 </div>

@@ -154,7 +154,7 @@ export default function OpexPage() {
                                             - Rp {expense.amount.toLocaleString("id-ID")}
                                         </td>
                                         <td className="px-6 py-4">
-                                            <div className="flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex items-center justify-center transition-opacity">
                                                 <button onClick={() => handleDelete(expense.id, expense.accountName)} className="p-2 text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-lg transition-colors">
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>

@@ -2,47 +2,29 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkAndAlertLowStock } from "@/lib/stockAlert";
 
+// PUT /api/inventory/transfers/[id] — Receive (finalize) a transfer
+// NOTE: Source stock is already deducted when the transfer is created (POST /api/inventory/transfers).
+// This endpoint ONLY increments the destination stock and marks the transfer RECEIVED.
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
     const { id } = params;
-    const body = await request.json();
-    const { status } = body;
-
-    if (status !== "RECEIVED") {
-      return NextResponse.json({ error: "Only RECEIVED status is supported for now" }, { status: 400 });
-    }
 
     const result = await prisma.$transaction(async (tx) => {
       const transfer = await tx.stockTransfer.findUnique({
         where: { id },
-        include: { items: true }
+        include: {
+          items: {
+            include: { inventoryItem: true }
+          }
+        }
       });
 
       if (!transfer) throw new Error("Transfer not found");
       if (transfer.status === "RECEIVED") throw new Error("Transfer is already received.");
+      if (transfer.status === "PENDING") throw new Error("Transfer has not been dispatched yet.");
 
-      // For each item, deduct from source, add to destination
+      // For each item, increment the destination stock only (source already deducted on create)
       for (const item of transfer.items) {
-        // 1. Deduct from fromLocation
-        const fromStock = await tx.stock.findUnique({
-          where: {
-            locationId_inventoryItemId: {
-              locationId: transfer.fromLocationId,
-              inventoryItemId: item.inventoryItemId,
-            }
-          }
-        });
-
-        if (!fromStock || fromStock.quantity < item.quantity) {
-          throw new Error(`Not enough stock in source location for item ID: ${item.inventoryItemId}`);
-        }
-
-        await tx.stock.update({
-          where: { id: fromStock.id },
-          data: { quantity: fromStock.quantity - item.quantity },
-        });
-
-        // 2. Add to toLocation
         const toStock = await tx.stock.findUnique({
           where: {
             locationId_inventoryItemId: {
@@ -52,13 +34,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
           }
         });
 
+        let newQty: number;
         if (toStock) {
-          await tx.stock.update({
+          const updated = await tx.stock.update({
             where: { id: toStock.id },
-            data: { quantity: toStock.quantity + item.quantity },
+            data: { quantity: { increment: item.quantity } },
           });
+          newQty = updated.quantity;
         } else {
-          await tx.stock.create({
+          const created = await tx.stock.create({
             data: {
               locationId: transfer.toLocationId,
               inventoryItemId: item.inventoryItemId,
@@ -66,10 +50,24 @@ export async function PUT(request: Request, { params }: { params: { id: string }
               bufferLimit: 0,
             }
           });
+          newQty = created.quantity;
         }
+
+        // Write TRANSFER_IN StockLedger entry at destination
+        await tx.stockLedger.create({
+          data: {
+            inventoryItemId: item.inventoryItemId,
+            locationId: transfer.toLocationId,
+            transactionType: "TRANSFER_IN",
+            referenceId: transfer.id,
+            quantityChange: item.quantity,
+            balance: newQty,
+            costAtTime: item.inventoryItem.averageCost || 0
+          }
+        });
       }
 
-      // 3. Mark as Received
+      // Mark as Received
       const updatedTransfer = await tx.stockTransfer.update({
         where: { id },
         data: { status: "RECEIVED" },
@@ -82,6 +80,32 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     checkAndAlertLowStock(result.items.map((i: any) => i.inventoryItemId));
 
     return NextResponse.json(result.updatedTransfer);
+  } catch (error: unknown) {
+    const e = error as Error;
+    return NextResponse.json({ error: e.message }, { status: 500 });
+  }
+}
+
+// GET /api/inventory/transfers/[id] — Fetch a single transfer
+export async function GET(
+  _request: Request,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const transfer = await prisma.stockTransfer.findUnique({
+      where: { id: params.id },
+      include: {
+        fromLocation: true,
+        toLocation: true,
+        items: { include: { inventoryItem: true } }
+      }
+    });
+
+    if (!transfer) {
+      return NextResponse.json({ error: "Transfer not found" }, { status: 404 });
+    }
+
+    return NextResponse.json(transfer);
   } catch (error: unknown) {
     const e = error as Error;
     return NextResponse.json({ error: e.message }, { status: 500 });

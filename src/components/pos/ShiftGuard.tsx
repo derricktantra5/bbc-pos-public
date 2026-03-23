@@ -8,7 +8,6 @@ import { fetchApi } from "@/lib/apiConfig";
 
 export default function ShiftGuard({ children }: { children: React.ReactNode }) {
     const [shiftStatus, setShiftStatus] = useState<"loading" | "opened" | "closed">("loading");
-    const [expectedCash, setExpectedCash] = useState<number>(0);
     const [locations, setLocations] = useState<any[]>([]);
     const [selectedLocationId, setSelectedLocationId] = useState<string>("");
     
@@ -40,10 +39,6 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
             showAlert("Please select a valid location for this shift.", { type: "error" });
             return;
         }
-        if (expectedCash < 0) {
-            showAlert("Starting cash must be 0 or more", { type: "error" });
-            return;
-        }
 
         const selectedLoc = locations.find(l => l.id === selectedLocationId);
         if (selectedLoc) {
@@ -52,7 +47,7 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
 
         localStorage.setItem("bbc_shift_status", "opened");
         localStorage.setItem("bbc_shift_opened_at", new Date().toISOString());
-        localStorage.setItem("bbc_shift_starting_cash", expectedCash.toString());
+        localStorage.setItem("bbc_shift_starting_cash", "0"); // Cashless — always 0
         setShiftStatus("opened");
         showAlert(`Shift started at ${selectedLoc?.name || "selected location"}!`, { type: "success" });
     };
@@ -78,7 +73,7 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
 
                     <div className="w-full space-y-4 mb-8 text-left">
                         <div>
-                            <label className="block text-sm font-bold text-gray-700 mb-2">1. Select Location (Cafe)</label>
+                            <label className="block text-sm font-bold text-gray-700 mb-2">Select Location (Cafe)</label>
                             <select 
                                 value={selectedLocationId}
                                 onChange={e => setSelectedLocationId(e.target.value)}
@@ -89,16 +84,6 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
                                     <option key={loc.id} value={loc.id}>{loc.name}</option>
                                 ))}
                             </select>
-                        </div>
-                        <div className="pt-2">
-                            <label className="block text-sm font-bold text-gray-700 mb-2">2. Drawer Starting Cash (Rp)</label>
-                            <input 
-                                type="number" 
-                                value={expectedCash || ""} 
-                                onChange={(e) => setExpectedCash(Number(e.target.value) || 0)}
-                                className="w-full text-2xl font-bold text-center border-2 border-gray-200 rounded-xl p-4 focus:outline-none focus:border-bbc-primary focus:ring-4 focus:ring-bbc-primary/20 transition-all text-bbc-primary"
-                                placeholder="0"
-                            />
                         </div>
                     </div>
 

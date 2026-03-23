@@ -8,6 +8,7 @@ export interface EmployeeFormData {
     id?: string;
     name: string;
     baseSalary: number;
+    pin?: string;
     kasbonBal?: number;
 }
 
@@ -22,6 +23,7 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
     const [formData, setFormData] = useState<EmployeeFormData>({
         name: "",
         baseSalary: 0,
+        pin: "1234",
     });
     const [loading, setLoading] = useState(false);
     const { showAlert } = useAlert();
@@ -30,7 +32,7 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
         if (initialData) {
             setFormData(initialData);
         } else {
-            setFormData({ name: "", baseSalary: 0 });
+            setFormData({ name: "", baseSalary: 0, pin: "1234" });
         }
     }, [initialData, isOpen]);
 
@@ -91,6 +93,11 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Base Salary (Rp)</label>
                         <input required type="number" name="baseSalary" value={formData.baseSalary || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Employee PIN (4-Digits)</label>
+                        <input required type="text" maxLength={4} minLength={4} pattern="\d{4}" name="pin" value={formData.pin || ""} onChange={handleChange} placeholder="e.g. 1234" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                     </div>
 
                     {formData.id && (

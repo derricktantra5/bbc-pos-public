@@ -23,11 +23,11 @@ export default async function BackofficeDashboard({
         }
     }
 
-    // 1. Grab Total Asset Warehouse Value from Ledger
+    // 1. Grab Total Asset Value from Ledger (CASH + ASSET ledger groups)
     const assetLines = await prisma.journalLine.aggregate({
         _sum: { debit: true, credit: true },
         where: { 
-            coa: { code: { startsWith: '1' } },
+            coa: { ledgerGroup: { in: ['CASH', 'ASSET'] } },
             ...(toDate ? { journalEntry: { createdAt: { lte: toDate } } } : {})
         }
     });

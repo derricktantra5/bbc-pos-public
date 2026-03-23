@@ -30,6 +30,21 @@ model ChartOfAccount {
   @@map("chart_of_accounts")
 }
 
+model StoreSetting {
+  id             String   @id @default(uuid())
+  storeName      String   @map("store_name")
+  address        String?  @db.Text
+  phoneWa        String?  @map("phone_wa")
+  instagram      String?
+  website        String?
+  printerAddress String?  @map("printer_address")
+  logoUrl        String?  @map("logo_url")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("store_settings")
+}
+
 model Supplier {
   id      String  @id @default(uuid())
   name    String
@@ -129,6 +144,8 @@ model InventoryItem {
   opnames         StockOpname[]
   ledgerEntries   StockLedger[]
   modifierOptions ModifierOption[]
+  batchRecipesAsOutput BatchRecipe[] @relation("BatchOutput")
+  batchRecipeItems     BatchRecipeItem[] @relation("BatchInput")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -262,6 +279,35 @@ model RecipeDetail {
   inventoryItem InventoryItem   @relation(fields: [inventoryItemId], references: [id])
 
   @@map("recipe_details")
+}
+
+model BatchRecipe {
+  id                 String  @id @default(uuid())
+  outputItemId       String  @map("output_item_id")
+  baseOutputQuantity Float   @map("base_output_quantity")
+
+  outputItem InventoryItem     @relation("BatchOutput", fields: [outputItemId], references: [id])
+  items      BatchRecipeItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("batch_recipes")
+}
+
+model BatchRecipeItem {
+  id             String  @id @default(uuid())
+  batchRecipeId  String  @map("batch_recipe_id")
+  inputItemId    String  @map("input_item_id")
+  quantityNeeded Float   @map("quantity_needed")
+
+  batchRecipe BatchRecipe   @relation(fields: [batchRecipeId], references: [id], onDelete: Cascade)
+  inputItem   InventoryItem @relation("BatchInput", fields: [inputItemId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("batch_recipe_items")
 }
 
 // ============================================

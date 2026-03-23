@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Camera, MapPin, CheckCircle, RefreshCw, Upload } from "lucide-react";
-import Image from "next/image";
+import { Camera, MapPin, RefreshCw, Upload } from "lucide-react";
 import PosPageHeader from "@/components/pos/PosPageHeader";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -11,6 +11,7 @@ export default function AttendancePage() {
   const streamRef = useRef<MediaStream | null>(null);
   
   const [employees, setEmployees] = useState<any[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [selectedPin, setSelectedPin] = useState("");
   const [employee, setEmployee] = useState<any | null>(null);
 
@@ -19,7 +20,7 @@ export default function AttendancePage() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState({ text: "", type: "" });
+  const { showAlert } = useAlert();
 
   useEffect(() => {
     console.log("[Camera] Mounting component, initializing camera...");
@@ -50,7 +51,7 @@ export default function AttendancePage() {
         }
       } catch (err) {
         console.error("[Camera] Camera access denied", err);
-        setMsg({ text: "Akses kamera ditolak atau kamera tidak ditemukan.", type: "error" });
+        showAlert("Akses kamera ditolak atau kamera tidak ditemukan.", { type: "error" });
       }
     };
 
@@ -105,7 +106,7 @@ export default function AttendancePage() {
   const getLocation = () => {
     setLoading(true);
     if (!navigator.geolocation) {
-      setMsg({ text: "Geolocation tidak didukung di browser ini.", type: "error" });
+      showAlert("Geolocation tidak didukung di browser ini.", { type: "error" });
       setLoading(false);
       return;
     }
@@ -129,11 +130,11 @@ export default function AttendancePage() {
         const distance = R * c;
 
         if (distance > 100) {
-            setMsg({ text: `Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, type: "error" });
+            showAlert(`Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, { type: "warning" });
         }
       },
       (error) => {
-        setMsg({ text: "Gagal mendapatkan lokasi: " + error.message, type: "error" });
+        showAlert("Gagal mendapatkan lokasi: " + error.message, { type: "error" });
         setLoading(false);
       },
       { enableHighAccuracy: true }
@@ -142,24 +143,23 @@ export default function AttendancePage() {
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const emp = employees.find(emp => emp.pin === selectedPin);
+    const emp = employees.find(emp => emp.id === selectedEmployeeId && emp.pin === selectedPin);
     if (emp) {
       setEmployee(emp);
-      setMsg({ text: "", type: "" });
       getLocation();
     } else {
-      setMsg({ text: "PIN tidak ditemukan", type: "error" });
+      showAlert("PIN salah. Coba lagi.", { type: "error" });
+      setSelectedPin("");
     }
   };
 
   const submitAttendance = async (type: "CLOCK_IN" | "CLOCK_OUT") => {
     if (!employee || !photo || !location) {
-      setMsg({ text: "Harap ambil foto dan pastikan lokasi terkunci.", type: "error" });
+      showAlert("Harap ambil foto dan pastikan lokasi terkunci.", { type: "error" });
       return;
     }
 
     setLoading(true);
-    setMsg({ text: "", type: "" });
 
     try {
       const res = await fetch("/api/attendance", {
@@ -176,17 +176,16 @@ export default function AttendancePage() {
 
       if (!res.ok) throw new Error("Gagal merekam absensi");
 
-      setMsg({ text: `Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, type: "success" });
-      
+      showAlert(`Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, { type: "success" });
       setTimeout(() => {
-        setEmployee(null);
-        setSelectedPin("");
-        setPhoto(null);
-        setMsg({ text: "", type: "" });
-      }, 3000);
+          setEmployee(null);
+          setSelectedEmployeeId("");
+          setSelectedPin("");
+          setPhoto(null);
+        }, 3000);
 
     } catch (err: any) {
-      setMsg({ text: err.message, type: "error" });
+      showAlert(err.message || "Gagal merekam absensi", { type: "error" });
     } finally {
       setLoading(false);
     }
@@ -199,110 +198,158 @@ export default function AttendancePage() {
         subtitle="Clock In / Clock Out Karyawan"
       />
 
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 flex items-center justify-center">
-        <div className="w-full max-w-5xl flex flex-col gap-4">
-          {msg.text && (
-            <div className={`p-4 rounded-xl text-sm font-medium flex items-center shadow-sm w-full max-w-md mx-auto ${msg.type === "error" ? "bg-red-50 border border-red-200 text-red-700" : "bg-green-50 border border-green-200 text-green-700"}`}>
-              <CheckCircle className="w-5 h-5 mr-3 shrink-0" /> {msg.text}
+      <div className="flex-1 overflow-hidden flex flex-col md:flex-row w-full max-w-none">
+        
+        {/* LEFT PANE - State Context */}
+        <div className="w-full md:w-[450px] lg:w-[500px] border-r border-gray-200 bg-white flex flex-col h-full flex-shrink-0">
+            <div className="p-4 border-b border-gray-100 bg-gray-50/80 flex items-center justify-between">
+                <h2 className="font-black text-gray-800 tracking-tight">Karyawan & Profil</h2>
             </div>
-          )}
+            
+            <div className="flex-1 overflow-y-auto p-5 md:p-8 space-y-6">
+                {/* Status feedback now handled by useAlert modal */}
 
-          {!employee ? (
-            <form onSubmit={handlePinSubmit} className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 mx-auto w-full max-w-md">
-              <h2 className="text-center font-bold text-gray-800 mb-8 text-xl">Masukkan PIN Karyawan</h2>
-              <input
-                type="password"
-                pattern="[0-9]*"
-                inputMode="numeric"
-                value={selectedPin}
-                onChange={(e) => setSelectedPin(e.target.value)}
-                placeholder="****"
-                className="w-full text-center text-4xl tracking-widest border-b-2 border-gray-300 focus:border-bbc-primary outline-none py-2 mb-8 bg-transparent"
-                required
-              />
-              <button type="submit" className="w-full bg-black text-white p-4 rounded-xl font-bold text-lg hover:bg-gray-800 transition shadow-lg active:scale-95">
-                Lanjutkan
-              </button>
-            </form>
-          ) : (
-            <div className="flex flex-col md:flex-row gap-6 md:gap-8 bg-white p-4 md:p-8 rounded-3xl shadow-sm border border-gray-100">
-              
-              {/* Left Column: Info & Actions */}
-              <div className="flex-1 flex flex-col gap-6">
-                <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100 text-center">
-                  <p className="text-gray-500 text-sm font-medium mb-1">Halo,</p>
-                  <h2 className="text-2xl font-bold text-bbc-primary mb-2">{employee.name}</h2>
-                  <span className="inline-block px-4 py-1.5 bg-white text-gray-700 text-xs rounded-full font-bold shadow-sm border border-gray-200 uppercase tracking-wider">{employee.role}</span>
-                </div>
+                {!employee ? (
+                    <div>
+                        <h2 className="font-bold text-gray-800 mb-6 text-xl">Pilih Nama Anda</h2>
+                        <div className="grid grid-cols-2 gap-3">
+                            {employees.filter(e => e.role !== "ADMIN").map(emp => {
+                                const isSelected = selectedEmployeeId === emp.id;
+                                return (
+                                    <button 
+                                        key={emp.id} 
+                                        onClick={() => {setSelectedEmployeeId(emp.id); setSelectedPin("");}}
+                                        className={`p-4 border-2 rounded-2xl font-bold transition-colors shadow-sm text-left ${isSelected ? "border-bbc-primary bg-blue-50 text-bbc-primary" : "border-gray-100 bg-white text-gray-700 hover:border-gray-300"}`}
+                                    >
+                                        {emp.name}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-6">
+                        <div className="bg-gray-50 p-6 rounded-3xl border border-gray-100">
+                            <p className="text-gray-500 text-sm font-bold mb-1 tracking-widest uppercase">Halo,</p>
+                            <h2 className="text-3xl font-black text-bbc-primary mb-3">{employee.name}</h2>
+                            <span className="inline-block px-4 py-1.5 bg-white text-gray-700 text-[10px] rounded-full font-black shadow-sm border border-gray-200 uppercase tracking-widest">{employee.role}</span>
+                        </div>
 
-                {/* Location Status */}
-                <div className="bg-gray-50 p-5 rounded-2xl border border-gray-100 flex items-center gap-4">
-                  <div className={`p-3 rounded-full shadow-sm ${location ? "bg-green-100 text-green-600 border border-green-200" : "bg-orange-100 text-orange-600 border border-orange-200"}`}>
-                    <MapPin className="w-6 h-6" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-gray-800 mb-1">{location ? "Lokasi Terkunci" : "Mencari Lokasi..."}</p>
-                    <p className="text-[11px] font-mono text-gray-500 bg-gray-100 p-1.5 rounded inline-block">
-                      {location ? `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}` : "Pastikan GPS aktif."}
-                    </p>
-                  </div>
-                  {!location && (
-                    <button onClick={getLocation} className="text-xs bg-white border border-gray-200 shadow-sm px-4 py-2 rounded-lg font-bold hover:bg-gray-50 active:scale-95 transition-all">
-                      Coba Lagi
-                    </button>
-                  )}
-                </div>
+                        <div className="bg-gray-50 p-5 rounded-3xl border border-gray-100 flex items-center gap-4">
+                            <div className={`p-3 rounded-full shadow-sm ${location ? "bg-green-100 text-green-600 border border-green-200" : "bg-orange-100 text-orange-600 border border-orange-200"}`}>
+                                <MapPin className="w-6 h-6" />
+                            </div>
+                            <div className="flex-1">
+                                <p className="text-sm font-bold text-gray-800 mb-1 leading-none">{location ? "Lokasi Terkunci" : "Mencari Lokasi GPS..."}</p>
+                                <p className="text-[11px] font-mono font-bold text-gray-500 mt-1">
+                                    {location ? `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}` : "Pastikan GPS browser diizinkan."}
+                                </p>
+                            </div>
+                            {!location && (
+                                <button onClick={getLocation} className="text-[10px] uppercase tracking-widest bg-white border border-gray-200 shadow-sm px-4 py-2 rounded-lg font-black hover:bg-gray-50 active:scale-95 transition-all">
+                                    RETRY
+                                </button>
+                            )}
+                        </div>
 
-                {/* Action Buttons */}
-                <div className="grid grid-cols-2 gap-4 mt-auto pt-4">
-                  <button 
-                    disabled={loading || !photo || !location}
-                    onClick={() => submitAttendance("CLOCK_IN")}
-                    className="bg-green-500 text-white p-6 rounded-2xl font-bold text-lg flex flex-col items-center justify-center disabled:opacity-50 active:scale-95 transition-all shadow-md hover:bg-green-600"
-                  >
-                    <Upload className="w-8 h-8 mb-2" /> CLOCK IN
-                  </button>
-                  <button 
-                    disabled={loading || !photo || !location}
-                    onClick={() => submitAttendance("CLOCK_OUT")}
-                    className="bg-red-500 text-white p-6 rounded-2xl font-bold text-lg flex flex-col items-center justify-center disabled:opacity-50 active:scale-95 transition-all shadow-md hover:bg-red-600"
-                  >
-                    <Upload className="w-8 h-8 mb-2 rotate-180" /> CLOCK OUT
-                  </button>
-                </div>
-              </div>
-
-              {/* Right Column: Camera */}
-              <div className="flex-1 flex flex-col">
-                <p className="text-sm font-bold text-gray-700 mb-3 ml-1">Ambil Foto Wajah</p>
-                <div className="bg-black rounded-3xl overflow-hidden relative w-full aspect-[3/4] md:aspect-square lg:aspect-[4/3] flex items-center justify-center shadow-inner">
-                  {!photo ? (
-                    <>
-                      <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
-                      <button 
-                        onClick={capturePhoto}
-                        className="absolute bottom-8 left-1/2 -translate-x-1/2 w-16 h-16 bg-white rounded-full border-4 border-gray-300 flex items-center justify-center shadow-[0_0_20px_rgba(0,0,0,0.5)] active:scale-90 transition-transform hover:bg-gray-100"
-                      >
-                        <Camera className="text-black w-6 h-6" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <img src={photo} alt="Selfie" className="w-full h-full object-cover" />
-                      <button 
-                        onClick={retakePhoto}
-                        className="absolute bottom-8 left-1/2 -translate-x-1/2 px-6 py-3 bg-white/95 text-black rounded-full font-bold shadow-[0_0_20px_rgba(0,0,0,0.5)] flex items-center gap-2 hover:bg-white active:scale-95 transition-all"
-                      >
-                        <RefreshCw className="w-5 h-5" /> Ulangi Foto
-                      </button>
-                    </>
-                  )}
-                  <canvas ref={canvasRef} className="hidden" />
-                </div>
-              </div>
-
+                        {/* Action Buttons */}
+                        <div className="grid grid-cols-2 gap-4 mt-6">
+                            <button 
+                                disabled={loading || !photo || !location}
+                                onClick={() => submitAttendance("CLOCK_IN")}
+                                className="bg-green-500 text-white p-6 rounded-3xl font-black text-lg flex flex-col items-center justify-center disabled:opacity-40 active:scale-95 transition-all shadow-md hover:bg-green-600"
+                            >
+                                <Upload className="w-8 h-8 mb-3" /> CLOCK IN
+                            </button>
+                            <button 
+                                disabled={loading || !photo || !location}
+                                onClick={() => submitAttendance("CLOCK_OUT")}
+                                className="bg-red-500 text-white p-6 rounded-3xl font-black text-lg flex flex-col items-center justify-center disabled:opacity-40 active:scale-95 transition-all shadow-md hover:bg-red-600"
+                            >
+                                <Upload className="w-8 h-8 mb-3 rotate-180" /> CLOCK OUT
+                            </button>
+                        </div>
+                        
+                        {!photo && <p className="text-xs text-center font-bold text-red-500 animate-pulse mt-4">Penting: Ambil foto wajah di panel kanan lebih dulu.</p>}
+                        {loading && <p className="text-xs text-center font-bold text-gray-500 mt-4">Memproses Absensi...</p>}
+                    </div>
+                )}
             </div>
-          )}
+        </div>
+
+        {/* RIGHT PANE - Action Canvas (PIN / Camera) */}
+        <div className="flex-1 bg-gray-50/50 flex flex-col h-full overflow-hidden p-6 md:p-8 lg:p-12 relative">
+            {!employee ? (
+                <div className="w-full max-w-md mx-auto h-full flex flex-col justify-center">
+                    {!selectedEmployeeId ? (
+                        <div className="text-center opacity-40">
+                            <h3 className="font-black text-3xl text-gray-400 mb-2">POS Security</h3>
+                            <p className="font-bold text-gray-500 text-sm">Pilih nama Anda di panel kiri untuk memasukkan PIN.</p>
+                        </div>
+                    ) : (
+                        <form onSubmit={handlePinSubmit} className="flex flex-col items-center bg-white p-10 rounded-3xl shadow-xl shadow-gray-200/50 border border-gray-100 animate-in fade-in slide-in-from-right-8 duration-300">
+                            <div className="w-16 h-16 bg-blue-50 text-bbc-primary border border-blue-100 shadow-sm rounded-full flex items-center justify-center mb-6">
+                                <span className="font-black text-3xl mb-1">*</span>
+                            </div>
+                            <p className="text-center text-sm font-bold tracking-widest uppercase text-gray-400 mb-6">Enter 4-Digit Security PIN</p>
+                            <input
+                                type="password"
+                                pattern="[0-9]*"
+                                inputMode="numeric"
+                                maxLength={4}
+                                value={selectedPin}
+                                onChange={(e) => setSelectedPin(e.target.value)}
+                                placeholder="****"
+                                className="w-full text-center text-6xl tracking-[0.5em] font-mono border-b-4 border-gray-200 focus:border-bbc-primary outline-none py-4 mb-10 bg-transparent text-gray-800 transition-colors"
+                                required
+                                autoFocus
+                            />
+                            <div className="flex gap-4 w-full">
+                                <button type="button" onClick={() => { setSelectedEmployeeId(""); setSelectedPin(""); }} className="flex-1 bg-gray-50 text-gray-500 border border-gray-200 py-5 rounded-2xl font-black hover:bg-gray-100 transition tracking-widest text-sm uppercase">
+                                    BATAL
+                                </button>
+                                <button type="submit" className="flex-[2] bg-black text-white py-5 rounded-2xl font-black hover:bg-gray-900 transition shadow-lg active:scale-95 tracking-widest text-sm uppercase">
+                                    UNLOCK
+                                </button>
+                            </div>
+                        </form>
+                    )}
+                </div>
+            ) : (
+                <div className="w-full h-full max-w-3xl mx-auto flex flex-col">
+                    <div className="flex justify-between items-center mb-6">
+                        <p className="text-lg font-black text-gray-800 tracking-tight">Camera / Verifikasi Wajah</p>
+                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Live Capture</p>
+                    </div>
+                    
+                    <div className="bg-black rounded-[2rem] overflow-hidden relative w-full flex-1 min-h-[400px] flex items-center justify-center shadow-2xl shadow-gray-200/50">
+                        {!photo ? (
+                            <>
+                                <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 border-[16px] border-black/10 pointer-events-none rounded-[2rem]" />
+                                <button 
+                                    onClick={capturePhoto}
+                                    className="absolute bottom-10 left-1/2 -translate-x-1/2 w-20 h-20 bg-white rounded-full border-[6px] border-gray-300 flex items-center justify-center shadow-2xl active:scale-90 transition-transform hover:bg-gray-100"
+                                >
+                                    <Camera className="text-black w-8 h-8" />
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <img src={photo} alt="Selfie" className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 border-[16px] border-black/10 pointer-events-none rounded-[2rem]" />
+                                <button 
+                                    onClick={retakePhoto}
+                                    className="absolute bottom-10 left-1/2 -translate-x-1/2 px-8 py-4 bg-white text-black rounded-full font-black shadow-2xl flex items-center gap-3 hover:bg-gray-100 active:scale-95 transition-all text-sm uppercase tracking-widest"
+                                >
+                                    <RefreshCw className="w-5 h-5" /> Retake Photo
+                                </button>
+                            </>
+                        )}
+                        <canvas ref={canvasRef} className="hidden" />
+                    </div>
+                </div>
+            )}
         </div>
       </div>
     </div>

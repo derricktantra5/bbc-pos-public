@@ -9,7 +9,7 @@ import {
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
     ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store, 
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
-    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote
 } from "lucide-react";
 
 const navGroups = [
@@ -37,6 +37,7 @@ const navGroups = [
         icon: Box,
         items: [
             { label: "Inventory Items", href: "/inventory", icon: Warehouse },
+            { label: "Batch Recipes", href: "/inventory/batch-recipes", icon: Layers },
             { label: "Suppliers", href: "/suppliers", icon: Store },
             { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Truck },
         ]
@@ -47,6 +48,7 @@ const navGroups = [
         items: [
             { label: "Employees Master", href: "/employees", icon: Users },
             { label: "Attendance Logs", href: "/employees/attendance", icon: ClipboardCheck },
+            { label: "Shift Logs", href: "/employees/shifts", icon: CalendarDays },
             { label: "Cash Advances", href: "/employees/kasbon", icon: CreditCard },
             { label: "Payroll", href: "/employees/payroll", icon: FileText },
         ]
@@ -59,6 +61,8 @@ const navGroups = [
             { label: "Manual Journal", href: "/finance/journal", icon: BookMarked },
             { label: "OPEX Tracker", href: "/finance/opex", icon: ReceiptText },
             { label: "Asset & Capital", href: "/finance/assets", icon: Building2 },
+            { label: "Accounts Payable", href: "/finance/ap", icon: Banknote },
+            { label: "Cash Withdrawals", href: "/finance/withdrawals", icon: TrendingDown },
         ]
     },
     {

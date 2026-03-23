@@ -11,10 +11,22 @@ export async function POST(req: Request) {
         }
 
         return await prisma.$transaction(async (tx) => {
-            // 1. Fetch transaction and verify it's not already voided
+            // 1. Fetch transaction with all items and their product recipes
             const transaction = await tx.transaction.findUnique({
                 where: { id: transactionId },
-                include: { items: { include: { product: { include: { recipes: true } } } } }
+                include: {
+                    items: {
+                        include: {
+                            product: {
+                                include: {
+                                    recipes: {
+                                        include: { inventoryItem: true }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             });
 
             if (!transaction) {
@@ -25,11 +37,70 @@ export async function POST(req: Request) {
                 return NextResponse.json({ error: "Transaction already voided" }, { status: 400 });
             }
 
-            // 2. Void Transaction entry
+            // 2. Mark transaction as VOIDED
             const updatedTx = await tx.transaction.update({
                 where: { id: transactionId },
                 data: { status: "VOIDED", voidReason }
             });
+
+            // 3. Roll back stock for each sold item (if we have a locationId)
+            if (transaction.locationId) {
+                for (const item of transaction.items) {
+                    for (const recipe of item.product.recipes) {
+                        const qtyToReturn = recipe.quantityNeeded * item.quantity;
+
+                        const currentStock = await tx.stock.findFirst({
+                            where: {
+                                locationId: transaction.locationId!,
+                                inventoryItemId: recipe.inventoryItemId
+                            }
+                        });
+
+                        if (currentStock) {
+                            const updatedStock = await tx.stock.update({
+                                where: { id: currentStock.id },
+                                data: { quantity: { increment: qtyToReturn } }
+                            });
+
+                            // Write StockLedger entry for the rollback
+                            await tx.stockLedger.create({
+                                data: {
+                                    inventoryItemId: recipe.inventoryItemId,
+                                    locationId: transaction.locationId!,
+                                    transactionType: "VOID_RETURN",
+                                    referenceId: transaction.id,
+                                    quantityChange: qtyToReturn,
+                                    balance: updatedStock.quantity,
+                                    costAtTime: recipe.inventoryItem.averageCost || 0
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 4. Reverse the journal entry — find original journal linked to this transaction
+            const originalJournal = await tx.journalEntry.findFirst({
+                where: { referenceId: transactionId },
+                include: { lines: { include: { coa: true } } }
+            });
+
+            if (originalJournal) {
+                // Build a mirror-reversal (swap debit ↔ credit on every line)
+                const reversalLines = originalJournal.lines.map(line => ({
+                    coaId: line.coaId,
+                    debit: line.credit,   // swap
+                    credit: line.debit,   // swap
+                }));
+
+                await tx.journalEntry.create({
+                    data: {
+                        referenceId: transactionId,
+                        description: `VOID REVERSAL - ${originalJournal.description}`,
+                        lines: { create: reversalLines }
+                    }
+                });
+            }
 
             return NextResponse.json(updatedTx);
         });
