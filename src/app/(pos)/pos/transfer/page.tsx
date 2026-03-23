@@ -144,7 +144,7 @@ export default function StockTransferPage() {
       const res = await fetch(`/api/inventory/transfers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "RECEIVED" }),
+        body: JSON.stringify({}),
       });
 
       if (!res.ok) {
@@ -288,8 +288,14 @@ export default function StockTransferPage() {
                       <h4 className="font-black text-gray-900 text-lg leading-tight mb-2">{transfer.fromLocation?.name} <span className="text-gray-300 px-1">→</span> {transfer.toLocation?.name}</h4>
                       <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">{new Date(transfer.createdAt).toLocaleString("id-ID")} • {transfer.items.length} items</p>
                     </div>
-                    <span className={`text-[9px] px-3 py-1.5 rounded-full font-black uppercase tracking-widest shrink-0 ${transfer.status === "RECEIVED" ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700 animate-pulse border border-orange-200"}`}>
-                      {transfer.status}
+                    <span className={`text-[9px] px-3 py-1.5 rounded-full font-black uppercase tracking-widest shrink-0 ${
+                      transfer.status === "RECEIVED" 
+                        ? "bg-green-100 text-green-700" 
+                        : transfer.status === "IN_TRANSIT"
+                        ? "bg-amber-100 text-amber-700 animate-pulse border border-amber-200"
+                        : "bg-gray-100 text-gray-500 border border-gray-200"
+                    }`}>
+                      {transfer.status === "IN_TRANSIT" ? "In Transit" : transfer.status}
                     </span>
                   </div>
 
@@ -302,9 +308,9 @@ export default function StockTransferPage() {
                     ))}
                   </div>
 
-                  {transfer.status === "PENDING" && (
+                  {transfer.status === "IN_TRANSIT" && (
                     <button onClick={() => handleReceive(transfer.id)} className="w-full mt-5 bg-bbc-primary hover:bg-blue-600 text-white font-black py-4 rounded-xl text-sm transition-colors shadow-lg shadow-blue-500/30 active:scale-95 border-b-4 border-blue-800 uppercase tracking-widest">
-                      Receive Stock
+                      ✓ Receive Stock
                     </button>
                   )}
                 </div>
