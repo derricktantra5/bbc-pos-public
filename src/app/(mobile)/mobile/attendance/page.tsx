@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
-import { Camera, MapPin, CheckCircle, ArrowLeft, RefreshCw, Upload } from "lucide-react";
+import { Camera, MapPin, ArrowLeft, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -19,7 +19,7 @@ export default function AttendancePage() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState({ text: "", type: "" });
+  const { showAlert } = useAlert();
 
   useEffect(() => {
     console.log("[Camera] Mounting component, initializing camera...");
@@ -50,7 +50,7 @@ export default function AttendancePage() {
         }
       } catch (err) {
         console.error("[Camera] Camera access denied", err);
-        setMsg({ text: "Akses kamera ditolak atau kamera tidak ditemukan.", type: "error" });
+        showAlert("Akses kamera ditolak atau kamera tidak ditemukan.", { type: "error" });
       }
     };
 
@@ -93,7 +93,6 @@ export default function AttendancePage() {
   }, [employee, stream, photo]);
 
   const startCamera = async () => {
-    // Keep this if needed for manual retries
     try {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
@@ -106,7 +105,7 @@ export default function AttendancePage() {
       }
     } catch (err) {
       console.error("Camera access denied", err);
-      setMsg({ text: "Akses kamera ditolak atau kamera tidak ditemukan.", type: "error" });
+      showAlert("Akses kamera ditolak atau kamera tidak ditemukan.", { type: "error" });
     }
   };
 
@@ -134,7 +133,7 @@ export default function AttendancePage() {
   const getLocation = () => {
     setLoading(true);
     if (!navigator.geolocation) {
-      setMsg({ text: "Geolocation tidak didukung di browser ini.", type: "error" });
+      showAlert("Geolocation tidak didukung di browser ini.", { type: "error" });
       setLoading(false);
       return;
     }
@@ -159,11 +158,11 @@ export default function AttendancePage() {
         const distance = R * c;
 
         if (distance > 100) {
-            setMsg({ text: `Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, type: "error" });
+            showAlert(`Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, { type: "warning" });
         }
       },
       (error) => {
-        setMsg({ text: "Gagal mendapatkan lokasi: " + error.message, type: "error" });
+        showAlert("Gagal mendapatkan lokasi: " + error.message, { type: "error" });
         setLoading(false);
       },
       { enableHighAccuracy: true }
@@ -175,21 +174,19 @@ export default function AttendancePage() {
     const emp = employees.find(emp => emp.pin === selectedPin);
     if (emp) {
       setEmployee(emp);
-      setMsg({ text: "", type: "" });
       getLocation(); // Auto trigger location when logged in
     } else {
-      setMsg({ text: "PIN tidak ditemukan", type: "error" });
+      showAlert("PIN tidak ditemukan. Coba lagi.", { type: "error" });
     }
   };
 
   const submitAttendance = async (type: "CLOCK_IN" | "CLOCK_OUT") => {
     if (!employee || !photo || !location) {
-      setMsg({ text: "Harap ambil foto dan pastikan lokasi terkunci.", type: "error" });
+      showAlert("Harap ambil foto dan pastikan lokasi terkunci.", { type: "error" });
       return;
     }
 
     setLoading(true);
-    setMsg({ text: "", type: "" });
 
     try {
       const res = await fetch("/api/attendance", {
@@ -200,7 +197,7 @@ export default function AttendancePage() {
           type,
           latitude: location.lat,
           longitude: location.lng,
-          photoUrl: photo, // Usually you'd upload this to S3/Cloudinary first, but for MVP we store Base64
+          photoUrl: photo,
         }),
       });
 
@@ -208,18 +205,17 @@ export default function AttendancePage() {
         throw new Error("Gagal merekam absensi");
       }
 
-      setMsg({ text: `Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, type: "success" });
+      showAlert(`Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, { type: "success" });
       
       // Reset after 3 seconds
       setTimeout(() => {
         setEmployee(null);
         setSelectedPin("");
         setPhoto(null);
-        setMsg({ text: "", type: "" });
       }, 3000);
 
     } catch (err: any) {
-      setMsg({ text: err.message, type: "error" });
+      showAlert(err.message || "Gagal merekam absensi", { type: "error" });
     } finally {
       setLoading(false);
     }
@@ -238,11 +234,7 @@ export default function AttendancePage() {
       </header>
 
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
-        {msg.text && (
-          <div className={`p-3 rounded-lg text-sm flex items-center ${msg.type === "error" ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
-            <CheckCircle className="w-5 h-5 mr-2 shrink-0" /> {msg.text}
-          </div>
-        )}
+        {/* Status feedback now handled by useAlert modal */}
 
         {!employee ? (
           <form onSubmit={handlePinSubmit} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-10">

@@ -11,13 +11,21 @@ export async function POST(req: Request) {
         }
 
         return await prisma.$transaction(async (tx) => {
-            // 1. Fetch transaction with all items and their product recipes
+            // 1. Fetch transaction with all items, their base product recipes AND variant-level recipes
             const transaction = await tx.transaction.findUnique({
                 where: { id: transactionId },
                 include: {
                     items: {
                         include: {
                             product: {
+                                include: {
+                                    recipes: {
+                                        include: { inventoryItem: true }
+                                    }
+                                }
+                            },
+                            // Include the variant if one was selected at sale time
+                            variant: {
                                 include: {
                                     recipes: {
                                         include: { inventoryItem: true }
@@ -46,7 +54,12 @@ export async function POST(req: Request) {
             // 3. Roll back stock for each sold item (if we have a locationId)
             if (transaction.locationId) {
                 for (const item of transaction.items) {
-                    for (const recipe of item.product.recipes) {
+                    // Variant recipes override base product recipes if present
+                    const recipesToRestore = item.variant?.recipes?.length
+                        ? item.variant.recipes
+                        : item.product.recipes;
+
+                    for (const recipe of recipesToRestore) {
                         const qtyToReturn = recipe.quantityNeeded * item.quantity;
 
                         const currentStock = await tx.stock.findFirst({
