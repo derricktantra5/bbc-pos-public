@@ -319,6 +319,7 @@ model Member {
   name     String
   phone    String @unique
   cupCount Int    @default(0) @map("cup_count")
+  qrCode   String? @unique @map("qr_code") // UUID-based QR identifier
 
   transactions Transaction[]
 

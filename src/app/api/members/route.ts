@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { v4 as uuidv4 } from "uuid";
 
 export async function GET() {
     try {
@@ -22,8 +23,11 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Name and phone are required" }, { status: 400 });
         }
 
+        // Auto-generate a unique QR code identifier (UUID) for the member
+        const qrCode = uuidv4();
+
         const member = await prisma.member.create({
-            data: { name, phone },
+            data: { name, phone, qrCode },
         });
         return NextResponse.json(member, { status: 201 });
     } catch (error: unknown) {

@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { X, Search, UserCheck } from "lucide-react";
+import { X, Search, UserCheck, QrCode } from "lucide-react";
+import dynamic from "next/dynamic";
+
+// Lazy load QRScannerModal (uses camera API, only needed when user taps "Scan")
+const QRScannerModal = dynamic(() => import("./QRScannerModal"), { ssr: false });
 
 export type Member = {
     id: string;
@@ -16,10 +20,14 @@ type Props = {
     onApplyMember: (member: Member) => void;
 };
 
+type Tab = "phone" | "qr";
+
 export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) {
+    const [activeTab, setActiveTab] = useState<Tab>("phone");
     const [phone, setPhone] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
+    const [showScanner, setShowScanner] = useState(false);
 
     if (!isOpen) return null;
 
@@ -41,70 +49,139 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
             } else {
                 setError("An error occurred during search.");
             }
-        } catch (error) {
+        } catch {
             setError("Network error. Please try again.");
         } finally {
             setIsLoading(false);
         }
     };
 
+    const handleQRFound = (member: Member) => {
+        setShowScanner(false);
+        onApplyMember(member);
+        onClose();
+    };
+
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-                <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-                    <h2 className="text-lg font-bold font-open-sauce text-gray-900 flex items-center gap-2">
-                        <UserCheck className="w-5 h-5 text-bbc-primary" />
-                        Smart Loyalty
-                    </h2>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full transition-colors text-gray-500">
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
+        <>
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+                    {/* Header */}
+                    <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                        <h2 className="text-lg font-bold font-open-sauce text-gray-900 flex items-center gap-2">
+                            <UserCheck className="w-5 h-5 text-bbc-primary" />
+                            Smart Loyalty
+                        </h2>
+                        <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full transition-colors text-gray-500">
+                            <X className="w-5 h-5" />
+                        </button>
+                    </div>
 
-                <div className="p-6">
-                    <p className="text-gray-600 mb-4 font-medium text-sm">
-                        Enter member&apos;s phone number to link this transaction and check for possible rewards.
-                    </p>
+                    {/* Tabs */}
+                    <div className="flex border-b border-gray-100">
+                        <button
+                            onClick={() => { setActiveTab("phone"); setError(""); }}
+                            className={`flex-1 py-3 text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${
+                                activeTab === "phone"
+                                    ? "text-bbc-primary border-b-2 border-bbc-primary bg-blue-50/30"
+                                    : "text-gray-500 hover:text-gray-700"
+                            }`}
+                        >
+                            <Search className="w-4 h-4" />
+                            Phone
+                        </button>
+                        <button
+                            onClick={() => { setActiveTab("qr"); setError(""); }}
+                            className={`flex-1 py-3 text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${
+                                activeTab === "qr"
+                                    ? "text-bbc-primary border-b-2 border-bbc-primary bg-blue-50/30"
+                                    : "text-gray-500 hover:text-gray-700"
+                            }`}
+                        >
+                            <QrCode className="w-4 h-4" />
+                            QR Card
+                        </button>
+                    </div>
 
-                    <form onSubmit={handleSearch} className="space-y-4">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-1">Phone Number</label>
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <Search className="h-5 w-5 text-gray-400" />
-                                </div>
-                                <input
-                                    type="tel"
-                                    required
-                                    placeholder="081234..."
-                                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:border-bbc-primary outline-none transition-all font-medium"
-                                    value={phone}
-                                    onChange={(e) => setPhone(e.target.value)}
-                                    autoFocus
-                                />
-                            </div>
-                        </div>
+                    {/* Tab Content */}
+                    <div className="p-6">
+                        {activeTab === "phone" && (
+                            <>
+                                <p className="text-gray-600 mb-4 font-medium text-sm">
+                                    Enter member&apos;s phone number to link this transaction and check for possible rewards.
+                                </p>
+                                <form onSubmit={handleSearch} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Phone Number</label>
+                                        <div className="relative">
+                                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                                <Search className="h-5 w-5 text-gray-400" />
+                                            </div>
+                                            <input
+                                                type="tel"
+                                                required
+                                                placeholder="081234..."
+                                                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:border-bbc-primary outline-none transition-all font-medium"
+                                                value={phone}
+                                                onChange={(e) => setPhone(e.target.value)}
+                                                autoFocus
+                                            />
+                                        </div>
+                                    </div>
 
-                        {error && (
-                            <div className="p-3 bg-red-50 text-red-600 text-sm font-medium rounded-lg border border-red-100">
-                                {error}
-                            </div>
+                                    {error && (
+                                        <div className="p-3 bg-red-50 text-red-600 text-sm font-medium rounded-lg border border-red-100">
+                                            {error}
+                                        </div>
+                                    )}
+
+                                    <button
+                                        type="submit"
+                                        disabled={isLoading || !phone}
+                                        className="w-full py-3 bg-bbc-primary text-white rounded-lg font-bold shadow-md hover:bg-bbc-primary/90 flex justify-center items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isLoading ? (
+                                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                                        ) : (
+                                            "Search Member"
+                                        )}
+                                    </button>
+                                </form>
+                            </>
                         )}
 
-                        <button
-                            type="submit"
-                            disabled={isLoading || !phone}
-                            className="w-full py-3 bg-bbc-primary text-white rounded-lg font-bold shadow-md hover:bg-bbc-primary/90 flex justify-center items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {isLoading ? (
-                                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                            ) : (
-                                "Search Member"
-                            )}
-                        </button>
-                    </form>
+                        {activeTab === "qr" && (
+                            <>
+                                <p className="text-gray-600 mb-4 font-medium text-sm">
+                                    Scan the member&apos;s BBC loyalty card QR code to instantly link this transaction.
+                                </p>
+
+                                {error && (
+                                    <div className="p-3 mb-4 bg-red-50 text-red-600 text-sm font-medium rounded-lg border border-red-100">
+                                        {error}
+                                    </div>
+                                )}
+
+                                <button
+                                    onClick={() => { setError(""); setShowScanner(true); }}
+                                    className="w-full py-4 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 flex flex-col items-center justify-center gap-3 transition-all active:scale-95"
+                                >
+                                    <QrCode className="w-10 h-10" />
+                                    <span>Open QR Scanner</span>
+                                    <span className="text-xs opacity-70 font-normal">Camera will open to scan</span>
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
             </div>
-        </div>
+
+            {/* QR Scanner — rendered outside main modal to avoid z-index conflicts */}
+            <QRScannerModal
+                isOpen={showScanner}
+                onClose={() => setShowScanner(false)}
+                onApplyMember={handleQRFound}
+            />
+        </>
     );
 }
