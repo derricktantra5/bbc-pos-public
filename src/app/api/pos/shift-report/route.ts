@@ -7,18 +7,21 @@ export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
         const locationId = searchParams.get("locationId");
+        const openedAtParam = searchParams.get("openedAt");
 
-        // Ideally, we'd filter by employee shift ID, but for MVP we get all transactions from today.
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        let filterDate = new Date();
+        filterDate.setHours(0, 0, 0, 0);
+
+        if (openedAtParam) {
+            filterDate = new Date(openedAtParam);
+        }
 
         const whereClause: any = {
             createdAt: {
-                gte: today,
+                gte: filterDate,
             },
         };
 
-        // Filter by location if provided (now that Transaction stores locationId)
         if (locationId) {
             whereClause.locationId = locationId;
         }
@@ -56,7 +59,7 @@ export async function GET(request: Request) {
         });
 
         return NextResponse.json({
-            date: today.toISOString(),
+            date: filterDate.toISOString(),
             ...summary,
             transactionCount: transactions.length
         });

@@ -90,13 +90,22 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         }
       }
 
-      // 5. Create Expense Record (Operating Cash out)
-      await tx.expense.create({
+      // 5. Create proper double-entry journal for the PO receipt
+      // Debit Inventory Asset (INV-01) / Credit Cash & Bank (CASH-01)
+      const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } })
+        || await tx.chartOfAccount.create({ data: { code: "INV-01", name: "Inventory Asset", ledgerGroup: "ASSET" } });
+      const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } })
+        || await tx.chartOfAccount.create({ data: { code: "CASH-01", name: "Cash & Bank", ledgerGroup: "CASH" } });
+
+      await tx.journalEntry.create({
         data: {
-          ledgerGroup: "OPERATIONAL", // POs typically impact the operational ledger initially
-          accountName: "Purchase Order",
-          amount: po.totalAmount,
-          description: `Payment for PO #${po.id.split("-")[0]} from ${po.supplier?.name || "Unknown Supplier"}`,
+          description: `PO Receipt - #${po.id.slice(-6)} from ${po.supplier?.name || "Supplier"}`,
+          lines: {
+            create: [
+              { coaId: invCoa.id, debit: po.totalAmount, credit: 0 },  // Inventory Asset ↑
+              { coaId: cashCoa.id, debit: 0, credit: po.totalAmount },  // Cash ↓
+            ]
+          }
         }
       });
 

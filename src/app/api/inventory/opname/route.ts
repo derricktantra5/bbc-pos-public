@@ -15,6 +15,23 @@ export async function POST(request: Request) {
       const records = [];
       const inventoryItemIds: string[] = [];
 
+      // Fetch INV-01 COA once for waste journal entries
+      const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
+
+      // Find or create a Waste/Shrinkage OPEX account
+      let wasteCoa = await tx.chartOfAccount.findFirst({
+        where: { name: "Stock Shrinkage / Waste", ledgerGroup: "OPERATIONAL" }
+      });
+      if (!wasteCoa) {
+        wasteCoa = await tx.chartOfAccount.create({
+          data: {
+            code: "OPEX-WASTE-01",
+            name: "Stock Shrinkage / Waste",
+            ledgerGroup: "OPERATIONAL"
+          }
+        });
+      }
+
       for (const item of items) {
         const { inventoryItemId, physicalQty } = item;
 
@@ -61,6 +78,55 @@ export async function POST(request: Request) {
           });
         }
 
+        // Create StockLedger entry for every opname (audit trail)
+        if (difference !== 0) {
+          await tx.stockLedger.create({
+            data: {
+              inventoryItemId,
+              locationId,
+              transactionType: difference < 0 ? "OPNAME_LOSS" : "OPNAME_GAIN",
+              referenceId: opname.id,
+              quantityChange: difference,
+              balance: physicalQty,
+              costAtTime: 0, // will be updated below
+            }
+          });
+
+          // For shortages: create Waste Expense + Journal Entry
+          if (difference < 0 && invCoa && wasteCoa) {
+            const invItem = await tx.inventoryItem.findUnique({ where: { id: inventoryItemId } });
+            const wasteCost = Math.abs(difference) * (invItem?.averageCost || 0);
+
+            if (wasteCost > 0) {
+              // Expense record
+              await tx.expense.create({
+                data: {
+                  date: new Date(),
+                  ledgerGroup: "OPERATIONAL",
+                  accountName: "Stock Shrinkage / Waste",
+                  coaId: wasteCoa.id,
+                  amount: wasteCost,
+                  description: `Opname loss: ${invItem?.name || inventoryItemId}, qty ${Math.abs(difference)} ${invItem?.unit || ""}`
+                }
+              });
+
+              // Double-entry journal: Debit Waste OPEX / Credit Inventory Asset
+              await tx.journalEntry.create({
+                data: {
+                  referenceId: opname.id,
+                  description: `Opname Loss - ${invItem?.name || inventoryItemId}`,
+                  lines: {
+                    create: [
+                      { coaId: wasteCoa.id, debit: wasteCost, credit: 0 },
+                      { coaId: invCoa.id, debit: 0, credit: wasteCost }
+                    ]
+                  }
+                }
+              });
+            }
+          }
+        }
+
         records.push(opname);
       }
       return { records, inventoryItemIds };
@@ -71,7 +137,7 @@ export async function POST(request: Request) {
       where: { id: { in: inventoryItemIds } },
       include: {
         stocks: {
-          where: { locationId } // Just check against the sync'ed location stock length
+          where: { locationId }
         }
       }
     });
@@ -99,7 +165,6 @@ export async function POST(request: Request) {
 
     if (alerts.length > 0) {
       const messagePayload = alerts.join("\n\n---\n\n");
-      // Intentionally not awaiting so the API resolves faster
       sendWhatsappMessage(messagePayload);
     }
 

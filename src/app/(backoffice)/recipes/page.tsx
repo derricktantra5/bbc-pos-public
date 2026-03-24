@@ -327,7 +327,7 @@ export default function RecipesPage() {
                                                     <td className="px-2 py-2">
                                                         <button 
                                                             onClick={() => removeRow(index)} 
-                                                            className="p-1 text-gray-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                                                            className="p-1 text-gray-300 hover:text-red-500 transition-colors"
                                                         >
                                                             <Trash2 className="w-4 h-4" />
                                                         </button>

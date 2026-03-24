@@ -88,7 +88,7 @@ export async function GET(request: Request) {
                     } else if (off.coa.ledgerGroup === "ASSET" && off.coa.code !== "INV-01") {
                         outflowAssets += (off.debit / amount) * amount;
                         classified = true;
-                    } else if (off.coa.ledgerGroup === "LIABILITY" && line.journalEntry.description.toLowerCase().includes("po") || off.coa.code === "INV-01") {
+                    } else if ((off.coa.ledgerGroup === "LIABILITY" && line.journalEntry.description.toLowerCase().includes("po")) || off.coa.code === "INV-01") {
                         outflowPO += (off.debit / amount) * amount;
                         classified = true;
                     }

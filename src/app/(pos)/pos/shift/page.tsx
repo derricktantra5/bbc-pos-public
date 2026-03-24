@@ -24,8 +24,6 @@ type ShiftReport = {
 export default function ShiftReportPage() {
     const [report, setReport] = useState<ShiftReport | null>(null);
     const [loading, setLoading] = useState(true);
-    const [actualCash, setActualCash] = useState<number>(0);
-    const [startingCashStr, setStartingCashStr] = useState<string>("0");
     const [isClosing, setIsClosing] = useState(false);
     
     const { showAlert, showConfirm } = useAlert();
@@ -34,7 +32,18 @@ export default function ShiftReportPage() {
     const fetchReport = async () => {
         setLoading(true);
         try {
-            const res = await fetch("/api/pos/shift-report");
+            const openedAt = localStorage.getItem("bbc_shift_opened_at");
+            let url = "/api/pos/shift-report";
+            
+            const params = new URLSearchParams();
+            if (location?.id) params.append("locationId", location.id);
+            if (openedAt) params.append("openedAt", openedAt);
+            
+            if (params.toString()) {
+                url += `?${params.toString()}`;
+            }
+
+            const res = await fetch(url);
             if (!res.ok) throw new Error("Failed to fetch");
             const data = await res.json();
             setReport(data);
@@ -47,8 +56,8 @@ export default function ShiftReportPage() {
     };
 
     useEffect(() => {
-        setStartingCashStr(localStorage.getItem("bbc_shift_starting_cash") || "0");
         fetchReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const handlePrint = () => {
@@ -61,14 +70,8 @@ export default function ShiftReportPage() {
             return;
         }
 
-        const expectedCashWithSales = Number(startingCashStr) + (report?.breakdown?.CASH || 0);
-        const discrepancy = actualCash - expectedCashWithSales;
-        const discrepancyText = discrepancy !== 0 
-            ? `\n\n⚠️ There is a cash discrepancy of Rp ${discrepancy.toLocaleString("id-ID")}.` 
-            : "";
-
         const confirmed = await showConfirm(
-            `Are you sure you want to close this shift? Make sure you have counted the physical cash.${discrepancyText}`,
+            `Are you sure you want to close this shift? This will end the current session and lock the terminal.`,
             { title: "Close Shift", destructive: true }
         );
         if (!confirmed) return;
@@ -78,8 +81,9 @@ export default function ShiftReportPage() {
             const payload = {
                 locationId: location.id,
                 openedAt: localStorage.getItem("bbc_shift_opened_at") || new Date().toISOString(),
-                expectedCash: expectedCashWithSales, 
-                actualCash: actualCash
+                startingCash: 0,
+                expectedCash: report?.totalRevenue || 0,
+                actualCash: 0 // Cashless — no physical cash reconciliation needed
             };
 
             const res = await fetchApi("/api/pos/close-shift", {
@@ -218,24 +222,8 @@ export default function ShiftReportPage() {
 
                             {/* Close Shift Action */}
                             <div className="pt-6 print:hidden border-t-2 border-dashed border-gray-200">
-                                <div className="bg-orange-50 p-6 rounded-xl border border-orange-200 mb-6">
-                                    <label className="block text-lg font-bold text-orange-900 mb-2 font-open-sauce">
-                                        Physical Cash Count (Rp)
-                                    </label>
-                                    <p className="text-sm text-orange-800 mb-4 bg-orange-100 p-3 rounded-lg border border-orange-200">
-                                        Count physical cash in the drawer. Minimum Expected Cash: <span className="font-bold">Rp {((Number(startingCashStr) || 0) + (report?.breakdown?.CASH || 0)).toLocaleString("id-ID")}</span>
-                                    </p>
-                                    <input 
-                                        type="number" 
-                                        value={actualCash || ""} 
-                                        onChange={e => setActualCash(Number(e.target.value) || 0)}
-                                        className="w-full text-2xl font-bold font-mono text-center border-2 border-orange-300 rounded-xl p-4 focus:outline-none focus:ring-4 focus:ring-orange-500/20 focus:border-orange-500 transition-all text-orange-900"
-                                        placeholder="0"
-                                    />
-                                </div>
-
-                                <button onClick={handleCloseShift} disabled={isClosing || actualCash === 0} className="w-full py-5 bg-red-500 text-white rounded-xl font-bold text-xl shadow-md hover:bg-red-600 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
-                                    {isClosing ? "Closing Shift..." : "Verify & Close Shift"}
+                                <button onClick={handleCloseShift} disabled={isClosing} className="w-full py-5 bg-red-500 text-white rounded-xl font-bold text-xl shadow-md hover:bg-red-600 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+                                    {isClosing ? "Closing Shift..." : "Close Shift"}
                                 </button>
                                 <p className="text-center text-xs text-gray-400 mt-4 font-medium">Closing the shift will record this session to the system and lock the terminal.</p>
                             </div>

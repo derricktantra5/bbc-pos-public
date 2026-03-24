@@ -53,20 +53,20 @@ export async function POST(request: Request) {
                 let basePrice = currentItemVariant ? currentItemVariant.price : product.basePrice;
                 if (paymentMethod === "GRABFOOD") {
                     basePrice = currentItemVariant 
-                        ? (currentItemVariant.grabPrice ?? (currentItemVariant.price * 1.2)) 
-                        : (product.grabPrice ?? (product.basePrice * 1.2));
+                        ? (currentItemVariant.grabPrice || (currentItemVariant.price * 1.2)) 
+                        : (product.grabPrice || (product.basePrice * 1.2));
                 } else if (paymentMethod === "GOFOOD") {
                     basePrice = currentItemVariant 
-                        ? (currentItemVariant.gojekPrice ?? (currentItemVariant.price * 1.2)) 
-                        : (product.gojekPrice ?? (product.basePrice * 1.2));
+                        ? (currentItemVariant.gojekPrice || (currentItemVariant.price * 1.2)) 
+                        : (product.gojekPrice || (product.basePrice * 1.2));
                 }
 
                 let modPrice = 0;
                 if (item.modifiers && item.modifiers.options) {
                     modPrice = item.modifiers.options.reduce((sum: number, opt: any) => {
                         let delta = opt.priceDelta || 0;
-                        if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta ?? (delta > 0 ? delta * 1.2 : 0);
-                        if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta ?? (delta > 0 ? delta * 1.2 : 0);
+                        if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta || (delta > 0 ? delta * 1.2 : 0);
+                        if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta || (delta > 0 ? delta * 1.2 : 0);
                         
                         // Queue modifier stock deductions
                         if (opt.inventoryItemId) {

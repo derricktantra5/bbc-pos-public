@@ -33,9 +33,12 @@ export async function GET(request: Request) {
             lte: endOfDay(endDate),
         };
 
-        // Fetch all transactions and their items for the period
+        // Fetch all non-voided transactions and their items for the period
         const transactions = await prisma.transaction.findMany({
-            where: { createdAt: dateFilter },
+            where: {
+                createdAt: dateFilter,
+                status: { not: "VOIDED" }
+            },
             include: {
                 items: {
                     include: { product: { include: { category: true } } }
@@ -100,6 +103,7 @@ export async function GET(request: Request) {
             },
             overview: {
                 totalRevenue,
+                totalCollected: totalRevenue, // alias used by the UI
                 totalTransactions,
                 totalCups
             },

@@ -264,7 +264,7 @@ export default function ProductsPage() {
                                             <td className="px-6 py-4 text-right text-orange-500 font-semibold">Rp {(p.gojekPrice || 0).toLocaleString("id-ID")}</td>
                                             <td className="px-6 py-4 text-right font-semibold text-green-600">Rp {(p.grabPrice || 0).toLocaleString("id-ID")}</td>
                                             <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <div className="flex items-center justify-center gap-2 transition-opacity">
                                                     <button onClick={() => handleEdit(p)} className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors">
                                                         <Edit2 className="w-4 h-4" />
                                                     </button>

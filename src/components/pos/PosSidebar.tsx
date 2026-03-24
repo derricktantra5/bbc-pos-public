@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
     Menu, X, Home, Clock, ArrowRightLeft, ClipboardCopy, 
-    Beaker, Printer, FileText, Settings, UserCircle, AlertCircle 
+    Beaker, Printer, FileText, Settings, UserCircle, AlertCircle, CalendarDays 
 } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
@@ -21,10 +21,7 @@ export default function PosSidebar() {
         { path: "/pos/batch", label: "Batch Production", icon: <Beaker className="w-5 h-5" /> },
         { path: "/pos/opname", label: "Stock Opname", icon: <ClipboardCopy className="w-5 h-5" /> },
         { path: "/pos/transfer", label: "Stock Transfer", icon: <ArrowRightLeft className="w-5 h-5" /> },
-        
-        
-        
-        
+        { path: "/pos/shifts", label: "Shift Logs", icon: <CalendarDays className="w-5 h-5" /> },
         { path: "/pos/print-settings", label: "Print Settings", icon: <Printer className="w-5 h-5" /> },
         
     ];

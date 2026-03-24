@@ -30,7 +30,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, baseSalary, role } = body;
+        const { name, baseSalary, role, pin } = body;
 
         if (!name || baseSalary === undefined) {
             return NextResponse.json({ error: "Name and baseSalary are required" }, { status: 400 });
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
                 name,
                 baseSalary: Number(baseSalary),
                 role: role || "BARISTA",
+                pin: pin || "1234",
             },
         });
         return NextResponse.json(employee, { status: 201 });

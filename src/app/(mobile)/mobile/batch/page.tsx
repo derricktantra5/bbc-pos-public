@@ -38,7 +38,7 @@ export default function BatchProductionPage() {
   }, []);
 
   const rawItems = items.filter(i => i.type === "INGREDIENT");
-  const semiFinishedItems = items.filter(i => i.type === "SEMI_FINISHED");
+  const semiFinishedItems = items.filter(i => i.type === "SUPPLY");
 
   const handleAddInput = () => {
     setInputs([...inputs, { inputItemId: "", inputQuantity: 1 }]);

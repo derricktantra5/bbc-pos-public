@@ -23,6 +23,16 @@ const config: Config = {
         "texture-light": "url('/assets/images/textured_bg_white.png')",
         "texture-dark": "url('/assets/images/textured_bg_dark.png')",
       },
+      animation: {
+        "scan-line": "scanLine 2s ease-in-out infinite",
+      },
+      keyframes: {
+        scanLine: {
+          "0%": { transform: "translateY(0px)", opacity: "1" },
+          "50%": { transform: "translateY(176px)", opacity: "0.8" },
+          "100%": { transform: "translateY(0px)", opacity: "1" },
+        },
+      },
     },
   },
   plugins: [],
