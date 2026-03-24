@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import { Plus, Minus, Trash2, ShoppingCart, UserPlus, UserCheck } from "lucide-react";
-import LoyaltyModal, { Member } from "@/components/pos/LoyaltyModal";
+import { Plus, Minus, Trash2, ShoppingCart, UserPlus, UserCheck, Gift } from "lucide-react";
+import LoyaltyModal, { Member, MemberReward } from "@/components/pos/LoyaltyModal";
 import PaymentModal from "@/components/pos/PaymentModal";
 import ModifierModal, { Modifiers, DBModifier } from "@/components/pos/ModifierModal";
 import { usePosLocation } from "@/components/pos/PosLocationContext";
@@ -45,6 +45,8 @@ export default function PosTerminal() {
     const [selectedProductForModifier, setSelectedProductForModifier] = useState<Product | null>(null);
     const [isCheckingOut, setIsCheckingOut] = useState(false);
     const [activeMember, setActiveMember] = useState<Member | null>(null);
+    const [selectedReward, setSelectedReward] = useState<MemberReward | null>(null);
+    const [isRewardModalOpen, setIsRewardModalOpen] = useState(false);
     const { location, isLoaded } = usePosLocation();
     const { showAlert, showConfirm } = useAlert();
 
@@ -135,7 +137,16 @@ export default function PosTerminal() {
         return discount;
     }, [appliedPromo, subtotal, cartItems, itemPromos, promos]);
 
-    const finalSubtotal = Math.max(0, subtotal - loyaltyDiscount - promoDiscount);
+    const rewardDiscount = useMemo(() => {
+        if (!selectedReward) return 0;
+        // 25% off, 50% off, or free (100% off) based on reward type/label
+        if (selectedReward.type === "free" || selectedReward.stamp === 10) return subtotal;
+        if (selectedReward.type === "50%" || selectedReward.stamp === 7) return subtotal * 0.50;
+        if (selectedReward.type === "25%" || selectedReward.stamp === 3) return subtotal * 0.25;
+        return 0;
+    }, [selectedReward, subtotal]);
+
+    const finalSubtotal = Math.max(0, subtotal - loyaltyDiscount - promoDiscount - rewardDiscount);
     
     const taxRate = useMemo(() => {
         if (taxes.length === 0) return 0.11; // Fallback to 11% PPN
@@ -217,6 +228,7 @@ export default function PosTerminal() {
         if (confirmed) {
             setCartItems([]);
             setActiveMember(null);
+            setSelectedReward(null);
         }
     };
 
@@ -237,7 +249,7 @@ export default function PosTerminal() {
             memberId: activeMember?.id,
             totalGross: customGross !== undefined ? customGross : total,
             locationId: location.id,
-            discountAmount: Number(loyaltyDiscount) + Number(promoDiscount)
+            discountAmount: Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount)
         };
 
         try {
@@ -251,6 +263,7 @@ export default function PosTerminal() {
                 showAlert("Transaction successful!", { type: "success" });
                 setCartItems([]);
                 setActiveMember(null);
+                setSelectedReward(null);
                 setIsPaymentModalOpen(false);
                 
                 // Flush queue when online
@@ -265,6 +278,7 @@ export default function PosTerminal() {
             showAlert("You are offline. Transaction saved and will sync when reconnected.", { type: "warning" });
             setCartItems([]);
             setActiveMember(null);
+            setSelectedReward(null);
             setIsPaymentModalOpen(false);
         } finally {
             setIsCheckingOut(false);
@@ -364,9 +378,16 @@ export default function PosTerminal() {
                                         <p className="text-xs text-bbc-primary font-medium">{activeMember.cupCount} Cups</p>
                                     </div>
                                 </div>
-                                <button onClick={() => setActiveMember(null)} className="text-xs text-gray-500 hover:text-red-500 font-medium px-2 py-1 rounded transition-colors">
-                                    Remove
-                                </button>
+                                <div className="flex items-center gap-1">
+                                    {activeMember.availableRewards && activeMember.availableRewards.length > 0 && (
+                                        <button onClick={() => setIsRewardModalOpen(true)} className="text-xs text-yellow-600 hover:text-yellow-700 font-medium px-2 py-1 rounded transition-colors">
+                                            <Gift className="w-3.5 h-3.5 inline mr-0.5" />Rewards
+                                        </button>
+                                    )}
+                                    <button onClick={() => { setActiveMember(null); setSelectedReward(null); }} className="text-xs text-gray-500 hover:text-red-500 font-medium px-2 py-1 rounded transition-colors">
+                                        Remove
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <button
@@ -481,6 +502,12 @@ export default function PosTerminal() {
                                 <span className="font-bold">- Rp {Math.round(promoDiscount).toLocaleString("id-ID")}</span>
                             </div>
                         )}
+                        {rewardDiscount > 0 && (
+                            <div className="flex justify-between items-center text-sm text-yellow-600">
+                                <span className="font-medium flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> Reward: {selectedReward?.label}</span>
+                                <span className="font-bold">- Rp {Math.round(rewardDiscount).toLocaleString("id-ID")}</span>
+                            </div>
+                        )}
                         <div className="flex justify-between items-center text-sm">
                             <span className="text-gray-500">Tax & Fees (11%)</span>
                             <span className="font-semibold text-gray-800">Rp {tax.toLocaleString("id-ID")}</span>
@@ -522,8 +549,61 @@ export default function PosTerminal() {
             <LoyaltyModal
                 isOpen={isLoyaltyModalOpen}
                 onClose={() => setIsLoyaltyModalOpen(false)}
-                onApplyMember={(member) => setActiveMember(member)}
+                onApplyMember={(member) => {
+                    setActiveMember(member);
+                    setSelectedReward(null);
+                    if (member.availableRewards && member.availableRewards.length > 0) {
+                        setIsRewardModalOpen(true);
+                    }
+                }}
             />
+
+            {/* Reward Selection Modal */}
+            {isRewardModalOpen && activeMember?.availableRewards && activeMember.availableRewards.length > 0 && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+                        <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+                            <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                <Gift className="w-5 h-5 text-yellow-500" />
+                                Member Rewards
+                            </h2>
+                            <button
+                                onClick={() => setIsRewardModalOpen(false)}
+                                className="text-sm text-gray-500 hover:text-gray-700 font-medium"
+                            >
+                                Skip
+                            </button>
+                        </div>
+                        <div className="p-4 space-y-2">
+                            <p className="text-sm text-gray-600 mb-3">
+                                {activeMember.name} has unclaimed rewards. Select one to apply:
+                            </p>
+                            {activeMember.availableRewards.map((reward, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => {
+                                        setSelectedReward(reward);
+                                        setIsRewardModalOpen(false);
+                                    }}
+                                    className="w-full p-3 rounded-lg border border-gray-200 hover:border-bbc-primary hover:bg-bbc-primary/5 text-left transition-all flex items-center justify-between group"
+                                >
+                                    <div>
+                                        <p className="font-bold text-gray-900 group-hover:text-bbc-primary">{reward.label}</p>
+                                        <p className="text-xs text-gray-500">Stamp #{reward.stamp}</p>
+                                    </div>
+                                    <span className="text-bbc-primary font-bold text-sm">Apply</span>
+                                </button>
+                            ))}
+                            <button
+                                onClick={() => setIsRewardModalOpen(false)}
+                                className="w-full py-2 text-sm text-gray-500 hover:text-gray-700 font-medium transition-colors"
+                            >
+                                No reward this time
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -7,11 +7,18 @@ import dynamic from "next/dynamic";
 // Lazy load QRScannerModal (uses camera API, only needed when user taps "Scan")
 const QRScannerModal = dynamic(() => import("./QRScannerModal"), { ssr: false });
 
+export type MemberReward = {
+    type: string;
+    stamp: number;
+    label: string;
+};
+
 export type Member = {
     id: string;
     name: string;
     phone: string;
     cupCount: number;
+    availableRewards?: MemberReward[];
 };
 
 type Props = {
@@ -31,6 +38,19 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
 
     if (!isOpen) return null;
 
+    const fetchRewards = async (memberPhone: string): Promise<MemberReward[]> => {
+        try {
+            const res = await fetch(`/api/members/membership?phone=${encodeURIComponent(memberPhone)}`);
+            if (res.ok) {
+                const data = await res.json();
+                return Array.isArray(data.unclaimed) ? data.unclaimed : [];
+            }
+        } catch (err) {
+            console.error("[LoyaltyModal] Failed to fetch rewards:", err);
+        }
+        return [];
+    };
+
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!phone) return;
@@ -42,7 +62,8 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
             const res = await fetch(`/api/members/search?phone=${encodeURIComponent(phone)}`);
             if (res.ok) {
                 const member = await res.json();
-                onApplyMember(member);
+                const rewards = await fetchRewards(member.phone);
+                onApplyMember({ ...member, availableRewards: rewards });
                 onClose();
             } else if (res.status === 404) {
                 setError("Member not found. Please register them in the Backoffice.");
@@ -56,9 +77,10 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
         }
     };
 
-    const handleQRFound = (member: Member) => {
+    const handleQRFound = async (member: Member) => {
         setShowScanner(false);
-        onApplyMember(member);
+        const rewards = await fetchRewards(member.phone);
+        onApplyMember({ ...member, availableRewards: rewards });
         onClose();
     };
 

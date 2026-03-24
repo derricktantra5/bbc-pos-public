@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { addStampsToMembership } from "@/lib/membershipApi";
 
 export async function POST(request: Request) {
     try {
@@ -235,6 +236,25 @@ export async function POST(request: Request) {
 
               return createdTransaction;
         });
+
+        // Fire-and-forget: sync stamps to live membership system
+        if (memberId) {
+            prisma.member.findUnique({ where: { id: memberId }, select: { phone: true } })
+                .then((member) => {
+                    if (member?.phone) {
+                        // Count total cups from the transaction items
+                        const cupCount = items.reduce((sum: number, item: { productId: string; quantity: number }) => sum + item.quantity, 0);
+                        if (cupCount > 0) {
+                            addStampsToMembership(member.phone, cupCount).catch((err: unknown) => {
+                                console.error("[Checkout] Failed to sync stamps to membership API:", err);
+                            });
+                        }
+                    }
+                })
+                .catch((err: unknown) => {
+                    console.error("[Checkout] Failed to look up member for stamp sync:", err);
+                });
+        }
 
         return NextResponse.json(transactionResult, { status: 201 });
     } catch (error: any) {
