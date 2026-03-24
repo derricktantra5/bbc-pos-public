@@ -1,5 +1,10 @@
 # DEVELOPMENT MASTER CHECKLIST & PHASES
 
+> **Project Status (Mar 25, 2026):**
+> Phases 1–8 COMPLETE ✅ | 0 known bugs | TypeScript clean | Build passes
+> Phase 9 (VPS Deploy + APK + UAT) is the final remaining phase — blocked on Hostinger VPS credentials.
+> `bob` branch HEAD: `54ef06a` | Total: 39 pages, 53 API routes, 14 bugs fixed across all phases.
+
 ## Phase 1 to Phase 6 (Completed)
 - [x] Phase 1: Foundation, DB Setup, Layouts, Assets.
 - [x] Phase 2: Master Data Management (Products, Inv, Employees, Members).
@@ -59,12 +64,35 @@
 - [x] Hybrid Tools: Batch Production. Add multiplier input (e.g. "Brew Sirup x5" cuts ingredient stock x5 instantly).
 - [x] Hybrid Tools: Smart Transfer. Auto-detect requesting branch from current POS. "1-Click order items under buffer".
 
-## Phase 8: Ecosystem Integration (Membership)
-- [ ] Setup membership architecture based on external source code.
-- [ ] POS QR Scanner integration for membership IDs.
+## Phase 8: Ecosystem Integration (Membership) ✅ COMPLETE
+- [x] Setup membership architecture based on external source code.
+  - `src/lib/membershipApi.ts` — typed proxy to live bigbrewcoffee.id API (addStamps, getRewards)
+  - `src/app/api/members/membership/route.ts` — HTTP proxy (GET rewards, POST stamps)
+  - Session cookie auth with auto-retry on 401
+  - `MEMBERSHIP_API_URL` env var for prod configuration
+- [x] POS QR Scanner integration for membership IDs.
+  - Prisma migration: `qrCode` UUID column on `Member` model
+  - `GET /api/members/qr` — generates QR code PNG (base64 data URL)
+  - `GET /api/members/scan` — resolves scanned QR UUID → Member record
+  - `QRScannerModal.tsx` — browser camera scanner (jsQR, back camera, animated overlay)
+  - `LoyaltyModal.tsx` — tabbed: Phone Search + QR Card (lazy-loaded scanner)
+  - Members backoffice — QR view + printable loyalty card per member
+- [x] Live membership reward integration at POS checkout.
+  - Checkout: fire-and-forget stamp sync to live bigbrewcoffee.id after every sale
+  - POS page: reward selector UI (25%/50%/free drink) with live `rewardDiscount` calculation
+  - Available rewards fetched from live API on member lookup
+  - Discount wired into final subtotal + journal entry
 
-## Phase 9: Hardware Deployment & Capacitor Build
+**Commit:** `54ef06a` (bob branch, Mar 25 2026) — tsc clean ✅, build passes ✅
+
+## Phase 9: Hardware Deployment & Capacitor Build ⏳ READY — awaiting VPS credentials
 - [ ] CI/CD Github Actions setup for Hostinger VPS.
+  - Full deployment guide at `docs/PHASE9_VPS_DEPLOY.md` (394 lines, 45-min estimated setup)
+  - Stack: Ubuntu 22.04 KVM + MySQL 8.0 + Nginx + PM2 + Certbot SSL
+  - Domains: `pos.bigbrewcoffee.id` + `bigbrewcoffee.id`
+  - `deploy.sh` script written for one-command future updates
 - [ ] Capacitor Android Build process.
 - [ ] Testing: Offline mode transaction caching.
 - [ ] UAT (User Acceptance Testing) at the Cafe.
+
+**Blocked on:** Hostinger KVM 2 VPS IP + root password (Zonula purchasing)
