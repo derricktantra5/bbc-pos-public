@@ -72,15 +72,31 @@ model Category {
 }
 
 model Modifier {
-  id   String @id @default(uuid())
-  name String @unique // "Ice", "Sugar", "Shot"
+  id           String @id @default(uuid())
+  name         String @unique // "ICE LEVEL", "FOAM", "BEANS"
+  selectionMin Int    @default(0) @map("selection_min") // 0 = optional, 1 = required
+  selectionMax Int    @default(1) @map("selection_max") // max options customer can pick
 
-  options ModifierOption[]
+  options  ModifierOption[]
+  products ProductModifier[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("modifiers")
+}
+
+model ProductModifier {
+  id         String @id @default(uuid())
+  productId  String @map("product_id")
+  modifierId String @map("modifier_id")
+  sortOrder  Int    @default(0) @map("sort_order")
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  modifier Modifier @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, modifierId])
+  @@map("product_modifiers")
 }
 
 model ModifierOption {
@@ -137,15 +153,15 @@ model InventoryItem {
   fixedCogs     Float  @default(0) @map("fixed_cogs") // Legacy field, kept for compatibility
   defaultSource String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
 
-  stocks          Stock[]
-  recipeDetails   RecipeDetail[]
-  transferItems   TransferItem[]
-  purchaseItems   PurchaseOrderItem[]
-  opnames         StockOpname[]
-  ledgerEntries   StockLedger[]
-  modifierOptions ModifierOption[]
-  batchRecipesAsOutput BatchRecipe[] @relation("BatchOutput")
-  batchRecipeItems     BatchRecipeItem[] @relation("BatchInput")
+  stocks               Stock[]
+  recipeDetails        RecipeDetail[]
+  transferItems        TransferItem[]
+  purchaseItems        PurchaseOrderItem[]
+  opnames              StockOpname[]
+  ledgerEntries        StockLedger[]
+  modifierOptions      ModifierOption[]
+  batchRecipesAsOutput BatchRecipe[]       @relation("BatchOutput")
+  batchRecipeItems     BatchRecipeItem[]   @relation("BatchInput")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -225,7 +241,7 @@ model TransferItem {
 
 model Product {
   id           String  @id @default(uuid())
-  name         String @unique
+  name         String  @unique
   categoryId   String? @map("category_id")
   description  String? @db.Text
   basePrice    Float   @map("base_price")
@@ -239,6 +255,7 @@ model Product {
   variants         ProductVariant[]
   recipes          RecipeDetail[]
   transactionItems TransactionItem[]
+  productModifiers ProductModifier[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -282,9 +299,9 @@ model RecipeDetail {
 }
 
 model BatchRecipe {
-  id                 String  @id @default(uuid())
-  outputItemId       String  @map("output_item_id")
-  baseOutputQuantity Float   @map("base_output_quantity")
+  id                 String @id @default(uuid())
+  outputItemId       String @map("output_item_id")
+  baseOutputQuantity Float  @map("base_output_quantity")
 
   outputItem InventoryItem     @relation("BatchOutput", fields: [outputItemId], references: [id])
   items      BatchRecipeItem[]
@@ -296,10 +313,10 @@ model BatchRecipe {
 }
 
 model BatchRecipeItem {
-  id             String  @id @default(uuid())
-  batchRecipeId  String  @map("batch_recipe_id")
-  inputItemId    String  @map("input_item_id")
-  quantityNeeded Float   @map("quantity_needed")
+  id             String @id @default(uuid())
+  batchRecipeId  String @map("batch_recipe_id")
+  inputItemId    String @map("input_item_id")
+  quantityNeeded Float  @map("quantity_needed")
 
   batchRecipe BatchRecipe   @relation(fields: [batchRecipeId], references: [id], onDelete: Cascade)
   inputItem   InventoryItem @relation("BatchInput", fields: [inputItemId], references: [id])
@@ -315,10 +332,10 @@ model BatchRecipeItem {
 // ============================================
 
 model Member {
-  id       String @id @default(uuid())
+  id       String  @id @default(uuid())
   name     String
-  phone    String @unique
-  cupCount Int    @default(0) @map("cup_count")
+  phone    String  @unique
+  cupCount Int     @default(0) @map("cup_count")
   qrCode   String? @unique @map("qr_code") // UUID-based QR identifier
 
   transactions Transaction[]
