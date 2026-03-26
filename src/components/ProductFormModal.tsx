@@ -212,8 +212,9 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
 
                         </div>
                         {/* Right Column */}
-                        <div className="space-y-4">
-                                       <div className="flex flex-col gap-2 mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                        <div className="space-y-5">
+                                       <div className="flex flex-col gap-2 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                        <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider mb-2 border-b border-gray-200 pb-2">Modifier Settings</h3>
                         <div className="flex items-center gap-2">
                             <input
                                 type="checkbox"
@@ -255,9 +256,10 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
 
 
                     {/* VARIANTS SECTION */}
-                    <div className="flex flex-col gap-2 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                        <div className="flex items-center justify-between mb-2">
-                            <label className="block text-sm font-semibold text-gray-700">Product Variants</label>
+                    <div className="flex flex-col gap-3 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                        <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider border-b border-gray-200 pb-2">Product Variants</h3>
+                        <div className="flex items-center justify-between">
+                            <label className="block text-xs text-gray-500 font-medium">Define size/flavor variants with individual pricing</label>
                             <button 
                                 type="button" 
                                 onClick={() => setFormData(prev => ({ 
@@ -271,7 +273,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         </div>
                         
                         {(formData.variants || []).map((variant, index) => (
-                            <div key={index} className="flex flex-col gap-2 mb-3 border-b border-gray-200 pb-3 relative bg-white p-2 rounded border border-gray-100 shadow-sm">
+                            <div key={index} className="flex flex-col gap-2 mb-3 border-b border-gray-200 pb-3 relative bg-white p-3 rounded-lg border border-gray-100 shadow-sm">
                                 <div className="absolute right-2 top-2 flex flex-col gap-1">
                                     <button
                                         type="button"

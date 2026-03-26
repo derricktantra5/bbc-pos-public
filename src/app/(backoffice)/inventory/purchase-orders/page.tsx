@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import { Plus, CheckCircle, Clock, PackageSearch , Search, Download } from "lucide-react";
 import PurchaseOrderFormModal from "@/components/PurchaseOrderFormModal";
@@ -17,6 +17,7 @@ export default function PurchaseOrdersPage() {
   const [receiveModalOpen, setReceiveModalOpen] = useState(false);
   const [selectedPO, setSelectedPO] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [expandedPO, setExpandedPO] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   
@@ -111,44 +112,100 @@ export default function PurchaseOrdersPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredData.map((po: any) => (
-                <tr key={po.id} className="hover:bg-white/60 transition-colors">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm font-medium text-gray-900">
-                      {new Date(po.createdAt).toLocaleDateString("id-ID")}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {po.id.split("-")[0]}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</div>
-                    <div className="text-xs text-gray-500">{po.items?.length || 0} items</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {po.location?.name || "-"}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                    Rp {po.totalAmount.toLocaleString("id-ID")}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${po.status === 'COMPLETED' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                      {po.status === 'COMPLETED' ? <CheckCircle className="w-3 h-3 mr-1 self-center" /> : <Clock className="w-3 h-3 mr-1 self-center" />}
-                      {po.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    {po.status === "PENDING" && (
-                      <button
-                        onClick={() => handleReceivePO(po)}
-                        className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
-                      >
-                        Receive
-                      </button>
+              {filteredData.map((po: any) => {
+                const isExpanded = expandedPO === po.id;
+                const statusStyle = po.status === 'COMPLETED' || po.status === 'RECEIVED'
+                  ? { backgroundColor: '#dcfce7', color: '#166534' }
+                  : { backgroundColor: '#fef3c7', color: '#92400e' };
+                return (
+                  <React.Fragment key={po.id}>
+                    <tr
+                      className="hover:bg-white/60 transition-colors cursor-pointer"
+                      onClick={() => setExpandedPO(isExpanded ? null : po.id)}
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">
+                          {new Date(po.createdAt).toLocaleDateString("id-ID")}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {po.id.split("-")[0]}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</div>
+                        <div className="text-xs text-gray-500">{po.items?.length || 0} items</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {po.location?.name || "-"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        Rp {po.totalAmount.toLocaleString("id-ID")}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          style={{ ...statusStyle, padding: '2px 10px', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        >
+                          {po.status === 'COMPLETED' || po.status === 'RECEIVED' ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                          {po.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        {po.status === "PENDING" && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleReceivePO(po); }}
+                            className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
+                          >
+                            Receive
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr>
+                        <td colSpan={6} style={{ padding: '16px 24px', backgroundColor: '#f9fafb' }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '14px' }}>
+                            <div>
+                              <div style={{ fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Supplier</div>
+                              <div style={{ color: '#6b7280' }}>{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</div>
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Dates</div>
+                              <div style={{ color: '#6b7280' }}>Created: {new Date(po.createdAt).toLocaleDateString("id-ID")}</div>
+                              {po.receivedAt && <div style={{ color: '#6b7280' }}>Received: {new Date(po.receivedAt).toLocaleDateString("id-ID")}</div>}
+                            </div>
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <div style={{ fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Items</div>
+                              <table style={{ width: '100%', fontSize: '13px', borderCollapse: 'collapse' }}>
+                                <thead>
+                                  <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
+                                    <th style={{ textAlign: 'left', padding: '4px 8px', color: '#9ca3af', fontWeight: 600 }}>Item</th>
+                                    <th style={{ textAlign: 'right', padding: '4px 8px', color: '#9ca3af', fontWeight: 600 }}>Qty</th>
+                                    <th style={{ textAlign: 'right', padding: '4px 8px', color: '#9ca3af', fontWeight: 600 }}>Unit Price</th>
+                                    <th style={{ textAlign: 'right', padding: '4px 8px', color: '#9ca3af', fontWeight: 600 }}>Subtotal</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {(po.items || []).map((item: any, idx: number) => (
+                                    <tr key={idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                                      <td style={{ padding: '4px 8px', color: '#374151' }}>{item.inventoryItem?.name || item.name || '-'}</td>
+                                      <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>{item.quantity}</td>
+                                      <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>Rp {(item.unitPrice || 0).toLocaleString('id-ID')}</td>
+                                      <td style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 600, color: '#374151' }}>Rp {((item.unitPrice || 0) * (item.quantity || 0)).toLocaleString('id-ID')}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div>
+                              <div style={{ fontWeight: 700, color: '#374151' }}>Total: <span style={{ color: '#142751' }}>Rp {po.totalAmount.toLocaleString("id-ID")}</span></div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                </tr>
-              ))}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         )}
