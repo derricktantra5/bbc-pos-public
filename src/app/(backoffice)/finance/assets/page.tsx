@@ -16,6 +16,10 @@ export default function AssetTrackingPage() {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Depreciation
+  const [showDepreciation, setShowDepreciation] = useState(false);
+  const [usefulLifeYears, setUsefulLifeYears] = useState<Record<string, number>>({});
+
   const fetchAssets = async () => {
     setLoading(true);
     try {
@@ -63,7 +67,15 @@ export default function AssetTrackingPage() {
     }
   };
 
-  const totalValue = assets.reduce((sum, a) => sum + (a.balance || 0), 0);
+  const getDepreciation = (asset: any) => {
+    if (!showDepreciation) return 0;
+    const life = usefulLifeYears[asset.id];
+    if (!life || life <= 0) return 0;
+    return (asset.balance || 0) / life;
+  };
+
+  const totalDepreciation = showDepreciation ? assets.reduce((sum, a) => sum + getDepreciation(a), 0) : 0;
+  const totalValue = assets.reduce((sum, a) => sum + (a.balance || 0), 0) - totalDepreciation;
 
   return (
     <div className="space-y-6">
@@ -100,7 +112,22 @@ export default function AssetTrackingPage() {
             <div className="text-4xl font-bold font-open-sauce">
                 Rp {totalValue.toLocaleString('id-ID')}
             </div>
-            <p className="text-sm mt-2 text-white/70">Sum of all ASSET + CASH ledgers</p>
+            <p className="text-sm mt-2 text-white/70">
+              {showDepreciation ? `After depreciation: -Rp ${Math.round(totalDepreciation).toLocaleString('id-ID')}/yr` : 'Sum of all ASSET + CASH ledgers'}
+            </p>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 flex flex-col justify-center">
+            <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                    type="checkbox"
+                    checked={showDepreciation}
+                    onChange={(e) => setShowDepreciation(e.target.checked)}
+                    className="w-5 h-5 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
+                />
+                <span className="text-sm font-bold text-gray-800">Hitung depresiasi</span>
+            </label>
+            <p className="text-xs text-gray-500 mt-2">Straight-line depreciation: Book Value / Useful Life (years). Set useful life per asset below.</p>
         </div>
       </div>
 
@@ -114,6 +141,8 @@ export default function AssetTrackingPage() {
                 <th className="px-6 py-4 font-semibold">COA Code</th>
                 <th className="px-6 py-4 font-semibold">Asset Category</th>
                 <th className="px-6 py-4 font-semibold text-right">Current Book Value</th>
+                {showDepreciation && <th className="px-6 py-4 font-semibold text-center">Useful Life (yr)</th>}
+                {showDepreciation && <th className="px-6 py-4 font-semibold text-right">Depr./Year</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200/50">
@@ -132,11 +161,13 @@ export default function AssetTrackingPage() {
                   if (!rows || rows.length === 0) return [];
                   return [
                     <tr key={`header-${g}`} className="bg-gray-50/80">
-                      <td colSpan={3} className="px-6 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                      <td colSpan={showDepreciation ? 5 : 3} className="px-6 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
                         {groupLabels[g] || g}
                       </td>
                     </tr>,
-                    ...rows.map((asset: any) => (
+                    ...rows.map((asset: any) => {
+                      const depr = getDepreciation(asset);
+                      return (
                       <tr key={asset.id} className="hover:bg-bbc-primary/5 transition-colors group">
                         <td className="px-6 py-4 text-sm text-gray-500 font-mono">{asset.code}</td>
                         <td className="px-6 py-4 font-medium text-gray-800 flex items-center gap-3">
@@ -146,14 +177,32 @@ export default function AssetTrackingPage() {
                         <td className={`px-6 py-4 font-semibold text-right font-mono ${asset.balance < 0 ? 'text-red-500' : 'text-gray-800'}`}>
                           Rp {(asset.balance || 0).toLocaleString('id-ID')}
                         </td>
+                        {showDepreciation && (
+                          <td className="px-6 py-4 text-center">
+                            <input
+                              type="number"
+                              min="1"
+                              placeholder="—"
+                              value={usefulLifeYears[asset.id] || ''}
+                              onChange={(e) => setUsefulLifeYears(prev => ({ ...prev, [asset.id]: Number(e.target.value) || 0 }))}
+                              className="w-20 border border-gray-200 rounded px-2 py-1 text-sm text-center focus:outline-none focus:border-bbc-primary"
+                            />
+                          </td>
+                        )}
+                        {showDepreciation && (
+                          <td className="px-6 py-4 font-semibold text-right font-mono text-orange-600">
+                            {depr > 0 ? `Rp ${Math.round(depr).toLocaleString('id-ID')}` : '—'}
+                          </td>
+                        )}
                       </tr>
-                    )),
+                      );
+                    }),
                   ];
                 });
               })()}
               {assets.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="px-6 py-8 text-center text-gray-500">
+                  <td colSpan={showDepreciation ? 5 : 3} className="px-6 py-8 text-center text-gray-500">
                     No ASSET accounts found. Check Chart of Accounts.
                   </td>
                 </tr>
@@ -162,10 +211,18 @@ export default function AssetTrackingPage() {
               {assets.length > 0 && (
                 <tr className="bg-bbc-primary/10 border-t-2 border-bbc-primary/30">
                   <td className="px-6 py-4" />
-                  <td className="px-6 py-4 font-bold text-gray-800 text-sm uppercase tracking-wide">Total Assets</td>
+                  <td className="px-6 py-4 font-bold text-gray-800 text-sm uppercase tracking-wide">
+                    Total Assets{showDepreciation && totalDepreciation > 0 ? ' (after depreciation)' : ''}
+                  </td>
                   <td className="px-6 py-4 font-bold text-right text-bbc-primary font-mono text-lg">
                     Rp {totalValue.toLocaleString('id-ID')}
                   </td>
+                  {showDepreciation && <td className="px-6 py-4" />}
+                  {showDepreciation && (
+                    <td className="px-6 py-4 font-bold text-right text-orange-600 font-mono">
+                      {totalDepreciation > 0 ? `Rp ${Math.round(totalDepreciation).toLocaleString('id-ID')}` : '—'}
+                    </td>
+                  )}
                 </tr>
               )}
             </tbody>

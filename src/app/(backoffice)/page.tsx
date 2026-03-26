@@ -171,8 +171,16 @@ export default async function BackofficeDashboard({
 
     return (
         <div className="space-y-6">
+            <style dangerouslySetInnerHTML={{ __html: `
+                details > summary { cursor: pointer; list-style: none; }
+                details > summary::-webkit-details-marker { display: none; }
+                details > summary::before { content: "\\25B6"; display: inline-block; margin-right: 8px; font-size: 10px; transition: transform 0.2s; }
+                details[open] > summary::before { transform: rotate(90deg); }
+            `}} />
             <DashboardHeader />
 
+            <details open>
+                <summary className="font-bold text-lg text-gray-800 mb-4 select-none">Key Metrics</summary>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="bg-white bg-texture-light p-6 rounded-xl shadow-md border border-gray-200 relative overflow-hidden group hover:shadow-lg transition-shadow">
                     <div className="absolute -right-6 -top-6 text-gray-100 group-hover:scale-110 transition-transform duration-500">
@@ -233,11 +241,16 @@ export default async function BackofficeDashboard({
                 </div>
             </div>
 
-            <DashboardCharts 
-                salesData={realSalesDataOrdered} 
-                topItems={realTopItems} 
-                hourlyData={realHourlyData} 
-            />
+            </details>
+
+            <details open>
+                <summary className="font-bold text-lg text-gray-800 mb-4 select-none">Charts & Analytics</summary>
+                <DashboardCharts
+                    salesData={realSalesDataOrdered}
+                    topItems={realTopItems}
+                    hourlyData={realHourlyData}
+                />
+            </details>
         </div>
     );
 }
