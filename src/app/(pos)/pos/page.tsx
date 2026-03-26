@@ -27,6 +27,7 @@ type CartItem = {
     product: Product;
     quantity: number;
     modifiers?: Modifiers;
+    discount?: number;
 };
 
 export default function PosTerminal() {
@@ -85,7 +86,9 @@ export default function PosTerminal() {
             if (item.modifiers && item.modifiers.options) {
                 modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
             }
-            return total + ((item.product.basePrice + modPrice) * item.quantity);
+            const unitPrice = item.product.basePrice + modPrice;
+            const discountPerUnit = item.discount || 0;
+            return total + (Math.max(0, unitPrice - discountPerUnit) * item.quantity);
         }, 0);
     }, [cartItems]);
 
@@ -232,7 +235,7 @@ export default function PosTerminal() {
         }
     };
 
-    const handleCheckout = async (paymentMethod: string, customGross?: number) => {
+    const handleCheckout = async (paymentMethod: string, customGross?: number, notes?: string) => {
         if (!location) {
             showAlert("Please select a location from the top header before checking out.", { type: "warning" });
             return;
@@ -249,7 +252,8 @@ export default function PosTerminal() {
             memberId: activeMember?.id,
             totalGross: customGross !== undefined ? customGross : total,
             locationId: location.id,
-            discountAmount: Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount)
+            discountAmount: Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount),
+            notes: notes || undefined
         };
 
         try {
@@ -425,7 +429,10 @@ export default function PosTerminal() {
                                                 {item.modifiers.notes && <p className="truncate italic">Note: {item.modifiers.notes}</p>}
                                             </div>
                                         )}
-                                        <p className="text-bbc-primary font-bold text-sm mt-0.5">Rp {(item.product.basePrice + (item.modifiers?.options?.reduce((s, o) => s + (o.priceDelta||0), 0) || 0)).toLocaleString("id-ID")}</p>
+                                        <p className="text-bbc-primary font-bold text-sm mt-0.5">
+                                            Rp {Math.max(0, (item.product.basePrice + (item.modifiers?.options?.reduce((s, o) => s + (o.priceDelta||0), 0) || 0)) - (item.discount || 0)).toLocaleString("id-ID")}
+                                            {(item.discount || 0) > 0 && <span className="text-green-600 text-[10px] ml-1 line-through font-normal">Rp {(item.product.basePrice + (item.modifiers?.options?.reduce((s, o) => s + (o.priceDelta||0), 0) || 0)).toLocaleString("id-ID")}</span>}
+                                        </p>
                                     </div>
                                     <div className="flex items-center gap-2 bg-gray-50 rounded-lg p-1 border border-gray-200 shrink-0 self-center">
                                         <button onClick={(e) => { e.stopPropagation(); updateQuantity(item.cartItemId, -1); }} className="w-7 h-7 flex items-center justify-center text-gray-600 hover:bg-white hover:text-red-500 rounded transition-colors shadow-sm">
@@ -436,6 +443,24 @@ export default function PosTerminal() {
                                             <Plus className="w-4 h-4" />
                                         </button>
                                     </div>
+                                    </div>
+                                    {/* Per-item discount */}
+                                    <div className="border-t border-dashed border-gray-200 pt-1.5 flex items-center gap-2">
+                                        <label className="text-[10px] text-gray-500 font-semibold whitespace-nowrap">Diskon (Rp)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            placeholder="0"
+                                            value={item.discount || ""}
+                                            onChange={(e) => {
+                                                const val = Number(e.target.value) || 0;
+                                                setCartItems(prev => prev.map(ci => ci.cartItemId === item.cartItemId ? { ...ci, discount: val } : ci));
+                                            }}
+                                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-bbc-primary"
+                                        />
+                                        {(item.discount || 0) > 0 && (
+                                            <span className="text-green-600 text-[10px] font-bold whitespace-nowrap">-Rp {(item.discount! * item.quantity).toLocaleString("id-ID")}</span>
+                                        )}
                                     </div>
                                     {/* Per-item promo checkboxes */}
                                     {(() => {

@@ -10,12 +10,13 @@ type Props = {
     total: number;
     grabTotal?: number;
     gojekTotal?: number;
-    onConfirm: (method: string, finalTotal: number) => void;
+    onConfirm: (method: string, finalTotal: number, notes?: string) => void;
     isLoading?: boolean;
 };
 
 export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, onConfirm, isLoading = false }: Props) {
     const [selectedMethod, setSelectedMethod] = useState<string>("QRIS");
+    const [notes, setNotes] = useState("");
 
     if (!isOpen) return null;
 
@@ -75,6 +76,17 @@ export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekT
                         </div>
                     )}
 
+                    <div className="mb-4">
+                        <textarea
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder="Catatan (opsional)"
+                            className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary resize-none bg-gray-50 focus:bg-white transition-colors"
+                            rows={2}
+                            disabled={isLoading}
+                        />
+                    </div>
+
                     <div className="flex gap-3">
                         <button
                             onClick={onClose}
@@ -84,7 +96,7 @@ export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekT
                             Cancel
                         </button>
                         <button
-                            onClick={() => onConfirm(selectedMethod, displayTotal)}
+                            onClick={() => onConfirm(selectedMethod, displayTotal, notes || undefined)}
                             disabled={isLoading}
                             className="flex-[2] py-4 bg-bbc-primary text-white rounded-xl font-bold text-lg shadow-md hover:bg-bbc-primary/90 transition-all active:scale-[0.98] disabled:opacity-80 disabled:cursor-not-allowed disabled:active:scale-100 flex justify-center items-center"
                         >

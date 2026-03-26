@@ -42,6 +42,19 @@ export default function POSTransactionsPage() {
     const [loading, setLoading] = useState(true);
     const { showAlert } = useAlert();
     const [voidModalOpen, setVoidModalOpen] = useState(false);
+    const [search, setSearch] = useState("");
+
+    const filteredTransactions = transactions.filter(t => {
+        if (!search.trim()) return true;
+        const q = search.toLowerCase();
+        const itemNames = (t.items || []).map((i: any) => i.product?.name || "").join(" ").toLowerCase();
+        return (
+            t.id?.toLowerCase().includes(q) ||
+            t.paymentMethod?.toLowerCase().includes(q) ||
+            String(t.totalGross).includes(q) ||
+            itemNames.includes(q)
+        );
+    });
 
     const fetchTransactions = async () => {
         setLoading(true);
@@ -116,11 +129,18 @@ export default function POSTransactionsPage() {
             <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
                 {/* Left Pane: Transaction List */}
                 <div className="w-full md:w-96 bg-white border-r border-gray-200 flex flex-col h-full">
-                    <div className="p-4 border-b border-gray-100 bg-gray-50/50">
+                    <div className="p-4 border-b border-gray-100 bg-gray-50/50 space-y-3">
                         <h2 className="font-bold text-gray-700 flex items-center gap-2">
                             <Receipt className="w-5 h-5 text-bbc-primary" />
                             Recent Sales
                         </h2>
+                        <input
+                            type="text"
+                            placeholder="Cari ID, metode, jumlah, item..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                        />
                     </div>
                     <div className="flex-1 overflow-y-auto p-3 space-y-2">
                         {loading ? (
@@ -131,7 +151,7 @@ export default function POSTransactionsPage() {
                                 <p className="font-bold text-gray-500">No Transactions</p>
                             </div>
                         ) : (
-                            transactions.map(t => (
+                            filteredTransactions.map(t => (
                                 <button 
                                     key={t.id} 
                                     onClick={() => setSelectedTx(t)}
