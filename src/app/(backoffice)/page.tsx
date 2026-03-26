@@ -8,8 +8,13 @@ export default async function BackofficeDashboard({
 }: {
     searchParams: { from?: string; to?: string };
 }) {
-    const fromDate = searchParams.from ? new Date(searchParams.from) : undefined;
-    const toDate = searchParams.to ? new Date(searchParams.to) : undefined;
+    // Parse YYYY-MM-DD as WIB (UTC+7) to avoid UTC midnight shifting the date
+    const parseWIB = (s: string) => {
+        const [y, m, d] = s.split('-').map(Number);
+        return new Date(y, m - 1, d); // local time (server is UTC, but date field stores WIB dates)
+    };
+    const fromDate = searchParams.from ? parseWIB(searchParams.from) : undefined;
+    const toDate = searchParams.to ? parseWIB(searchParams.to) : undefined;
 
     // Filters that depend on the selected date
     // NOTE: use `date` field (actual transaction date), NOT `createdAt` (DB insert time)

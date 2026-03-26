@@ -16,16 +16,24 @@ function DashboardHeaderContent() {
         to: toParam ? new Date(toParam) : undefined
     };
 
+    // Format as YYYY-MM-DD in local time (WIB) — avoids UTC offset shifting the date
+    const toLocalDateStr = (d: Date) => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    };
+
     const handleRangeChange = (range: DateRange) => {
         const params = new URLSearchParams(searchParams.toString());
         if (range.from) {
-            params.set("from", range.from.toISOString());
+            params.set("from", toLocalDateStr(range.from));
         } else {
             params.delete("from");
         }
         
         if (range.to) {
-            params.set("to", range.to.toISOString());
+            params.set("to", toLocalDateStr(range.to));
         } else {
             params.delete("to");
         }
