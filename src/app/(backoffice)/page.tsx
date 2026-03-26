@@ -12,14 +12,19 @@ export default async function BackofficeDashboard({
     const toDate = searchParams.to ? new Date(searchParams.to) : undefined;
 
     // Filters that depend on the selected date
+    // NOTE: use `date` field (actual transaction date), NOT `createdAt` (DB insert time)
     const dateFilter: any = {};
     if (fromDate || toDate) {
-        dateFilter.createdAt = {};
-        if (fromDate) dateFilter.createdAt.gte = fromDate;
+        dateFilter.date = {};
+        if (fromDate) {
+            const start = new Date(fromDate);
+            start.setHours(0, 0, 0, 0);
+            dateFilter.date.gte = start;
+        }
         if (toDate) {
             const end = new Date(toDate);
             end.setHours(23, 59, 59, 999);
-            dateFilter.createdAt.lte = end;
+            dateFilter.date.lte = end;
         }
     }
 
@@ -43,7 +48,7 @@ export default async function BackofficeDashboard({
 
     // 3. Transactions 
     const rawTransactions = await prisma.transaction.findMany({
-        orderBy: { createdAt: 'desc' },
+        orderBy: { date: 'desc' },
         where: { 
             status: 'COMPLETED',
             ...dateFilter
@@ -70,7 +75,7 @@ export default async function BackofficeDashboard({
         }
 
         rawTransactions.forEach(t => {
-            const dayStr = `${t.createdAt.getDate()}/${t.createdAt.getMonth()+1}`;
+            const dayStr = `${t.date.getDate()}/${t.date.getMonth()+1}`;
             if (salesMap[dayStr] !== undefined) {
                  salesMap[dayStr] += Number(t.totalGross);
             }
@@ -85,8 +90,8 @@ export default async function BackofficeDashboard({
         sevenDaysAgo.setHours(0, 0, 0, 0);
 
         const weeklyTx = await prisma.transaction.findMany({
-            where: { createdAt: { gte: sevenDaysAgo }, status: 'COMPLETED' },
-            select: { createdAt: true, totalGross: true }
+            where: { date: { gte: sevenDaysAgo }, status: 'COMPLETED' },
+            select: { date: true, totalGross: true }
         });
 
         const salesMap: Record<string, number> = {};
@@ -99,7 +104,7 @@ export default async function BackofficeDashboard({
         }
 
         weeklyTx.forEach(t => {
-            const dayStr = days[t.createdAt.getDay()];
+            const dayStr = days[t.date.getDay()];
             if (salesMap[dayStr] !== undefined) {
                  salesMap[dayStr] += Number(t.totalGross);
             }
@@ -146,7 +151,7 @@ export default async function BackofficeDashboard({
     }
 
     rawTransactions.forEach(t => {
-        const hrStr = t.createdAt.getHours().toString().padStart(2, '0') + ':00';
+        const hrStr = t.date.getHours().toString().padStart(2, '0') + ':00';
         if (hoursMap[hrStr] !== undefined) {
             hoursMap[hrStr]++;
         } else {
