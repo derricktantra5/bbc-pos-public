@@ -33,6 +33,7 @@ export type DBModifierOption = {
 export type DBModifier = {
     id: string;
     name: string;
+    selectionMin?: number;
     options: DBModifierOption[];
 };
 
@@ -53,6 +54,7 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
     const [selectedOptions, setSelectedOptions] = useState<Record<string, DBModifierOption>>({});
     const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(undefined);
     const [notes, setNotes] = useState("");
+    const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
     // Identify which modifier groups apply to this specific product
     const activeModifiers = useMemo(() => {
@@ -94,6 +96,17 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
     if (!isOpen || !product) return null;
 
     const handleSubmit = () => {
+        const errors: Record<string, string> = {};
+        activeModifiers.forEach(modGroup => {
+            if ((modGroup.selectionMin ?? 0) >= 1 && !selectedOptions[modGroup.id]) {
+                errors[modGroup.id] = `${modGroup.name} wajib dipilih`;
+            }
+        });
+        if (Object.keys(errors).length > 0) {
+            setValidationErrors(errors);
+            return;
+        }
+        setValidationErrors({});
         onConfirm(product, { notes, options: Object.values(selectedOptions) }, selectedVariant);
         onClose();
     };
@@ -140,14 +153,17 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
 
                     {activeModifiers.map((modGroup) => (
                         <div key={modGroup.id}>
-                            <label className="block text-sm font-bold text-gray-800 mb-3">{modGroup.name}</label>
+                            <label className="block text-sm font-bold text-gray-800 mb-3">
+                                {modGroup.name}
+                                {(modGroup.selectionMin ?? 0) >= 1 && <span className="text-red-500 ml-1">*</span>}
+                            </label>
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                                 {modGroup.options.map((opt) => {
                                     const isSelected = selectedOptions[modGroup.id]?.id === opt.id;
                                     return (
                                         <button
                                             key={opt.id}
-                                            onClick={() => setSelectedOptions(prev => ({...prev, [modGroup.id]: opt}))}
+                                            onClick={() => { setSelectedOptions(prev => ({...prev, [modGroup.id]: opt})); setValidationErrors(prev => { const n = {...prev}; delete n[modGroup.id]; return n; }); }}
                                             className={`w-full py-2.5 px-3 rounded-lg border font-semibold transition-all duration-150 active:scale-95 text-xs flex flex-col items-center justify-center ${isSelected
                                                     ? "bg-bbc-primary border-bbc-primary text-white shadow-md"
                                                     : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
@@ -159,6 +175,9 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
                                     );
                                 })}
                             </div>
+                            {validationErrors[modGroup.id] && (
+                                <p className="text-red-500 text-xs mt-1 font-medium">{validationErrors[modGroup.id]}</p>
+                            )}
                         </div>
                     ))}
 
