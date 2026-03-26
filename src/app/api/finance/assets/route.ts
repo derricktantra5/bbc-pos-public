@@ -3,9 +3,10 @@ import { prisma } from '@/lib/prisma';
 
 export async function GET() {
   try {
-    // Return all ASSET coa with their running balances
+    // Return all ASSET + CASH coa with their running balances (matches dashboard calculation)
     const assetCoas = await prisma.chartOfAccount.findMany({
-      where: { ledgerGroup: 'ASSET' }
+      where: { ledgerGroup: { in: ['ASSET', 'CASH'] } },
+      orderBy: [{ ledgerGroup: 'asc' }, { code: 'asc' }],
     });
 
     const withBalances = await Promise.all(assetCoas.map(async (coa) => {

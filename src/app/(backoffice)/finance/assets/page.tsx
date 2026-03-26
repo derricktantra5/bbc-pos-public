@@ -100,7 +100,7 @@ export default function AssetTrackingPage() {
             <div className="text-4xl font-bold font-open-sauce">
                 Rp {totalValue.toLocaleString('id-ID')}
             </div>
-            <p className="text-sm mt-2 text-white/70">Sum of all ASSET ledgers</p>
+            <p className="text-sm mt-2 text-white/70">Sum of all ASSET + CASH ledgers</p>
         </div>
       </div>
 
@@ -117,22 +117,54 @@ export default function AssetTrackingPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200/50">
-              {assets.map((asset) => (
-                <tr key={asset.id} className="hover:bg-bbc-primary/5 transition-colors group">
-                  <td className="px-6 py-4 text-sm text-gray-500 font-mono">{asset.code}</td>
-                  <td className="px-6 py-4 font-medium text-gray-800 flex items-center gap-3">
-                    <Wallet className="w-4 h-4 text-bbc-primary/50" />
-                    {asset.name}
-                  </td>
-                  <td className="px-6 py-4 font-semibold text-right text-gray-800 font-mono">
-                    Rp {(asset.balance || 0).toLocaleString('id-ID')}
-                  </td>
-                </tr>
-              ))}
+              {/* Group rows by ledger_group with a section header */}
+              {(() => {
+                const groups: Record<string, typeof assets> = {};
+                assets.forEach(a => {
+                  const g = a.ledgerGroup || 'ASSET';
+                  if (!groups[g]) groups[g] = [];
+                  groups[g].push(a);
+                });
+                const groupOrder = ['CASH', 'ASSET'];
+                const groupLabels: Record<string, string> = { CASH: '💵 Cash & Bank', ASSET: '🏦 Fixed Assets' };
+                return groupOrder.flatMap(g => {
+                  const rows = groups[g];
+                  if (!rows || rows.length === 0) return [];
+                  return [
+                    <tr key={`header-${g}`} className="bg-gray-50/80">
+                      <td colSpan={3} className="px-6 py-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                        {groupLabels[g] || g}
+                      </td>
+                    </tr>,
+                    ...rows.map((asset: any) => (
+                      <tr key={asset.id} className="hover:bg-bbc-primary/5 transition-colors group">
+                        <td className="px-6 py-4 text-sm text-gray-500 font-mono">{asset.code}</td>
+                        <td className="px-6 py-4 font-medium text-gray-800 flex items-center gap-3">
+                          <Wallet className="w-4 h-4 text-bbc-primary/50" />
+                          {asset.name}
+                        </td>
+                        <td className={`px-6 py-4 font-semibold text-right font-mono ${asset.balance < 0 ? 'text-red-500' : 'text-gray-800'}`}>
+                          Rp {(asset.balance || 0).toLocaleString('id-ID')}
+                        </td>
+                      </tr>
+                    )),
+                  ];
+                });
+              })()}
               {assets.length === 0 && (
                 <tr>
                   <td colSpan={3} className="px-6 py-8 text-center text-gray-500">
                     No ASSET accounts found. Check Chart of Accounts.
+                  </td>
+                </tr>
+              )}
+              {/* Total row */}
+              {assets.length > 0 && (
+                <tr className="bg-bbc-primary/10 border-t-2 border-bbc-primary/30">
+                  <td className="px-6 py-4" />
+                  <td className="px-6 py-4 font-bold text-gray-800 text-sm uppercase tracking-wide">Total Assets</td>
+                  <td className="px-6 py-4 font-bold text-right text-bbc-primary font-mono text-lg">
+                    Rp {totalValue.toLocaleString('id-ID')}
                   </td>
                 </tr>
               )}
