@@ -10,6 +10,7 @@ export type QueuedRequest = {
 };
 
 const QUEUE_KEY = "bbc_sync_queue";
+const MAX_RETRIES = 5;
 
 export const getSyncQueue = (): QueuedRequest[] => {
     if (typeof window === "undefined") return [];
@@ -46,8 +47,11 @@ let isSyncing = false;
 export const processSyncQueue = async () => {
     if (isSyncing) return;
     
-    const queue = getSyncQueue();
-    if (queue.length === 0) return;
+    const queue = getSyncQueue().filter(req => req.retryCount < MAX_RETRIES);
+    if (queue.length === 0) {
+        saveSyncQueue(queue);
+        return;
+    }
 
     isSyncing = true;
     let updatedQueue = [...queue];

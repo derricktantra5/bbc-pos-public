@@ -19,7 +19,7 @@ async function authenticate(): Promise<string> {
     const res = await fetch(`${BASE_URL}/api/admin/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: "bigbrew2025" }),
+        body: JSON.stringify({ password: process.env.MEMBERSHIP_API_PASSWORD }),
     });
 
     if (!res.ok) {
