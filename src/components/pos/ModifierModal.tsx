@@ -107,7 +107,16 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
             return;
         }
         setValidationErrors({});
-        onConfirm(product, { notes, options: Object.values(selectedOptions) }, selectedVariant);
+        // Enrich options with modifierName/optionName so the cart can display them
+        const enrichedOptions = activeModifiers
+            .filter(m => selectedOptions[m.id])
+            .map(m => ({
+                ...selectedOptions[m.id],
+                modifierId: m.id,
+                modifierName: m.name,
+                optionName: selectedOptions[m.id].name,
+            }));
+        onConfirm(product, { notes, options: enrichedOptions }, selectedVariant);
         onClose();
     };
 
