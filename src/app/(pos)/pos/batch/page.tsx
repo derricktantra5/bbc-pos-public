@@ -149,8 +149,8 @@ export default function BatchProductionPage() {
       }
   };
 
-  // Only SUPPLY items are valid batch production outputs (semi-finished goods in schema)
-  const semiFinishedItems = items.filter(i => i.type === "SUPPLY");
+  // SEMI_FINISHED items are valid batch production outputs (ingredients for recipes)
+  const semiFinishedItems = items.filter(i => i.type === "SEMI_FINISHED");
 
   const handleAddInput = () => {
     setInputs([...inputs, { inputItemId: "", inputQuantity: 1 }]);
