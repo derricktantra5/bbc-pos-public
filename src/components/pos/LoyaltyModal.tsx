@@ -35,6 +35,7 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
     const [showScanner, setShowScanner] = useState(false);
+    const [searchResults, setSearchResults] = useState<Member[]>([]);
 
     if (!isOpen) return null;
 
@@ -57,23 +58,24 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
 
         setIsLoading(true);
         setError("");
+        setSearchResults([]);
 
         try {
-            const res = await fetch(`/api/members/search?phone=${encodeURIComponent(phone)}`);
+            const res = await fetch(`/api/members/search?q=${encodeURIComponent(phone)}`);
             if (res.ok) {
                 const data = await res.json();
                 // Handle both single member response and array of members
-                const members = Array.isArray(data) ? data : [data];
+                const members: Member[] = Array.isArray(data) ? data : [data];
                 
                 if (members.length === 1) {
-                    // Exact match or single result
+                    // Exact match or single result — apply directly
                     const member = members[0];
                     const rewards = await fetchRewards(member.phone);
                     onApplyMember({ ...member, availableRewards: rewards });
                     onClose();
                 } else {
-                    // Multiple results - show list for user to select
-                    setError(`Found ${members.length} members. Please refine your search.`);
+                    // Multiple results — show selectable list
+                    setSearchResults(members);
                 }
             } else if (res.status === 404) {
                 setError("Member not found. Please register them in the Backoffice.");
@@ -85,6 +87,12 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleSelectMember = async (member: Member) => {
+        const rewards = await fetchRewards(member.phone);
+        onApplyMember({ ...member, availableRewards: rewards });
+        onClose();
     };
 
     const handleQRFound = async (member: Member) => {
@@ -140,19 +148,19 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
                         {activeTab === "phone" && (
                             <>
                                 <p className="text-gray-600 mb-4 font-medium text-sm">
-                                    Enter member&apos;s phone number to link this transaction and check for possible rewards.
+                                    Search by phone number or name to link this transaction and check for possible rewards.
                                 </p>
                                 <form onSubmit={handleSearch} className="space-y-4">
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Phone Number</label>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Phone or Name</label>
                                         <div className="relative">
                                             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                                 <Search className="h-5 w-5 text-gray-400" />
                                             </div>
                                             <input
-                                                type="tel"
+                                                type="text"
                                                 required
-                                                placeholder="081234..."
+                                                placeholder="081234... or member name"
                                                 className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:border-bbc-primary outline-none transition-all font-medium"
                                                 value={phone}
                                                 onChange={(e) => setPhone(e.target.value)}
@@ -179,6 +187,32 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
                                         )}
                                     </button>
                                 </form>
+
+                                {/* Multiple search results — selectable list */}
+                                {searchResults.length > 1 && (
+                                    <div className="mt-4 space-y-2">
+                                        <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">
+                                            {searchResults.length} members found — tap to select
+                                        </p>
+                                        <div className="max-h-48 overflow-y-auto space-y-2">
+                                            {searchResults.map(m => (
+                                                <button
+                                                    key={m.id}
+                                                    onClick={() => handleSelectMember(m)}
+                                                    className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-bbc-primary hover:bg-bbc-primary/5 transition-all flex items-center gap-3"
+                                                >
+                                                    <div className="w-9 h-9 rounded-full bg-bbc-primary/10 flex items-center justify-center text-bbc-primary shrink-0">
+                                                        <UserCheck className="w-4 h-4" />
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="font-bold text-gray-900 text-sm truncate">{m.name}</p>
+                                                        <p className="text-xs text-gray-500">{m.phone} · {m.cupCount} cups</p>
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </>
                         )}
 
