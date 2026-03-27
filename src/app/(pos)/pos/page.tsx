@@ -35,6 +35,7 @@ export default function PosTerminal() {
     const [modifiers, setModifiers] = useState<DBModifier[]>([]);
     const [promos, setPromos] = useState<any[]>([]);
     const [taxes, setTaxes] = useState<any[]>([]);
+    const [storeSettings, setStoreSettings] = useState<{ taxRate: number } | null>(null);
     const [appliedPromo, setAppliedPromo] = useState<any | null>(null);
     const [itemPromos, setItemPromos] = useState<Record<string, string[]>>({}); // cartItemId -> promoIds[]
     const [activeCategory, setActiveCategory] = useState<string>("All Items");
@@ -55,16 +56,21 @@ export default function PosTerminal() {
     useEffect(() => {
         const fetchInitialData = async () => {
             try {
-                const [prodRes, modRes, promoRes, taxRes] = await Promise.all([
+                const [prodRes, modRes, promoRes, taxRes, settingsRes] = await Promise.all([
                     fetchApi("/api/products"),
                     fetchApi("/api/modifiers"),
                     fetchApi("/api/promos"),
-                    fetchApi("/api/taxes")
+                    fetchApi("/api/taxes"),
+                    fetchApi("/api/settings")
                 ]);
                 if (prodRes.ok) setProducts(await prodRes.json());
                 if (modRes.ok) setModifiers(await modRes.json());
                 if (promoRes.ok) setPromos(await promoRes.json());
                 if (taxRes.ok) setTaxes(await taxRes.json());
+                if (settingsRes.ok) {
+                    const s = await settingsRes.json();
+                    if (s && s.taxRate !== undefined) setStoreSettings({ taxRate: s.taxRate });
+                }
             } catch (error) {
                 console.error("Failed to fetch POS setup data:", error);
             } finally {
@@ -74,8 +80,19 @@ export default function PosTerminal() {
         fetchInitialData();
     }, []);
 
-    // Derived State
-    const categories = ["All Items", ...Array.from(new Set(products.map(p => typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized"))))];
+    // Derived State — sort categories by sortOrder from DB
+    const categories = useMemo(() => {
+        const catMap = new Map<string, number>();
+        products.forEach(p => {
+            const cat = typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized");
+            const sortOrder = typeof p.category === "object" && p.category ? ((p.category as any).sortOrder ?? 999) : 999;
+            if (!catMap.has(cat) || sortOrder < catMap.get(cat)!) {
+                catMap.set(cat, sortOrder);
+            }
+        });
+        const sorted = Array.from(catMap.entries()).sort((a, b) => a[1] - b[1]).map(e => e[0]);
+        return ["All Items", ...sorted];
+    }, [products]);
     const filteredProducts = activeCategory === "All Items"
         ? products
         : products.filter(p => (typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized")) === activeCategory);
@@ -152,9 +169,11 @@ export default function PosTerminal() {
     const finalSubtotal = Math.max(0, subtotal - loyaltyDiscount - promoDiscount - rewardDiscount);
     
     const taxRate = useMemo(() => {
-        if (taxes.length === 0) return 0.11; // Fallback to 11% PPN
-        return taxes.reduce((sum, t) => sum + (t.isActive ? t.rate : 0), 0) / 100;
-    }, [taxes]);
+        // Priority: StoreSetting.taxRate > Tax table > fallback 11%
+        if (storeSettings && storeSettings.taxRate !== undefined) return storeSettings.taxRate / 100;
+        if (taxes.length > 0) return taxes.reduce((sum: number, t: any) => sum + (t.isActive ? t.rate : 0), 0) / 100;
+        return 0.11; // Fallback to 11% PPN
+    }, [storeSettings, taxes]);
 
     const tax = finalSubtotal * taxRate;
     const total = finalSubtotal + tax;
@@ -181,12 +200,33 @@ export default function PosTerminal() {
         }, 0);
     }, [cartItems]);
 
+    // Barista special pricing: Pastry and IQOS items at 50% off
+    const BARISTA_DISCOUNT_CATEGORIES = ["Pastry", "IQOS"];
+    const baristaSubtotal = useMemo(() => {
+        return cartItems.reduce((total, item) => {
+            const catName = typeof item.product.category === "string"
+                ? item.product.category
+                : (item.product.category?.name || "");
+            const isDiscounted = BARISTA_DISCOUNT_CATEGORIES.includes(catName);
+            const basePrice = isDiscounted ? item.product.basePrice * 0.5 : item.product.basePrice;
+            let modPrice = 0;
+            if (item.modifiers && item.modifiers.options) {
+                modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
+            }
+            return total + ((basePrice + modPrice) * item.quantity);
+        }, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cartItems]);
+
     
     const grabFinalSubtotal = Math.max(0, grabSubtotal - loyaltyDiscount - promoDiscount);
     const grabTotal = grabFinalSubtotal + (grabFinalSubtotal * taxRate);
     
     const gojekFinalSubtotal = Math.max(0, gojekSubtotal - loyaltyDiscount - promoDiscount);
     const gojekTotal = gojekFinalSubtotal + (gojekFinalSubtotal * taxRate);
+
+    const baristaFinalSubtotal = Math.max(0, baristaSubtotal - loyaltyDiscount - promoDiscount);
+    const baristaTotal = baristaFinalSubtotal + (baristaFinalSubtotal * taxRate);
     
     // Legacy support for modal properties if needed until mapped
     const ojolTotal = Math.max(grabTotal, gojekTotal);
@@ -534,8 +574,8 @@ export default function PosTerminal() {
                             </div>
                         )}
                         <div className="flex justify-between items-center text-sm">
-                            <span className="text-gray-500">Tax & Fees (11%)</span>
-                            <span className="font-semibold text-gray-800">Rp {tax.toLocaleString("id-ID")}</span>
+                            <span className="text-gray-500">PPN ({Math.round(taxRate * 100)}%)</span>
+                            <span className="font-semibold text-gray-800">Rp {Math.round(tax).toLocaleString("id-ID")}</span>
                         </div>
                         <div className="flex justify-between items-center pt-3 border-t border-gray-100">
                             <span className="font-bold text-lg text-gray-900">Total</span>
@@ -559,6 +599,7 @@ export default function PosTerminal() {
                 total={total}
                 grabTotal={grabTotal}
                 gojekTotal={gojekTotal}
+                baristaTotal={baristaTotal}
                 onConfirm={handleCheckout}
                 isLoading={isCheckingOut}
             />

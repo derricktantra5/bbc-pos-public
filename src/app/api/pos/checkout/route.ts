@@ -60,6 +60,14 @@ export async function POST(request: Request) {
                     basePrice = currentItemVariant 
                         ? (currentItemVariant.gojekPrice || (currentItemVariant.price * 1.2)) 
                         : (product.gojekPrice || (product.basePrice * 1.2));
+                } else if (paymentMethod === "BARISTA") {
+                    // Barista special pricing: Pastry and IQOS items at 50% off
+                    const catName = product.category?.name || "";
+                    if (catName === "Pastry" || catName === "IQOS") {
+                        basePrice = currentItemVariant 
+                            ? currentItemVariant.price * 0.5
+                            : product.basePrice * 0.5;
+                    }
                 }
 
                 let modPrice = 0;

@@ -10,11 +10,12 @@ type Props = {
     total: number;
     grabTotal?: number;
     gojekTotal?: number;
+    baristaTotal?: number;
     onConfirm: (method: string, finalTotal: number, notes?: string) => void;
     isLoading?: boolean;
 };
 
-export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, onConfirm, isLoading = false }: Props) {
+export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, baristaTotal, onConfirm, isLoading = false }: Props) {
     const [selectedMethod, setSelectedMethod] = useState<string>("EDC_BCA");
     const [notes, setNotes] = useState("");
 
@@ -25,6 +26,8 @@ export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekT
         displayTotal = grabTotal;
     } else if (selectedMethod === "GOFOOD" && gojekTotal !== undefined) {
         displayTotal = gojekTotal;
+    } else if (selectedMethod === "BARISTA" && baristaTotal !== undefined) {
+        displayTotal = baristaTotal;
     }
 
     const methods = [
