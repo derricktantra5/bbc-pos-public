@@ -39,6 +39,7 @@ model StoreSetting {
   website        String?
   printerAddress String?  @map("printer_address")
   logoUrl        String?  @map("logo_url")
+  taxRate        Float    @default(10) @map("tax_rate") // PPN percentage, default 10%
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -60,8 +61,9 @@ model Supplier {
 }
 
 model Category {
-  id   String @id @default(uuid())
-  name String @unique // "Coffee", "Non-Coffee", "Pastry"
+  id        String @id @default(uuid())
+  name      String @unique // "Coffee", "Non-Coffee", "Pastry"
+  sortOrder Int    @default(0) @map("sort_order")
 
   products Product[]
 
@@ -354,7 +356,7 @@ model Transaction {
   id             String   @id @default(uuid())
   date           DateTime @default(now())
   totalGross     Float    @map("total_gross")
-  paymentMethod  String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
+  paymentMethod  String   @map("payment_method") // "CASH", "EDC_BCA", "EDC_MANDIRI", "BARISTA", "GRABFOOD", "GOFOOD"
   cogsTotal      Float    @default(0) @map("cogs_total")
   taxAmount      Float    @default(0) @map("tax_amount")
   discountAmount Float    @default(0) @map("discount_amount")
