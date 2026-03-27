@@ -57,8 +57,10 @@ export default function BatchRecipesPage() {
                 recRes.json()
             ]);
 
-            setIngredientsList(iData.filter((i: InventoryItem) => i.type === "INGREDIENT" || i.type === "SEMI_FINISHED"));
-            setSemiFinishedList(iData.filter((i: InventoryItem) => i.type === "SEMI_FINISHED" || i.type === "INGREDIENT"));
+            // Inputs can be any inventory item (INGREDIENT, SEMI_FINISHED, SUPPLY)
+            setIngredientsList(iData);
+            // Output targets are only SEMI_FINISHED items
+            setSemiFinishedList(iData.filter((i: InventoryItem) => i.type === "SEMI_FINISHED"));
             
             setAllRecipes(rData);
         } catch (error) {
