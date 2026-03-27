@@ -6,21 +6,35 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
-        const phone = searchParams.get('phone');
+        const query = searchParams.get('phone') || searchParams.get('q') || '';
 
-        if (!phone) {
-            return NextResponse.json({ error: "Phone number is required." }, { status: 400 });
+        if (!query) {
+            return NextResponse.json({ error: "Search query is required." }, { status: 400 });
         }
 
-        const member = await prisma.member.findUnique({
-            where: { phone },
+        // Support partial phone number OR partial name search
+        const members = await prisma.member.findMany({
+            where: {
+                OR: [
+                    { phone: { contains: query } },
+                    { name: { contains: query } }
+                ]
+            },
+            take: 10
         });
 
-        if (!member) {
+        if (members.length === 0) {
             return NextResponse.json({ error: "Member not found." }, { status: 404 });
         }
 
-        return NextResponse.json(member);
+        // If exact phone match exists, return that single member
+        const exactMatch = members.find(m => m.phone === query);
+        if (exactMatch) {
+            return NextResponse.json(exactMatch);
+        }
+
+        // Otherwise return list of matches
+        return NextResponse.json(members);
     } catch (error) {
         console.error("Error searching member:", error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

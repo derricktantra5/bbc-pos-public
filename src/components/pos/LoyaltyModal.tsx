@@ -61,10 +61,20 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
         try {
             const res = await fetch(`/api/members/search?phone=${encodeURIComponent(phone)}`);
             if (res.ok) {
-                const member = await res.json();
-                const rewards = await fetchRewards(member.phone);
-                onApplyMember({ ...member, availableRewards: rewards });
-                onClose();
+                const data = await res.json();
+                // Handle both single member response and array of members
+                const members = Array.isArray(data) ? data : [data];
+                
+                if (members.length === 1) {
+                    // Exact match or single result
+                    const member = members[0];
+                    const rewards = await fetchRewards(member.phone);
+                    onApplyMember({ ...member, availableRewards: rewards });
+                    onClose();
+                } else {
+                    // Multiple results - show list for user to select
+                    setError(`Found ${members.length} members. Please refine your search.`);
+                }
             } else if (res.status === 404) {
                 setError("Member not found. Please register them in the Backoffice.");
             } else {
