@@ -15,6 +15,7 @@ export default function PrintSettingsPage() {
         website: "",
         printerAddress: "",
         logoUrl: "/icon-512x512.png",
+        taxRate: 10, // PPN percentage
         
         // Local Device Settings
         footerText: "Thank you for your visit!",
@@ -47,6 +48,7 @@ export default function PrintSettingsPage() {
                             website: dbData.website || prev.website,
                             printerAddress: dbData.printerAddress || prev.printerAddress,
                             logoUrl: dbData.logoUrl || prev.logoUrl,
+                            taxRate: dbData.taxRate !== undefined ? dbData.taxRate : prev.taxRate,
                         }));
                     }
                 }
@@ -101,7 +103,8 @@ export default function PrintSettingsPage() {
                     instagram: settings.instagram,
                     website: settings.website,
                     printerAddress: settings.printerAddress,
-                    logoUrl: settings.logoUrl
+                    logoUrl: settings.logoUrl,
+                    taxRate: settings.taxRate
                 })
             });
         } catch (e) {
@@ -209,6 +212,18 @@ export default function PrintSettingsPage() {
                                         placeholder="@bbccoffee"
                                         className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-medium outline-none transition-colors"
                                     />
+                                </div>
+                                <div className="col-span-1 md:col-span-2">
+                                    <label className="block text-sm font-bold text-gray-700 mb-2">Tax Rate / PPN (%)</label>
+                                    <div className="flex gap-2 items-center">
+                                        <input
+                                            type="number" name="taxRate" value={settings.taxRate} onChange={handleChange}
+                                            min="0" max="100" step="0.5"
+                                            className="w-32 px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:ring-0 focus:border-bbc-primary text-gray-900 font-black text-lg outline-none transition-colors text-center"
+                                        />
+                                        <span className="text-gray-500 font-bold">%</span>
+                                        <span className="text-xs text-gray-400 font-medium ml-2">Applied to all transactions & shown on receipts</span>
+                                    </div>
                                 </div>
                                 <div className="col-span-1 md:col-span-2">
                                     <label className="block text-sm font-bold text-gray-700 mb-2">Footer Message (Local Config)</label>
@@ -358,9 +373,9 @@ export default function PrintSettingsPage() {
                             
                             <hr className="border-t border-gray-800 my-5" />
                             <div className="flex justify-between w-full font-bold text-sm mb-1 text-gray-600"><span>Subtotal</span><span>73.000</span></div>
-                            <div className="flex justify-between w-full font-bold text-sm mb-2 text-gray-600"><span>Tax (10%)</span><span>7.300</span></div>
+                            <div className="flex justify-between w-full font-bold text-sm mb-2 text-gray-600"><span>PPN ({settings.taxRate}%)</span><span>{Math.round(73000 * settings.taxRate / 100).toLocaleString("id-ID")}</span></div>
                             
-                            <div className="flex justify-between w-full font-black text-lg text-black bg-gray-100 p-2 -mx-2 mb-2"><span>TOTAL</span><span>80.300</span></div>
+                            <div className="flex justify-between w-full font-black text-lg text-black bg-gray-100 p-2 -mx-2 mb-2"><span>TOTAL</span><span>{(73000 + Math.round(73000 * settings.taxRate / 100)).toLocaleString("id-ID")}</span></div>
                             <div className="flex justify-between w-full font-bold text-sm text-gray-600"><span>CASH</span><span>100.000</span></div>
                             <div className="flex justify-between w-full font-bold text-sm text-gray-600"><span>CHANGE</span><span>19.700</span></div>
                             

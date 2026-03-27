@@ -21,6 +21,7 @@ export interface ReceiptData {
         modifiers?: string;
     }[];
     subtotal: number;
+    taxRate?: number; // PPN percentage, e.g. 10 for 10%
     tax: number;
     total: number;
     paymentMethod: string;
@@ -75,7 +76,7 @@ export class BluetoothPrinterService {
             }),
             "--------------------------------\n",
             `Subtotal: Rp ${data.subtotal}\n`,
-            `Tax:      Rp ${data.tax}\n`,
+            `PPN(${data.taxRate ?? 10}%): Rp ${data.tax}\n`,
             `TOTAL:    Rp ${data.total}\n`,
             `Payment:  ${data.paymentMethod}\n`,
             "\n\n\n\n",
