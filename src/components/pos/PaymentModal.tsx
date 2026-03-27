@@ -15,7 +15,7 @@ type Props = {
 };
 
 export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, onConfirm, isLoading = false }: Props) {
-    const [selectedMethod, setSelectedMethod] = useState<string>("QRIS");
+    const [selectedMethod, setSelectedMethod] = useState<string>("EDC_BCA");
     const [notes, setNotes] = useState("");
 
     if (!isOpen) return null;
@@ -28,8 +28,9 @@ export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekT
     }
 
     const methods = [
-        { id: "QRIS", label: "QRIS", icon: <QrCode className="w-6 h-6" /> },
-        { id: "EDC", label: "Debit/Credit", icon: <CreditCard className="w-6 h-6" /> },
+        { id: "EDC_BCA", label: "EDC BCA", icon: <CreditCard className="w-6 h-6" /> },
+        { id: "EDC_MANDIRI", label: "EDC Mandiri", icon: <CreditCard className="w-6 h-6" /> },
+        { id: "BARISTA", label: "Barista", icon: <Banknote className="w-6 h-6" /> },
         { id: "GRABFOOD", label: "GrabFood", icon: <Image src="/assets/images/mascot_logo_dark.png" alt="Grab" width={24} height={24} className="opacity-70" /> },
         { id: "GOFOOD", label: "GoFood", icon: <Image src="/assets/images/mascot_logo_dark.png" alt="Gojek" width={24} height={24} className="opacity-70" /> },
     ];
@@ -73,6 +74,13 @@ export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekT
                         <div className="mb-8 p-4 bg-orange-50 rounded-xl border border-orange-200 text-center">
                             <p className="text-sm font-bold text-orange-900 mb-1">Platform Markup Applied</p>
                             <p className="text-xs text-orange-700 font-medium">The total has been automatically recalculated to include the {selectedMethod} markup percentage set in the backoffice.</p>
+                        </div>
+                    )}
+
+                    {selectedMethod === 'BARISTA' && (
+                        <div className="mb-8 p-4 bg-purple-50 rounded-xl border border-purple-200 text-center">
+                            <p className="text-sm font-bold text-purple-900 mb-1">Barista Special Pricing</p>
+                            <p className="text-xs text-purple-700 font-medium">Special prices applied for pastry and IQOS items</p>
                         </div>
                     )}
 
