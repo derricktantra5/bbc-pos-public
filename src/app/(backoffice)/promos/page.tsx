@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2 } from "lucide-react";
+import { Plus, Edit, Trash2, Search } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 type Promo = {
@@ -24,6 +24,7 @@ export default function PromosPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingPromo, setEditingPromo] = useState<Promo | null>(null);
+    const [searchQuery, setSearchQuery] = useState("");
 
     // Form states
     const [name, setName] = useState("");
@@ -155,9 +156,16 @@ export default function PromosPage() {
 
     if (isLoading) return <div className="p-6">Loading promos...</div>;
 
+    const filteredPromos = promos.filter(p =>
+        !searchQuery ||
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.scope.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.type.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
     return (
-        <div className="p-6">
-            <div className="flex justify-between items-center mb-6">
+        <div className="p-6 space-y-4">
+            <div className="flex justify-between items-center">
                 <h1 className="text-2xl font-bold font-open-sauce text-gray-900">Promos & Discounts</h1>
                 <button
                     onClick={() => openModal()}
@@ -166,6 +174,17 @@ export default function PromosPage() {
                     <Plus className="w-4 h-4" />
                     Add Promo
                 </button>
+            </div>
+
+            <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                    type="text"
+                    placeholder="Cari nama, scope, tipe..."
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20 focus:border-bbc-primary"
+                />
             </div>
 
             <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
@@ -182,7 +201,9 @@ export default function PromosPage() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 bg-white">
-                        {promos.map((promo) => (
+                        {filteredPromos.length === 0 ? (
+                            <tr><td colSpan={7} className="px-6 py-10 text-center text-gray-400 font-medium">Tidak ada promo yang sesuai.</td></tr>
+                        ) : filteredPromos.map((promo) => (
                             <tr key={promo.id} className="hover:bg-gray-50 transition-colors group">
                                 <td className="px-6 py-4">
                                     <span className="font-bold text-gray-900">{promo.name}</span>

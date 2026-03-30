@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BookMarked, Plus, AlertCircle, Save, X, Trash2, RefreshCw } from "lucide-react";
+import { BookMarked, Plus, AlertCircle, Save, X, Trash2, RefreshCw, Search } from "lucide-react";
 import DatePicker from "@/components/ui/DatePicker";
 import { format } from "date-fns";
 
@@ -11,6 +11,7 @@ export default function JournalPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [searchQuery, setSearchQuery] = useState("");
 
     // Modal State
     const [isOpen, setIsOpen] = useState(false);
@@ -272,8 +273,20 @@ export default function JournalPage() {
                 </div>
             )}
 
+            {/* Search */}
+            <div className="relative w-full max-w-sm mt-6">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                    type="text"
+                    placeholder="Cari deskripsi, referensi..."
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20 focus:border-bbc-primary"
+                />
+            </div>
+
             {/* List */}
-            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
+            <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[800px]">
                         <thead>
@@ -286,7 +299,12 @@ export default function JournalPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 text-sm bg-white">
-                            {journals.map((j) => (
+                            {journals
+                              .filter(j => !searchQuery ||
+                                j.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                j.referenceId?.toLowerCase().includes(searchQuery.toLowerCase())
+                              )
+                              .map((j) => (
                                 <React.Fragment key={j.id}>
                                     <tr className="hover:bg-gray-50 transition-colors group">
                                         <td className="px-6 py-4 align-top pt-4 font-bold text-gray-900 whitespace-nowrap" rowSpan={j.lines.length}>

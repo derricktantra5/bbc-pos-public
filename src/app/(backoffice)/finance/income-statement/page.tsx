@@ -111,85 +111,116 @@ export default function IncomeStatementPage() {
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-bbc-primary"></div>
                 </div>
             ) : data && (
-                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                    <div className="space-y-6">
-                        <h2 className="text-center font-black text-2xl text-gray-900 mb-1">BBC POS</h2>
-                        <h3 className="text-center font-bold text-gray-500 mb-8 pb-8 border-b border-gray-200">
-                            Income Statement<br />
-                            <span className="text-sm font-medium">For the Month Ending {new Date(data.period.end).toLocaleDateString("id-ID", { month: 'long', year: 'numeric' })}</span>
-                        </h3>
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden print:shadow-none">
+                    {/* Company Header — PT Tbk Format */}
+                    <div className="px-12 pt-10 pb-6 border-b-2 border-gray-300 text-center space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-widest text-gray-500">PT BIG BREW COFFEE INDONESIA</p>
+                        <h2 className="text-2xl font-black text-gray-900 uppercase tracking-wide">LAPORAN LABA RUGI KOMPREHENSIF</h2>
+                        <p className="text-sm font-semibold text-gray-600">
+                            Untuk Periode yang Berakhir pada {new Date(data.period.end).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                        </p>
+                        <p className="text-xs text-gray-400 font-medium">(Dalam Rupiah Penuh)</p>
+                    </div>
 
-                        <div className="max-w-3xl mx-auto font-mono text-sm md:text-base space-y-2">
-                            {/* REVENUE */}
-                            <div className="flex justify-between items-center py-2 font-bold text-gray-900 uppercase">
-                                <span>I. Revenue</span>
-                                <span>{formatRp(data.revenue.gross)}</span>
-                            </div>
+                    <div className="px-12 py-8 max-w-3xl mx-auto font-mono text-sm space-y-1">
+                        {/* REVENUE */}
+                        <div className="flex justify-between items-center py-2 border-b border-gray-200 mb-3">
+                            <span className="font-black text-gray-900 uppercase tracking-wider text-xs">I. Pendapatan Usaha</span>
+                        </div>
 
-                            {/* COGS */}
-                            <div className="flex justify-between items-center py-2 border-b border-gray-300 pb-4">
-                                <span className="pl-6 text-gray-600">Less: Cost of Goods Sold (COGS)</span>
-                                <span className="text-red-600">({formatRp(data.revenue.cogs)})</span>
+                        <div className="flex justify-between items-center py-1.5 pl-6 text-gray-700">
+                            <span>Penjualan Bersih</span>
+                            <span>{formatRp(data.revenue.gross)}</span>
+                        </div>
+                        {(data.revenue.discounts || 0) > 0 && (
+                            <div className="flex justify-between items-center py-1.5 pl-6 text-gray-600">
+                                <span>Diskon Penjualan</span>
+                                <span className="text-red-600">({formatRp(data.revenue.discounts)})</span>
                             </div>
+                        )}
+                        <div className="flex justify-between items-center py-1.5 pl-6 text-gray-600 border-b border-dashed border-gray-200 pb-3">
+                            <span className="italic text-xs">Harga Pokok Penjualan (HPP)</span>
+                            <span className="text-red-600">({formatRp(data.revenue.cogs)})</span>
+                        </div>
 
-                            {/* GROSS PROFIT */}
-                            <div className="flex justify-between items-center py-4 bg-gray-50/50 px-4 rounded-lg font-bold text-lg text-gray-900 mt-2">
-                                <span>GROSS PROFIT</span>
-                                <span>{formatRp(data.revenue.grossProfit)}</span>
-                            </div>
+                        <div className="flex justify-between items-center py-3 pl-4 font-bold text-gray-800 bg-gray-50 rounded px-4 my-2">
+                            <span>Laba Kotor</span>
+                            <span>{formatRp(data.revenue.grossProfit)}</span>
+                        </div>
 
-                            <div className="py-6"></div>
+                        {/* OPEX */}
+                        <div className="flex justify-between items-center py-2 border-b border-gray-200 mt-6 mb-3">
+                            <span className="font-black text-gray-900 uppercase tracking-wider text-xs">II. Beban Usaha (OPEX)</span>
+                        </div>
 
-                            {/* OPEX */}
-                            <div className="py-2 font-bold text-gray-900 uppercase">
-                                <span>II. Operating Expenses (OPEX)</span>
-                            </div>
+                        <div className="flex justify-between items-center py-1.5 pl-6 text-gray-700">
+                            <span>Beban Operasional (Utilitas, Sewa, dll.)</span>
+                            <span>{formatRp(data.opex.operational)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1.5 pl-6 text-gray-700">
+                            <span>Beban Pemasaran</span>
+                            <span>{formatRp(data.opex.marketing)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1.5 pl-6 text-gray-700">
+                            <span>Beban SDM (Manual)</span>
+                            <span>{formatRp(data.opex.hr.manual)}</span>
+                        </div>
+                        <div className="flex justify-between items-center py-1.5 pl-6 text-gray-700 border-b border-dashed border-gray-200 pb-3">
+                            <span>Beban Gaji / Upah Karyawan</span>
+                            <span>{formatRp(data.opex.hr.payroll)}</span>
+                        </div>
 
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
-                                <span className="pl-6">Operational Expense (Utilities, Rent, etc)</span>
-                                <span>{formatRp(data.opex.operational)}</span>
-                            </div>
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
-                                <span className="pl-6">Marketing & Advertising</span>
-                                <span>{formatRp(data.opex.marketing)}</span>
-                            </div>
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
-                                <span className="pl-6">HR Expense (Manual Record)</span>
-                                <span>{formatRp(data.opex.hr.manual)}</span>
-                            </div>
-                            <div className="flex justify-between items-center py-2 text-gray-600 group hover:bg-white/60 px-2 rounded -mx-2">
-                                <span className="pl-6">Wages / Salaried Payroll</span>
-                                <span>{formatRp(data.opex.hr.payroll)}</span>
-                            </div>
+                        <div className="flex justify-between items-center py-2 pl-6 font-semibold text-red-700">
+                            <span>Jumlah Beban Usaha</span>
+                            <span>({formatRp(data.opex.total)})</span>
+                        </div>
 
-                            {/* TOTAL OPEX */}
-                            <div className="flex justify-between items-center py-2 border-t border-gray-300 pt-4 mt-2">
-                                <span className="pl-6 font-bold text-gray-700">Total Operating Expenses</span>
-                                <span className="text-red-600 font-bold">({formatRp(data.opex.total)})</span>
-                            </div>
-
-                            <div className="py-6"></div>
-
-                            {/* NET PROFIT */}
-                            <div className={`flex justify-between items-center py-6 px-6 rounded-xl border-2 font-black text-2xl ${data.netProfit >= 0
-                                ? 'bg-green-50 border-green-200 text-green-700'
-                                : 'bg-red-50 border-red-200 text-red-700'
-                                }`}>
-                                <span>NET PROFIT (LOSS)</span>
+                        {/* NET PROFIT */}
+                        <div className="mt-6 pt-4 border-t-2 border-gray-400">
+                            <div className={`flex justify-between items-center py-4 px-6 rounded-xl border-2 font-black text-xl mt-2 ${
+                                data.netProfit >= 0
+                                    ? 'bg-green-50 border-green-300 text-green-800'
+                                    : 'bg-red-50 border-red-300 text-red-800'
+                            }`}>
+                                <span>LABA (RUGI) BERSIH PERIODE BERJALAN</span>
                                 <span>
                                     {data.netProfit < 0 ? `(${formatRp(Math.abs(data.netProfit))})` : formatRp(data.netProfit)}
                                 </span>
                             </div>
+                        </div>
 
-                            {/* Additional Info Section */}
-                            <div className="mt-12 pt-8 border-t border-dashed border-gray-300">
-                                <p className="text-xs text-gray-400 font-sans uppercase font-bold tracking-wider mb-2">Non P&L Notes / Balance Sheet Items</p>
-                                <div className="bg-gray-50 p-4 rounded-lg text-xs space-y-2 text-gray-600 font-sans">
-                                    <div className="flex justify-between">
-                                        <span>Capital Expenditures (Asset Purchases)</span>
-                                        <span className="font-mono">{formatRp(data.assetExpenditure)}</span>
-                                    </div>
-                                    <p className="italic text-gray-500 mt-2">*Asset purchases are capitalized on the balance sheet and are not deducted from the current period&apos;s Income Statement.</p>
+                        {/* Balance sheet note */}
+                        <div className="mt-8 pt-6 border-t border-dashed border-gray-300">
+                            <p className="text-xs text-gray-500 font-sans uppercase font-bold tracking-wider mb-2">Catatan — Pos Neraca (Non-L/R)</p>
+                            <div className="bg-gray-50 p-4 rounded-lg text-xs space-y-2 text-gray-600 font-sans">
+                                <div className="flex justify-between">
+                                    <span>Pengeluaran Modal (Pembelian Aset Tetap)</span>
+                                    <span className="font-mono">{formatRp(data.assetExpenditure)}</span>
+                                </div>
+                                <p className="italic text-gray-400 mt-2">*Pembelian aset dikapitalisasi pada neraca dan tidak dibebankan pada L/R periode berjalan.</p>
+                            </div>
+                        </div>
+
+                        {/* Signature Block */}
+                        <div className="mt-12 pt-8 border-t border-gray-300">
+                            <p className="text-xs text-gray-500 text-center mb-10 font-sans">
+                                Ditetapkan di Jakarta, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                            </p>
+                            <div className="grid grid-cols-3 gap-4 text-center font-sans text-xs">
+                                <div>
+                                    <div className="h-16 border-b border-gray-400 mb-2"></div>
+                                    <p className="font-bold text-gray-700">Direktur Utama</p>
+                                    <p className="text-gray-400 mt-0.5">___________________</p>
+                                </div>
+                                <div>
+                                    <div className="h-16 border-b border-gray-400 mb-2"></div>
+                                    <p className="font-bold text-gray-700">Direktur Keuangan</p>
+                                    <p className="text-gray-400 mt-0.5">___________________</p>
+                                </div>
+                                <div>
+                                    <div className="h-16 border-b border-gray-400 mb-2"></div>
+                                    <p className="font-bold text-gray-700">Akuntan Publik</p>
+                                    <p className="text-gray-400 mt-0.5">___________________</p>
                                 </div>
                             </div>
                         </div>

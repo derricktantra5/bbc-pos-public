@@ -253,20 +253,13 @@ export default function AttendancePage() {
                         </div>
 
                         {/* Action Buttons */}
-                        <div className="grid grid-cols-2 gap-4 mt-6">
-                            <button 
+                        <div className="mt-6">
+                            <button
                                 disabled={loading || !photo || !location}
                                 onClick={() => submitAttendance("CLOCK_IN")}
-                                className="bg-green-500 text-white p-6 rounded-3xl font-black text-lg flex flex-col items-center justify-center disabled:opacity-40 active:scale-95 transition-all shadow-md hover:bg-green-600"
+                                className="w-full bg-green-500 text-white p-6 rounded-3xl font-black text-lg flex flex-col items-center justify-center disabled:opacity-40 active:scale-95 transition-all shadow-md hover:bg-green-600"
                             >
                                 <Upload className="w-8 h-8 mb-3" /> CLOCK IN
-                            </button>
-                            <button 
-                                disabled={loading || !photo || !location}
-                                onClick={() => submitAttendance("CLOCK_OUT")}
-                                className="bg-red-500 text-white p-6 rounded-3xl font-black text-lg flex flex-col items-center justify-center disabled:opacity-40 active:scale-95 transition-all shadow-md hover:bg-red-600"
-                            >
-                                <Upload className="w-8 h-8 mb-3 rotate-180" /> CLOCK OUT
                             </button>
                         </div>
                         

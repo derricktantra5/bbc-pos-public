@@ -1,17 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
 import { PlayCircle, LogOut } from "lucide-react";
 import { usePosLocation } from "@/components/pos/PosLocationContext";
 import { fetchApi } from "@/lib/apiConfig";
 import Image from "next/image";
 
+// Routes that require an open shift — everything else is accessible even when shift is closed
+const POS_TERMINAL_PATH = "/pos/pos";
+
 export default function ShiftGuard({ children }: { children: React.ReactNode }) {
     const [shiftStatus, setShiftStatus] = useState<"loading" | "opened" | "closed">("loading");
     const [locations, setLocations] = useState<any[]>([]);
     const [selectedLocationId, setSelectedLocationId] = useState<string>("");
-    
+    const [shiftType, setShiftType] = useState<string>("PAGI");
+
+    const pathname = usePathname();
     const { showAlert } = useAlert();
     const { location, setLocation } = usePosLocation();
 
@@ -49,6 +55,7 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
         localStorage.setItem("bbc_shift_status", "opened");
         localStorage.setItem("bbc_shift_opened_at", new Date().toISOString());
         localStorage.setItem("bbc_shift_starting_cash", "0"); // Cashless — always 0
+        localStorage.setItem("bbc_shift_type", shiftType);
         setShiftStatus("opened");
         showAlert(`Shift started at ${selectedLoc?.name || "selected location"}!`, { type: "success" });
     };
@@ -59,6 +66,11 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
     };
 
     if (shiftStatus === "loading") return null;
+
+    // Only block the main POS terminal when shift is closed — all other pages are accessible
+    if (shiftStatus === "closed" && pathname !== POS_TERMINAL_PATH) {
+        return <>{children}</>;
+    }
 
     if (shiftStatus === "closed") {
         return (
@@ -100,10 +112,10 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
                     <div className="w-full bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl p-6">
                         <h2 className="text-white text-lg font-bold text-center mb-1">Start Your Shift</h2>
                         <p className="text-white/50 text-xs text-center mb-6">
-                            Select your outlet to open the register.
+                            Select your outlet and shift type to open the register.
                         </p>
 
-                        <div className="mb-5">
+                        <div className="mb-4">
                             <label className="block text-xs font-semibold text-white/60 uppercase tracking-wider mb-2">
                                 Outlet
                             </label>
@@ -117,6 +129,23 @@ export default function ShiftGuard({ children }: { children: React.ReactNode }) 
                                 {locations.filter(l => l.type === "CAFE").map(loc => (
                                     <option key={loc.id} value={loc.id} className="bg-gray-900">{loc.name}</option>
                                 ))}
+                            </select>
+                        </div>
+
+                        <div className="mb-5">
+                            <label className="block text-xs font-semibold text-white/60 uppercase tracking-wider mb-2">
+                                Shift Type
+                            </label>
+                            <select
+                                value={shiftType}
+                                onChange={e => setShiftType(e.target.value)}
+                                className="w-full bg-white/10 border border-white/20 text-white rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:border-bbc-primary focus:ring-2 focus:ring-bbc-primary/40 transition-all"
+                                style={{ colorScheme: "dark" }}
+                            >
+                                <option value="PAGI" className="bg-gray-900">Pagi (Morning)</option>
+                                <option value="MIDDLE" className="bg-gray-900">Middle (Afternoon)</option>
+                                <option value="MALAM" className="bg-gray-900">Malam (Evening)</option>
+                                <option value="LONG" className="bg-gray-900">Long Shift (Full Day)</option>
                             </select>
                         </div>
 

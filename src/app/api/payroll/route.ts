@@ -16,8 +16,8 @@ export async function GET() {
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { employeeId, periodStart, periodEnd } = body;
-        
+        const { employeeId, periodStart, periodEnd, customKasbonDeduction } = body;
+
         if (!employeeId || !periodStart || !periodEnd) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
@@ -34,8 +34,7 @@ export async function POST(req: Request) {
         const endDate = new Date(periodEnd);
         endDate.setHours(23, 59, 59, 999);
 
-        // 1. Calculate Late Deductions
-        // Assuming fine is Rp 50,000 per late arrival. Should make this dynamic later but hardcode for now.
+        // 1. Calculate Late Deductions (Rp 50,000 per late CLOCK_IN)
         const LATE_FINE_PER_DAY = 50000;
         const lateAttendances = await prisma.attendance.count({
             where: {
@@ -45,45 +44,72 @@ export async function POST(req: Request) {
                 timestamp: { gte: startDate, lte: endDate }
             }
         });
-        
         const totalLateDeduction = lateAttendances * LATE_FINE_PER_DAY;
 
-        // 2. Calculate Kasbon Deductions (UNPAID up to endDate)
+        // 2. Calculate base salary based on wageType
+        const wageType = (employee as any).wageType || "PER_MONTH";
+        const tunjangan = (employee as any).tunjangan || 0;
+        let baseSalary = employee.baseSalary || 0;
+
+        if (wageType === "PER_SHIFT") {
+            // Count total CLOCK_IN attendances in period (each = one shift worked)
+            const shiftCount = await prisma.attendance.count({
+                where: {
+                    employeeId,
+                    type: "CLOCK_IN",
+                    timestamp: { gte: startDate, lte: endDate }
+                }
+            });
+            const shiftRate = (employee as any).shiftRate || 0;
+            baseSalary = shiftCount * shiftRate;
+        }
+
+        const totalEarnings = baseSalary + tunjangan;
+
+        // 3. Calculate Kasbon Deductions — support custom amount override
         const unpaidKasbons = await prisma.cashAdvance.findMany({
-            where: {
-                employeeId,
-                status: "UNPAID",
-                date: { lte: endDate }
-            }
+            where: { employeeId, status: "UNPAID", date: { lte: endDate } },
+            orderBy: { date: "asc" } // oldest first
         });
 
-        const totalCashAdvanceDeduction = unpaidKasbons.reduce((sum, k) => sum + k.amount, 0);
+        const autoKasbonTotal = unpaidKasbons.reduce((sum, k) => sum + k.amount, 0);
+        const totalCashAdvanceDeduction = customKasbonDeduction !== undefined && customKasbonDeduction !== null
+            ? Math.min(Number(customKasbonDeduction), autoKasbonTotal)
+            : autoKasbonTotal;
 
-        // 3. Compute Net Salary
-        const baseSalary = employee.baseSalary || 0;
-        const rawNetSalary = baseSalary - totalLateDeduction - totalCashAdvanceDeduction;
-        const netSalary = Math.max(0, rawNetSalary); // Can't go below 0 usually, but maybe keep negative? Let's cap at 0 for safety but allow negative if debt is huge. Let's not cap if they owe us.
+        // Determine which kasbons to mark PAID (oldest first, up to the deduction amount)
+        const kasbonsToPay: string[] = [];
+        let runningTotal = 0;
+        for (const k of unpaidKasbons) {
+            if (runningTotal + k.amount <= totalCashAdvanceDeduction + 0.01) {
+                kasbonsToPay.push(k.id);
+                runningTotal += k.amount;
+            } else {
+                break; // Leave remaining kasbons UNPAID for future payrolls
+            }
+        }
 
-        // 4. Create Payroll and Mark Kasbon as PAID via Transaction
+        // 4. Compute Net Salary
+        const rawNetSalary = totalEarnings - totalLateDeduction - totalCashAdvanceDeduction;
+
+        // 5. Create Payroll and Mark settled Kasbons as PAID via Transaction
         const payroll = await prisma.$transaction(async (tx) => {
-            // Mark all matched kasbon as PAID
-            if (unpaidKasbons.length > 0) {
+            if (kasbonsToPay.length > 0) {
                 await tx.cashAdvance.updateMany({
-                    where: { id: { in: unpaidKasbons.map(k => k.id) } },
+                    where: { id: { in: kasbonsToPay } },
                     data: { status: "PAID" }
                 });
             }
 
-            // Create payroll record
             return await tx.payroll.create({
                 data: {
                     employeeId,
                     periodStart: startDate,
                     periodEnd: endDate,
-                    baseSalary,
+                    baseSalary: totalEarnings, // includes tunjangan
                     totalLateDeduction,
                     totalCashAdvanceDeduction,
-                    netSalary: rawNetSalary // allow negative
+                    netSalary: rawNetSalary
                 },
                 include: { employee: true }
             });

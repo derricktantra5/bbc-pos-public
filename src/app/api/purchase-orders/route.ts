@@ -40,7 +40,8 @@ export async function POST(request: Request) {
         items: {
           create: items.map((item: { inventoryItemId: string; quantity: number; unitPrice: number }) => ({
             inventoryItemId: item.inventoryItemId,
-            quantity: item.quantity,
+            quantityOrdered: item.quantity,
+            quantityReceived: 0,
             unitPrice: item.unitPrice,
             subtotal: item.quantity * item.unitPrice,
           })),

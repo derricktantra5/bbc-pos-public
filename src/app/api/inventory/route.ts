@@ -25,7 +25,7 @@ export async function POST(request: Request) {
             );
         }
 
-        const VALID_TYPES = ["INGREDIENT", "SEMI_FINISHED", "SUPPLY"];
+        const VALID_TYPES = ["INGREDIENT", "SEMI_FINISHED", "SUPPLY", "PASTRY"];
         if (!VALID_TYPES.includes(type)) {
             return NextResponse.json(
                 { error: `Invalid type. Must be one of: ${VALID_TYPES.join(", ")}` },

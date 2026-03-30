@@ -20,8 +20,11 @@ export async function GET(request: Request) {
             }
         });
 
-        // Items under buffer
-        const lowStocks = stocks.filter(s => s.quantity < (s.bufferLimit > 0 ? s.bufferLimit : s.inventoryItem.minStock));
+        // Items under buffer — exclude SEMI_FINISHED (they are produced, not transferred)
+        const lowStocks = stocks.filter(s =>
+            s.quantity < (s.bufferLimit > 0 ? s.bufferLimit : s.inventoryItem.minStock)
+            && s.inventoryItem.type !== "SEMI_FINISHED"
+        );
 
         const recommendations = lowStocks.map(s => {
             const targetLimit = s.bufferLimit > 0 ? s.bufferLimit : s.inventoryItem.minStock;

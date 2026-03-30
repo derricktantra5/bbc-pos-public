@@ -154,47 +154,48 @@ export default function PurchaseOrderFormModal({
             </button>
           </div>
 
-          <div className="space-y-3 mb-6">
+          <div className="grid grid-cols-[1fr_6rem_8rem_2rem] gap-2 mb-1 px-2">
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Item</span>
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Qty</span>
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Rp / Unit</span>
+            <span />
+          </div>
+
+          <div className="space-y-2 mb-6">
             {items.map((item, index) => (
-              <div key={index} className="flex gap-2 items-center bg-gray-50 p-2 rounded-md">
-                <div className="flex-1">
-                  <select
-                    required
-                    value={item.inventoryItemId}
-                    onChange={(e) => handleItemChange(index, "inventoryItemId", e.target.value)}
-                    className="w-full border rounded-md px-2 py-1 text-sm bg-white"
-                  >
-                    <option value="">Select Material...</option>
-                    {inventoryItems.map((inv) => (
-                      <option key={inv.id} value={inv.id}>
-                        {inv.name} ({inv.unit})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="w-24">
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    value={item.quantity}
-                    onChange={(e) => handleItemChange(index, "quantity", e.target.value)}
-                    className="w-full border rounded-md px-2 py-1 text-sm"
-                    placeholder="Qty"
-                  />
-                </div>
-                <div className="w-32">
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={item.unitPrice}
-                    onChange={(e) => handleItemChange(index, "unitPrice", e.target.value)}
-                    className="w-full border rounded-md px-2 py-1 text-sm"
-                    placeholder="Rp/Unit"
-                  />
-                </div>
+              <div key={index} className="grid grid-cols-[1fr_6rem_8rem_2rem] gap-2 items-center bg-gray-50 p-2 rounded-md">
+                <select
+                  required
+                  value={item.inventoryItemId}
+                  onChange={(e) => handleItemChange(index, "inventoryItemId", e.target.value)}
+                  className="w-full border rounded-md px-2 py-1 text-sm bg-white"
+                >
+                  <option value="">Select Material...</option>
+                  {inventoryItems.map((inv) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.name} ({inv.unit})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={item.quantity}
+                  onChange={(e) => handleItemChange(index, "quantity", e.target.value)}
+                  className="w-full border rounded-md px-2 py-1 text-sm"
+                  placeholder="Qty"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={item.unitPrice}
+                  onChange={(e) => handleItemChange(index, "unitPrice", e.target.value)}
+                  className="w-full border rounded-md px-2 py-1 text-sm"
+                  placeholder="Rp/Unit"
+                />
                 <button
                   type="button"
                   onClick={() => handleRemoveItem(index)}

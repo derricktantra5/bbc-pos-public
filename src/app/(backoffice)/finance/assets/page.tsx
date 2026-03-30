@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Wallet, PiggyBank, RefreshCw } from "lucide-react";
+import { Plus, Wallet, PiggyBank, RefreshCw, Search } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function AssetTrackingPage() {
@@ -9,6 +9,7 @@ export default function AssetTrackingPage() {
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Form states
   const [amount, setAmount] = useState("");
@@ -131,6 +132,17 @@ export default function AssetTrackingPage() {
         </div>
       </div>
 
+      <div className="relative w-full max-w-sm">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <input
+            type="text"
+            placeholder="Cari aset, kode COA..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20 focus:border-bbc-primary bg-white"
+        />
+      </div>
+
       <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-gray-500">Scanning ledgers...</div>
@@ -148,8 +160,14 @@ export default function AssetTrackingPage() {
             <tbody className="divide-y divide-gray-200/50">
               {/* Group rows by ledger_group with a section header */}
               {(() => {
+                const visibleAssets = searchQuery
+                    ? assets.filter(a =>
+                        a.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        a.code?.toLowerCase().includes(searchQuery.toLowerCase())
+                      )
+                    : assets;
                 const groups: Record<string, typeof assets> = {};
-                assets.forEach(a => {
+                visibleAssets.forEach(a => {
                   const g = a.ledgerGroup || 'ASSET';
                   if (!groups[g]) groups[g] = [];
                   groups[g].push(a);

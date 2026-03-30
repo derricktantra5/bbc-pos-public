@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X, RefreshCw } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export interface InventoryItemFormData {
@@ -27,6 +27,7 @@ const TYPE_OPTIONS = [
     { value: "INGREDIENT", label: "INGREDIENT — Bahan Baku" },
     { value: "SEMI_FINISHED", label: "SEMI_FINISHED — Barang Setengah Jadi" },
     { value: "SUPPLY", label: "SUPPLY — Packaging / Perlengkapan" },
+    { value: "PASTRY", label: "PASTRY — Kue / Makanan Siap Jual" },
 ];
 
 export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initialData }: InventoryItemFormModalProps) {
@@ -34,7 +35,27 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
         name: "", type: "INGREDIENT", unit: "gram", averageCost: 0, fixedCogs: 0, minStock: 0, defaultSource: "INTERNAL"
     });
     const [loading, setLoading] = useState(false);
+    const [pullingCost, setPullingCost] = useState(false);
     const { showAlert } = useAlert();
+
+    const pullLastPoCost = async () => {
+        if (!formData.id) return;
+        setPullingCost(true);
+        try {
+            const res = await fetch(`/api/inventory/last-po-cost?itemId=${formData.id}`);
+            const data = await res.json();
+            if (data.unitPrice != null) {
+                setFormData(prev => ({ ...prev, averageCost: data.unitPrice }));
+                showAlert(`Harga diambil dari PO terakhir: Rp ${data.unitPrice.toLocaleString("id-ID")}`, { type: "success" });
+            } else {
+                showAlert("Belum ada PO untuk item ini.", { type: "warning" });
+            }
+        } catch {
+            showAlert("Gagal mengambil data PO.", { type: "error" });
+        } finally {
+            setPullingCost(false);
+        }
+    };
 
     useEffect(() => {
         if (initialData) {
@@ -118,7 +139,21 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
                         </div>
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-1">Avg Cost (Rp)</label>
-                            <input type="number" name="averageCost" value={formData.averageCost === 0 ? "" : formData.averageCost} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                            <div className="flex gap-2">
+                                <input type="number" name="averageCost" value={formData.averageCost === 0 ? "" : formData.averageCost} onChange={handleChange} min="0" className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                                {formData.id && (
+                                    <button
+                                        type="button"
+                                        onClick={pullLastPoCost}
+                                        disabled={pullingCost}
+                                        title="Ambil dari PO terakhir"
+                                        className="px-2 py-2 border border-gray-300 rounded-lg text-gray-500 hover:text-bbc-primary hover:border-bbc-primary transition-colors disabled:opacity-50"
+                                    >
+                                        <RefreshCw className={`w-4 h-4 ${pullingCost ? "animate-spin" : ""}`} />
+                                    </button>
+                                )}
+                            </div>
+                            {formData.id && <p className="text-[10px] text-gray-400 mt-1">Klik 🔄 untuk isi otomatis dari PO terakhir.</p>}
                         </div>
                     </div>
 

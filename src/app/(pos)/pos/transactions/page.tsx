@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AlertTriangle, FileText, CheckCircle, RefreshCcw, X, Clock, Receipt, User, DollarSign } from "lucide-react";
+import { AlertTriangle, FileText, CheckCircle, RefreshCcw, X, Clock, Receipt, User, DollarSign, Printer } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import PosPageHeader from "@/components/pos/PosPageHeader";
 
@@ -272,6 +272,30 @@ export default function POSTransactionsPage() {
                                         ))}
                                     </div>
 
+                                    {/* Price Breakdown */}
+                                    <div className="mt-6 pt-4 border-t border-gray-100 space-y-2">
+                                        <div className="flex justify-between text-sm text-gray-500">
+                                            <span>Subtotal</span>
+                                            <span>Rp {(selectedTx.items || []).reduce((s: number, i: any) => s + i.priceAtSale * i.quantity, 0).toLocaleString("id-ID")}</span>
+                                        </div>
+                                        {Number(selectedTx.discountAmount) > 0 && (
+                                            <div className="flex justify-between text-sm text-green-600">
+                                                <span>Diskon</span>
+                                                <span>- Rp {Number(selectedTx.discountAmount).toLocaleString("id-ID")}</span>
+                                            </div>
+                                        )}
+                                        {Number(selectedTx.taxAmount) > 0 && (
+                                            <div className="flex justify-between text-sm text-gray-500">
+                                                <span>Pajak (PPN)</span>
+                                                <span>Rp {Number(selectedTx.taxAmount).toLocaleString("id-ID")}</span>
+                                            </div>
+                                        )}
+                                        <div className="flex justify-between font-black text-gray-900 text-base pt-2 border-t border-gray-100">
+                                            <span>Total</span>
+                                            <span>Rp {Number(selectedTx.totalGross).toLocaleString("id-ID")}</span>
+                                        </div>
+                                    </div>
+
                                     {selectedTx.member && (
                                         <div className="mt-8 pt-6 border-t border-gray-100">
                                             <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Customer Info</h3>
@@ -291,16 +315,18 @@ export default function POSTransactionsPage() {
                                 {/* Detail Actions */}
                                 {selectedTx.status !== "VOIDED" && (
                                     <div className="p-6 bg-gray-50 border-t border-gray-200 flex justify-end gap-3">
-                                        <button 
+                                        <button
                                             onClick={() => setVoidModalOpen(true)}
                                             className="px-6 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 font-bold rounded-xl transition-all shadow-sm"
                                         >
                                             Void Transaction
                                         </button>
-                                        {/* Future implement print function */}
-                                        {/* <button className="px-6 py-2.5 bg-bbc-primary text-white hover:bg-bbc-primary/90 font-bold rounded-xl transition-all shadow-sm flex items-center gap-2">
-                                            <Printer className="w-4 h-4" /> Print Receipt
-                                        </button> */}
+                                        <button
+                                            onClick={() => window.print()}
+                                            className="px-6 py-2.5 bg-bbc-primary text-white hover:bg-bbc-primary/90 font-bold rounded-xl transition-all shadow-sm flex items-center gap-2"
+                                        >
+                                            <Printer className="w-4 h-4" /> Cetak Ulang
+                                        </button>
                                     </div>
                                 )}
                             </div>
