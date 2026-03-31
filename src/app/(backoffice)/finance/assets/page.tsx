@@ -1,13 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Wallet, PiggyBank, RefreshCw, Search, Package, AlertTriangle, Clock } from "lucide-react";
+import { Plus, Wallet, PiggyBank, RefreshCw, Search, Package, AlertTriangle, Clock, ChevronDown, ChevronUp } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
+interface InventoryItem {
+  name: string;
+  unit: string;
+  cafeQty: number;
+  whQty: number;
+  totalQty: number;
+  value: number;
+}
+
 interface InventoryValuation {
-  cafe: number;
-  warehouse: number;
   total: number;
+  items: InventoryItem[];
   excludedItems: string[];
   pendingCountItems: string[];
 }
@@ -17,6 +25,7 @@ export default function AssetTrackingPage() {
   const [assets, setAssets] = useState<any[]>([]);
   const [inventory, setInventory] = useState<InventoryValuation | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showInventoryList, setShowInventoryList] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -81,7 +90,7 @@ export default function AssetTrackingPage() {
     ? assets.reduce((sum, a) => sum + getDepreciation(a), 0)
     : 0;
   const totalCoaValue = assets.reduce((sum, a) => sum + (a.balance || 0), 0) - totalDepreciation;
-  const grandTotal = totalCoaValue + (inventory?.total ?? 0);
+  const grandTotal  = totalCoaValue + (inventory?.total ?? 0);
 
   return (
     <div className="space-y-6">
@@ -126,20 +135,55 @@ export default function AssetTrackingPage() {
         </div>
 
         {/* Inventory on Hand */}
-        <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200">
-          <div className="flex items-center gap-3 mb-4 text-gray-500">
-            <Package className="w-6 h-6 text-orange-500" />
-            <h2 className="text-base font-semibold text-gray-700">Inventory on Hand</h2>
-          </div>
-          {inventory ? (
-            <div>
-              <div className="text-3xl font-bold text-orange-600">
-                Rp {inventory.total.toLocaleString('id-ID')}
+        <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+          <button
+            onClick={() => setShowInventoryList(v => !v)}
+            className="w-full p-6 text-left flex items-center justify-between hover:bg-gray-50 transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <Package className="w-6 h-6 text-orange-500" />
+              <div>
+                <p className="text-sm font-semibold text-gray-700">Inventory on Hand</p>
+                <p className="text-2xl font-bold text-orange-600 mt-0.5">
+                  {inventory ? `Rp ${inventory.total.toLocaleString('id-ID')}` : '—'}
+                </p>
+                <p className="text-xs text-gray-400 mt-0.5">qty × avg cost per item</p>
               </div>
-              <p className="text-xs text-gray-400 mt-2">qty × avg cost per item</p>
             </div>
-          ) : (
-            <p className="text-gray-400 text-sm">Loading...</p>
+            {showInventoryList
+              ? <ChevronUp className="w-5 h-5 text-gray-400 shrink-0" />
+              : <ChevronDown className="w-5 h-5 text-gray-400 shrink-0" />}
+          </button>
+
+          {showInventoryList && inventory && (
+            <div className="border-t border-gray-100 max-h-80 overflow-y-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 sticky top-0">
+                  <tr className="text-xs text-gray-500 uppercase tracking-wider">
+                    <th className="px-4 py-2 text-left font-semibold">Bahan</th>
+                    <th className="px-4 py-2 text-right font-semibold">Cafe</th>
+                    <th className="px-4 py-2 text-right font-semibold">Gudang</th>
+                    <th className="px-4 py-2 text-right font-semibold">Nilai</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {inventory.items.map((item, i) => (
+                    <tr key={i} className="hover:bg-orange-50/40 transition-colors">
+                      <td className="px-4 py-2 font-medium text-gray-800">{item.name}</td>
+                      <td className="px-4 py-2 text-right text-gray-600">{item.cafeQty} <span className="text-gray-400 text-xs">{item.unit}</span></td>
+                      <td className="px-4 py-2 text-right text-gray-600">{item.whQty} <span className="text-gray-400 text-xs">{item.unit}</span></td>
+                      <td className="px-4 py-2 text-right font-semibold text-gray-800">Rp {item.value.toLocaleString('id-ID')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="bg-orange-50 border-t border-orange-100 sticky bottom-0">
+                  <tr>
+                    <td colSpan={3} className="px-4 py-2 font-bold text-gray-700 text-xs uppercase">Total</td>
+                    <td className="px-4 py-2 text-right font-bold text-orange-600">Rp {inventory.total.toLocaleString('id-ID')}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           )}
         </div>
 

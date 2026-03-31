@@ -18,39 +18,49 @@ export async function GET() {
       return { ...coa, balance };
     }));
 
-    // 2. Inventory on-hand valuation (qty × averageCost)
+    // 2. Inventory on-hand valuation (qty × averageCost × unitsPerPkg)
     const stocks = await prisma.stock.findMany({
-      where: {
-        inventoryItem: { type: { in: ['INGREDIENT', 'SEMI_FINISHED'] } },
-      },
+      where: { inventoryItem: { type: { in: ['INGREDIENT', 'SEMI_FINISHED'] } } },
       include: {
-        inventoryItem: { select: { name: true, averageCost: true, unitsPerPkg: true } },
+        inventoryItem: { select: { name: true, unit: true, averageCost: true, unitsPerPkg: true } },
         location: { select: { type: true } },
       },
     });
 
-    const cafeValue = stocks
-      .filter(s => s.location.type === 'CAFE')
-      .reduce((sum, s) => sum + s.quantity * s.inventoryItem.averageCost * s.inventoryItem.unitsPerPkg, 0);
+    // Group by item, sum cafe + warehouse
+    const itemMap: Record<string, { name: string; unit: string; cafeQty: number; whQty: number; avgCost: number; unitsPerPkg: number }> = {};
+    for (const s of stocks) {
+      const key = s.inventoryItem.name;
+      if (!itemMap[key]) {
+        itemMap[key] = { name: key, unit: s.inventoryItem.unit, cafeQty: 0, whQty: 0, avgCost: s.inventoryItem.averageCost, unitsPerPkg: s.inventoryItem.unitsPerPkg };
+      }
+      if (s.location.type === 'CAFE')      itemMap[key].cafeQty += s.quantity;
+      if (s.location.type === 'WAREHOUSE') itemMap[key].whQty   += s.quantity;
+    }
 
-    const warehouseValue = stocks
-      .filter(s => s.location.type === 'WAREHOUSE')
-      .reduce((sum, s) => sum + s.quantity * s.inventoryItem.averageCost * s.inventoryItem.unitsPerPkg, 0);
+    const itemList = Object.values(itemMap)
+      .map(i => {
+        const totalQty = i.cafeQty + i.whQty;
+        const value    = Math.round(totalQty * i.avgCost * i.unitsPerPkg);
+        return { name: i.name, unit: i.unit, cafeQty: i.cafeQty, whQty: i.whQty, totalQty, value };
+      })
+      .filter(i => i.totalQty > 0)
+      .sort((a, b) => b.value - a.value);
 
-    // Items excluded because avgCost = 0
+    const total = itemList.reduce((sum, i) => sum + i.value, 0);
+
     const excludedNames = stocks
       .filter(s => s.inventoryItem.averageCost === 0 && s.quantity > 0)
       .map(s => s.inventoryItem.name);
-    const excludedItems = excludedNames.filter((name, i) => excludedNames.indexOf(name) === i);
+    const excludedItems = excludedNames.filter((n, i) => excludedNames.indexOf(n) === i);
 
     return NextResponse.json({
       coas,
       inventory: {
-        cafe: Math.round(cafeValue),
-        warehouse: Math.round(warehouseValue),
-        total: Math.round(cafeValue + warehouseValue),
-        excludedItems,          // avg cost = 0, not counted
-        pendingCountItems: PENDING_COUNT_ITEMS, // stock count not yet confirmed
+        total,
+        items: itemList,
+        excludedItems,
+        pendingCountItems: PENDING_COUNT_ITEMS,
       },
     });
   } catch (error: unknown) {
