@@ -12,8 +12,31 @@ export const authOptions: NextAuthOptions = {
                 password: { label: "Password", type: "password" },
             },
             async authorize(credentials) {
-                if (!credentials?.username || !credentials?.password) return null;
+                if (!credentials?.password) return null;
 
+                // PIN-only mode (barista): look up employee by plain-text PIN
+                if (!credentials.username || credentials.username === "__pin__") {
+                    const employee = await prisma.employee.findFirst({
+                        where: { pin: credentials.password },
+                        include: {
+                            users: {
+                                where: { role: "BARISTA", isActive: true },
+                                take: 1,
+                            },
+                        },
+                    });
+                    if (!employee || employee.users.length === 0) return null;
+                    const user = employee.users[0];
+                    return {
+                        id: user.id,
+                        name: employee.name,
+                        username: user.username,
+                        role: user.role,
+                        employeeId: employee.id,
+                    };
+                }
+
+                // Username + password mode (owner / manager)
                 const user = await prisma.user.findUnique({
                     where: { username: credentials.username },
                     include: { employee: { select: { name: true } } },

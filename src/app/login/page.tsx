@@ -46,48 +46,33 @@ function LoginForm() {
         }
     };
 
-    const handlePinLogin = async () => {
-        if (pin.length < 4) return;
+    const attemptPinLogin = async (pinValue: string) => {
         setLoading(true);
         setError("");
         const res = await signIn("credentials", {
-            username,
-            password: pin,
+            username: "__pin__",
+            password: pinValue,
             redirect: false,
         });
         setLoading(false);
         if (res?.ok) {
             router.push("/pos");
         } else {
-            setError("Username atau PIN salah.");
+            setError("PIN tidak dikenali.");
             setPin("");
         }
     };
 
     const handlePinKey = (key: string) => {
+        if (loading) return;
         if (key === "DEL") {
             setPin(p => p.slice(0, -1));
+            setError("");
         } else if (pin.length < 6) {
             const next = pin + key;
             setPin(next);
-            if (next.length >= 4 && username) {
-                // auto-submit when PIN reaches 4 digits and username is set
-                setTimeout(async () => {
-                    setLoading(true);
-                    setError("");
-                    const res = await signIn("credentials", {
-                        username,
-                        password: next,
-                        redirect: false,
-                    });
-                    setLoading(false);
-                    if (res?.ok) {
-                        router.push("/pos");
-                    } else {
-                        setError("Username atau PIN salah.");
-                        setPin("");
-                    }
-                }, 100);
+            if (next.length >= 4) {
+                setTimeout(() => attemptPinLogin(next), 100);
             }
         }
     };
@@ -158,42 +143,27 @@ function LoginForm() {
                             </div>
                         )}
 
-                        {/* BARISTA — username + PIN pad */}
+                        {/* BARISTA — PIN only */}
                         {tab === "barista" && (
                             <div className="space-y-4">
-                                <div>
-                                    <label className="block text-xs font-semibold text-white/60 uppercase tracking-wider mb-2">
-                                        Username
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={username}
-                                        onChange={e => setUsername(e.target.value)}
-                                        placeholder="username kamu"
-                                        className="w-full bg-white/10 border border-white/20 text-white rounded-xl px-4 py-3 text-sm font-semibold placeholder:text-white/30 focus:outline-none focus:border-[#FFD700]/60 focus:ring-1 focus:ring-[#FFD700]/30 transition-all"
-                                        style={{ colorScheme: "dark" }}
-                                    />
-                                </div>
+                                <p className="text-center text-white/50 text-xs uppercase tracking-widest font-semibold">
+                                    Masukkan PIN kamu
+                                </p>
 
-                                {/* PIN Display */}
-                                <div>
-                                    <label className="block text-xs font-semibold text-white/60 uppercase tracking-wider mb-2">
-                                        PIN
-                                    </label>
-                                    <div className="flex justify-center gap-3 py-3">
-                                        {[0, 1, 2, 3, 4, 5].map(i => (
-                                            <div
-                                                key={i}
-                                                className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all ${
-                                                    i < pin.length
-                                                        ? "bg-[#FFD700] border-[#FFD700]"
-                                                        : "bg-white/5 border-white/20"
-                                                }`}
-                                            >
-                                                {i < pin.length && <div className="w-3 h-3 bg-[#142751] rounded-full" />}
-                                            </div>
-                                        ))}
-                                    </div>
+                                {/* PIN dots */}
+                                <div className="flex justify-center gap-3 py-2">
+                                    {[0, 1, 2, 3, 4, 5].map(i => (
+                                        <div
+                                            key={i}
+                                            className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all ${
+                                                i < pin.length
+                                                    ? "bg-[#FFD700] border-[#FFD700] scale-110"
+                                                    : "bg-white/5 border-white/20"
+                                            }`}
+                                        >
+                                            {i < pin.length && <div className="w-3 h-3 bg-[#142751] rounded-full" />}
+                                        </div>
+                                    ))}
                                 </div>
 
                                 {/* PIN Pad */}
@@ -218,13 +188,9 @@ function LoginForm() {
                                     ))}
                                 </div>
 
-                                <button
-                                    onClick={handlePinLogin}
-                                    disabled={loading || pin.length < 4 || !username}
-                                    className="w-full py-3.5 bg-[#142751] text-white rounded-xl font-bold text-sm hover:bg-[#142751]/80 active:scale-[0.98] transition-all disabled:opacity-50 mt-2"
-                                >
-                                    {loading ? "Masuk..." : "Masuk ke POS"}
-                                </button>
+                                {loading && (
+                                    <p className="text-center text-white/50 text-sm animate-pulse">Memverifikasi...</p>
+                                )}
                             </div>
                         )}
 

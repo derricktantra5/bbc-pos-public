@@ -12,7 +12,7 @@ export default function PosHeader() {
     const [locations, setLocations] = useState<PosLocation[]>([]);
     const [isSelecting, setIsSelecting] = useState(false);
     const { data: session } = useSession();
-    const username = session?.user.username ?? "Barista";
+    const username = session?.user.name ?? session?.user.username ?? "Barista";
 
     useEffect(() => {
         if (isSelecting || !location) {
