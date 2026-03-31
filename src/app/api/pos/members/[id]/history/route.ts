@@ -27,7 +27,6 @@ export async function GET(
 
         const history = transactions.map(t => ({
             id: t.id,
-            invoiceNumber: t.invoiceNumber,
             createdAt: t.createdAt,
             totalGross: t.totalGross,
             paymentMethod: t.paymentMethod,
@@ -35,7 +34,7 @@ export async function GET(
             items: t.items.map((i: any) => ({
                 name: i.product?.name || "Unknown",
                 qty: i.quantity,
-                price: i.unitPrice,
+                price: i.priceAtSale,
             })),
         }));
 
