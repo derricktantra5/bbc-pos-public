@@ -55,7 +55,8 @@ model Supplier {
   contact String?
   address String? @db.Text
 
-  purchaseOrders PurchaseOrder[]
+  purchaseOrders  PurchaseOrder[]
+  inventoryItems  InventoryItem[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -157,7 +158,9 @@ model InventoryItem {
   averageCost   Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
   fixedCogs     Float  @default(0) @map("fixed_cogs") // Legacy field, kept for compatibility
   defaultSource String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
+  supplierId    String? @map("supplier_id")
 
+  supplier             Supplier?           @relation(fields: [supplierId], references: [id])
   stocks               Stock[]
   recipeDetails        RecipeDetail[]
   transferItems        TransferItem[]
