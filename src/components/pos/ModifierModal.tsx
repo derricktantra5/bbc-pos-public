@@ -37,9 +37,17 @@ export type DBModifier = {
     options: DBModifierOption[];
 };
 
+export type PromoItem = {
+    id: string;
+    name: string;
+    type: string;
+    value: number;
+};
+
 export type Modifiers = {
     notes: string;
-    options: DBModifierOption[]; // Array of selected ModifierOption objects
+    options: DBModifierOption[];
+    selectedPromoId?: string | null;
 };
 
 interface ModifierModalProps {
@@ -47,18 +55,20 @@ interface ModifierModalProps {
     onClose: () => void;
     product: Product | null;
     availableModifiers: DBModifier[];
+    promos?: PromoItem[];
     onConfirm: (product: Product, modifiers: Modifiers, variant?: ProductVariant) => void;
 }
 
-export default function ModifierModal({ isOpen, onClose, product, availableModifiers, onConfirm }: ModifierModalProps) {
+export default function ModifierModal({ isOpen, onClose, product, availableModifiers, promos, onConfirm }: ModifierModalProps) {
     const [selectedOptions, setSelectedOptions] = useState<Record<string, DBModifierOption>>({});
     const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(undefined);
     const [notes, setNotes] = useState("");
     const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+    const [selectedPromoId, setSelectedPromoId] = useState<string | null>(null);
 
     // Identify which modifier groups apply to this specific product
     const activeModifiers = useMemo(() => {
-        if (!product || !product.hasModifiers || !product.modifierIds) return [];
+        if (!product || !product.modifierIds) return [];
         try {
             const ids = JSON.parse(product.modifierIds) as string[];
             return availableModifiers.filter(m => ids.includes(m.id));
@@ -72,6 +82,7 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
     useEffect(() => {
         if (isOpen) {
             setNotes("");
+            setSelectedPromoId(null);
             // Set first variant by default if variants exist
             if (product && product.variants && product.variants.length > 0) {
                 setSelectedVariant(product.variants[0]);
@@ -79,17 +90,7 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
                 setSelectedVariant(undefined);
             }
 
-            if (activeModifiers.length > 0) {
-                const initial: Record<string, DBModifierOption> = {};
-                activeModifiers.forEach(m => {
-                    if (m.options.length > 0) {
-                        initial[m.id] = m.options[0]; // Auto select the first option
-                    }
-                });
-                setSelectedOptions(initial);
-            } else {
-                setSelectedOptions({});
-            }
+            setSelectedOptions({});
         }
     }, [isOpen, activeModifiers, product]);
 
@@ -116,7 +117,7 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
                 modifierName: m.name,
                 optionName: selectedOptions[m.id].name,
             }));
-        onConfirm(product, { notes, options: enrichedOptions }, selectedVariant);
+        onConfirm(product, { notes, options: enrichedOptions, selectedPromoId }, selectedVariant);
         onClose();
     };
 
@@ -189,6 +190,33 @@ export default function ModifierModal({ isOpen, onClose, product, availableModif
                             )}
                         </div>
                     ))}
+
+                    {/* Discount from DB */}
+                    {promos && promos.length > 0 && (
+                        <div>
+                            <label className="block text-sm font-bold text-gray-800 mb-3">Diskon (Opsional)</label>
+                            <div className="grid grid-cols-1 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedPromoId(null)}
+                                    className={`w-full py-2 px-3 rounded-lg border font-semibold text-xs text-left transition-all active:scale-95 ${!selectedPromoId ? 'border-bbc-primary bg-bbc-primary/5 text-bbc-primary' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
+                                >
+                                    Tanpa Diskon
+                                </button>
+                                {promos.map(promo => (
+                                    <button
+                                        type="button"
+                                        key={promo.id}
+                                        onClick={() => setSelectedPromoId(selectedPromoId === promo.id ? null : promo.id)}
+                                        className={`w-full py-2 px-3 rounded-lg border font-semibold text-xs flex justify-between items-center transition-all active:scale-95 ${selectedPromoId === promo.id ? 'border-bbc-primary bg-bbc-primary/5 text-bbc-primary' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
+                                    >
+                                        <span>{promo.name}</span>
+                                        <span className="font-bold">{promo.type === 'PERCENTAGE' ? `${promo.value}%` : `Rp ${promo.value.toLocaleString('id-ID')}`}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Notes */}
                     <div>

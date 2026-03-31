@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Plus, Trash2, ChefHat, Save, Eye, Edit2, ChevronDown, ChevronUp } from "lucide-react";
+import React, { useEffect, useState, useMemo } from "react";
+import { Plus, Trash2, ChefHat, Save, Edit2, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 interface ProductVariant {
@@ -59,7 +59,17 @@ export default function RecipesPage() {
     const [saving, setSaving] = useState(false);
     const [allRecipes, setAllRecipes] = useState<AllRecipeRow[]>([]);
     const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+    const [ingSearch, setIngSearch] = useState("");
+    const [ingTypeFilter, setIngTypeFilter] = useState("");
     const { showAlert, showConfirm } = useAlert();
+
+    const filteredInventoryItems = useMemo(() => {
+        return inventoryItems.filter(item => {
+            const matchesSearch = !ingSearch || item.name.toLowerCase().includes(ingSearch.toLowerCase());
+            const matchesType = !ingTypeFilter || (item as any).type === ingTypeFilter;
+            return matchesSearch && matchesType;
+        });
+    }, [inventoryItems, ingSearch, ingTypeFilter]);
 
     const fetchAllData = async () => {
         try {
@@ -279,6 +289,31 @@ export default function RecipesPage() {
                                 </button>
                             </div>
 
+                            {/* Ingredient search + type filter */}
+                            <div className="px-4 py-3 bg-gray-50/80 border-b border-gray-100 flex gap-2">
+                                <div className="relative flex-1">
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                                    <input
+                                        type="text"
+                                        placeholder="Cari bahan..."
+                                        value={ingSearch}
+                                        onChange={e => setIngSearch(e.target.value)}
+                                        className="w-full pl-8 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-bbc-primary bg-white"
+                                    />
+                                </div>
+                                <select
+                                    value={ingTypeFilter}
+                                    onChange={e => setIngTypeFilter(e.target.value)}
+                                    className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-bbc-primary text-gray-600"
+                                >
+                                    <option value="">Semua Tipe</option>
+                                    <option value="INGREDIENT">Ingredient</option>
+                                    <option value="SEMI_FINISHED">Semi-Finished</option>
+                                    <option value="SUPPLY">Supply</option>
+                                    <option value="PASTRY">Pastry</option>
+                                </select>
+                            </div>
+
                             {loading ? (
                                 <div className="p-8 text-center text-gray-500 italic">Fetching current recipe data...</div>
                             ) : rows.length === 0 ? (
@@ -301,13 +336,13 @@ export default function RecipesPage() {
                                             {rows.map((row, index) => (
                                                 <tr key={index} className="hover:bg-bbc-primary/5 transition-colors group">
                                                     <td className="px-4 py-2">
-                                                        <select 
-                                                            value={row.inventoryItemId} 
-                                                            onChange={(e) => updateRow(index, "inventoryItemId", e.target.value)} 
+                                                        <select
+                                                            value={row.inventoryItemId}
+                                                            onChange={(e) => updateRow(index, "inventoryItemId", e.target.value)}
                                                             className="w-full border-none bg-transparent text-sm focus:ring-0 font-medium text-gray-700"
                                                         >
-                                                            <option value="">Choose item...</option>
-                                                            {inventoryItems.map(item => (
+                                                            <option value="">Pilih bahan{ingSearch ? ` (${filteredInventoryItems.length} hasil)` : ""}...</option>
+                                                            {filteredInventoryItems.map(item => (
                                                                 <option key={item.id} value={item.id}>{item.name}</option>
                                                             ))}
                                                         </select>

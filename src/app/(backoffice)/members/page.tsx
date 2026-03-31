@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
-import { Plus, Edit2, Trash2, Award, Search, Download, QrCode, X } from "lucide-react";
+import { Plus, Edit2, Trash2, Award, Search, Download, QrCode, X, Wallet, RefreshCw } from "lucide-react";
 import MemberFormModal, { MemberFormData } from "@/components/MemberFormModal";
 import { useAlert } from "@/components/ui/AlertContext";
 import Image from "next/image";
@@ -43,7 +43,7 @@ function QRViewerModal({ member, onClose }: { member: MemberFormData; onClose: (
             <img src="${qrDataUrl}" alt="QR Code" />
             <p style="margin:16px 0 4px;font-weight:bold;font-size:18px">${member.name}</p>
             <p style="margin:0;font-size:13px;color:#666">${member.phone}</p>
-            <p style="margin:8px 0 0;font-size:12px;color:#999">${member.cupCount || 0} cups accumulated</p>
+            <p style="margin:8px 0 0;font-size:12px;color:#999">${member.cupCount || 0} cups · Wallet: Rp ${((member as any).walletBalance || 0).toLocaleString('id-ID')}</p>
             </div></body></html>
         `);
         win.document.close();
@@ -70,6 +70,7 @@ function QRViewerModal({ member, onClose }: { member: MemberFormData; onClose: (
                         <p className="text-xs text-bbc-primary font-semibold mt-1">
                             {member.cupCount || 0} cups accumulated
                         </p>
+                        <span className="block text-xs text-green-600 font-semibold">Wallet: Rp {((member as any).walletBalance || 0).toLocaleString("id-ID")}</span>
                     </div>
 
                     <div className="w-56 h-56 flex items-center justify-center bg-gray-50 rounded-xl border border-gray-200">
@@ -106,7 +107,11 @@ export default function MembersPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<MemberFormData | null>(null);
     const [qrMember, setQrMember] = useState<MemberFormData | null>(null);
-    const { showConfirm } = useAlert();
+    const [topupMember, setTopupMember] = useState<MemberFormData | null>(null);
+    const [topupAmount, setTopupAmount] = useState("");
+    const [topupNote, setTopupNote] = useState("");
+    const [syncing, setSyncing] = useState(false);
+    const { showAlert, showConfirm } = useAlert();
 
     const filteredData = members.filter((item: any) =>
         Object.values(item).some(val =>
@@ -133,6 +138,46 @@ export default function MembersPage() {
         fetchMembers();
     };
 
+    const handleTopup = async () => {
+        if (!topupMember?.id || !topupAmount) return;
+        try {
+            const res = await fetch(`/api/members/${topupMember.id}/wallet`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ amount: Number(topupAmount), note: topupNote }),
+            });
+            if (!res.ok) throw new Error("Failed");
+            const data = await res.json();
+            showAlert(`Wallet topped up! New balance: Rp ${data.walletBalance.toLocaleString("id-ID")}`, { type: "success" });
+            setTopupMember(null);
+            setTopupAmount("");
+            setTopupNote("");
+            fetchMembers();
+        } catch {
+            showAlert("Failed to topup wallet", { type: "error" });
+        }
+    };
+
+    const handleSync = async () => {
+        const confirmed = await showConfirm("Sync members from BBC membership website? This will create/update members based on external data.", { title: "Sync Membership" });
+        if (!confirmed) return;
+        setSyncing(true);
+        try {
+            const res = await fetch("/api/members/sync", { method: "POST" });
+            const data = await res.json();
+            if (res.ok) {
+                showAlert(data.message, { type: "success" });
+                fetchMembers();
+            } else {
+                showAlert(data.error || "Sync failed", { type: "error" });
+            }
+        } catch {
+            showAlert("Network error during sync", { type: "error" });
+        } finally {
+            setSyncing(false);
+        }
+    };
+
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
@@ -140,12 +185,22 @@ export default function MembersPage() {
                     <h1 className="text-3xl font-bold font-open-sauce text-bbc-primary">Members & Loyalty</h1>
                     <p className="text-gray-600 mt-1">Manage customer membership and cup points.</p>
                 </div>
-                <button
-                    onClick={() => { setSelected(null); setIsModalOpen(true); }}
-                    className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150"
-                >
-                    <Plus className="w-5 h-5" /> Add Member
-                </button>
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={handleSync}
+                        disabled={syncing}
+                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50"
+                    >
+                        <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+                        {syncing ? "Syncing..." : "Sync BBC"}
+                    </button>
+                    <button
+                        onClick={() => { setSelected(null); setIsModalOpen(true); }}
+                        className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold shadow-md active:scale-95 transition-all duration-150"
+                    >
+                        <Plus className="w-5 h-5" /> Add Member
+                    </button>
+                </div>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl shadow-sm border border-white/50">
@@ -185,6 +240,7 @@ export default function MembersPage() {
                                     <th className="px-6 py-4 font-bold">Name</th>
                                     <th className="px-6 py-4 font-bold">Phone Number</th>
                                     <th className="px-6 py-4 font-bold text-center">Cup Count</th>
+                                    <th className="px-6 py-4 font-bold text-center">Wallet</th>
                                     <th className="px-6 py-4 text-center font-bold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
@@ -198,8 +254,20 @@ export default function MembersPage() {
                                                 {member.cupCount || 0} Cups
                                             </span>
                                         </td>
+                                        <td className="px-6 py-4 text-center">
+                                            <span className="inline-block px-3 py-1 bg-green-50 border border-green-200 text-green-700 font-bold rounded-full text-xs">
+                                                Rp {((member as any).walletBalance || 0).toLocaleString("id-ID")}
+                                            </span>
+                                        </td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center justify-center gap-2 transition-opacity">
+                                                <button
+                                                    onClick={() => setTopupMember(member)}
+                                                    title="Topup Wallet"
+                                                    className="p-2 text-gray-400 hover:text-green-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                                >
+                                                    <Wallet className="w-4 h-4" />
+                                                </button>
                                                 <button
                                                     onClick={() => setQrMember(member)}
                                                     title="View / Print QR Card"
@@ -241,6 +309,59 @@ export default function MembersPage() {
                     member={qrMember}
                     onClose={() => setQrMember(null)}
                 />
+            )}
+
+            {/* Topup Wallet Modal */}
+            {topupMember && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl flex flex-col overflow-hidden">
+                        <div className="p-4 border-b border-gray-100 flex justify-between items-center">
+                            <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                <Wallet className="w-5 h-5 text-green-600" />
+                                Topup Wallet
+                            </h2>
+                            <button onClick={() => setTopupMember(null)} className="p-2 hover:bg-gray-100 rounded-full">
+                                <X className="w-5 h-5 text-gray-500" />
+                            </button>
+                        </div>
+                        <div className="p-6 space-y-4">
+                            <div className="text-center p-3 bg-gray-50 rounded-xl">
+                                <p className="font-bold text-gray-900">{topupMember.name}</p>
+                                <p className="text-sm text-gray-500">{topupMember.phone}</p>
+                                <p className="text-xs font-semibold text-green-600 mt-1">
+                                    Current Balance: Rp {((topupMember as any).walletBalance || 0).toLocaleString("id-ID")}
+                                </p>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">Topup Amount (Rp)</label>
+                                <input
+                                    type="number" min="0" step="5000"
+                                    value={topupAmount}
+                                    onChange={e => setTopupAmount(e.target.value)}
+                                    placeholder="50000"
+                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">Note (optional)</label>
+                                <input
+                                    type="text"
+                                    value={topupNote}
+                                    onChange={e => setTopupNote(e.target.value)}
+                                    placeholder="Cash topup, promo, etc."
+                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                                />
+                            </div>
+                            <button
+                                onClick={handleTopup}
+                                disabled={!topupAmount || Number(topupAmount) <= 0}
+                                className="w-full py-3 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 transition-colors disabled:opacity-50"
+                            >
+                                Confirm Topup
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

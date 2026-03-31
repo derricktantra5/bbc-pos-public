@@ -5,11 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
-    Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, 
+    Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck,
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
-    ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store, 
+    ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store,
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
-    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings
 } from "lucide-react";
 
 const navGroups = [
@@ -80,6 +80,13 @@ const navGroups = [
         icon: Heart,
         items: [
             { label: "Members", href: "/members", icon: Award },
+        ]
+    },
+    {
+        title: "Configuration",
+        icon: Settings,
+        items: [
+            { label: "Store Settings", href: "/settings", icon: Settings },
         ]
     }
 ];

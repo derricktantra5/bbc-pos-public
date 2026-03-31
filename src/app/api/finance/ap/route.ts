@@ -30,7 +30,7 @@ export async function GET() {
                 supplier: r.purchaseOrder.supplier?.name || r.purchaseOrder.legacySupplier || "Unknown",
                 location: r.purchaseOrder.location?.name || "-",
                 amountBilled: r.amountBilled,
-                paidAmount: paidAmount,
+                previousPaidAmount: paidAmount,
                 remainingBalance: r.amountBilled - paidAmount,
                 status: r.paymentStatus
             };
@@ -45,7 +45,8 @@ export async function GET() {
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { receiptId, amount, method, date } = body;
+        const { receiptId, amount, date } = body;
+        const method: string = body.method || "BANK_TRANSFER";
 
         const receipt = await prisma.pOReceipt.findUnique({
             where: { id: receiptId },

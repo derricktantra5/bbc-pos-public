@@ -29,39 +29,62 @@ export async function GET(request: Request) {
         const transactions: any[] = await prisma.transaction.findMany({
             where: whereClause,
             include: {
-                items: true,
+                items: {
+                    include: {
+                        product: { select: { name: true } }
+                    }
+                }
             }
         });
 
-        // Group by Payment Method
-        const summary = {
-            totalRevenue: 0,
-            totalCups: 0,
-            breakdown: {
-                CASH: 0,
-                EDC: 0,
-                GRABFOOD: 0,
-                GOFOOD: 0,
-                QRIS: 0,
-            }
+        // Build payment breakdown (all known methods)
+        const breakdown: Record<string, number> = {
+            EDC_BCA: 0,
+            EDC_MANDIRI: 0,
+            BARISTA: 0,
+            GRABFOOD: 0,
+            GOFOOD: 0,
+            QRIS: 0,
+            // Legacy keys — kept for old records
+            EDC: 0,
+            CASH: 0,
         };
 
+        let totalRevenue = 0;
+        let totalItems = 0;
+
+        // Items sold tracking: { productName: { qty, total } }
+        const itemMap: Record<string, { qty: number; total: number }> = {};
+
         transactions.forEach(t => {
-            summary.totalRevenue += t.totalGross;
-            if (t.paymentMethod in summary.breakdown) {
-                summary.breakdown[t.paymentMethod as keyof typeof summary.breakdown] += t.totalGross;
+            totalRevenue += t.totalGross || 0;
+            const method = t.paymentMethod as string;
+            if (method in breakdown) {
+                breakdown[method] += t.totalGross || 0;
             }
 
-            // Estimate cups (this ignores pastry, but it's a good estimate for now)
             t.items.forEach((item: any) => {
-                summary.totalCups += item.quantity;
+                totalItems += item.quantity;
+                const name = item.product?.name || item.productName || "Unknown";
+                if (!itemMap[name]) itemMap[name] = { qty: 0, total: 0 };
+                itemMap[name].qty += item.quantity;
+                itemMap[name].total += (item.unitPrice || 0) * item.quantity;
             });
         });
 
+        // Top 10 items by quantity
+        const topItems = Object.entries(itemMap)
+            .map(([name, v]) => ({ name, qty: v.qty, total: v.total }))
+            .sort((a, b) => b.qty - a.qty)
+            .slice(0, 10);
+
         return NextResponse.json({
             date: filterDate.toISOString(),
-            ...summary,
-            transactionCount: transactions.length
+            totalRevenue,
+            totalItems,
+            transactionCount: transactions.length,
+            breakdown,
+            topItems,
         });
     } catch (error) {
         console.error("Error fetching shift report:", error);

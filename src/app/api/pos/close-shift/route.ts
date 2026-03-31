@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { locationId, openedAt, expectedCash, actualCash, startingCash } = body;
+        const { locationId, openedAt, expectedCash, actualCash, startingCash, shiftType } = body;
 
         if (!locationId || !openedAt) {
             return NextResponse.json({ error: "Missing required shift data" }, { status: 400 });
@@ -18,6 +18,7 @@ export async function POST(request: Request) {
                 startingCash: Number(startingCash) || 0,
                 expectedCash: Number(expectedCash) || 0,
                 actualCash: Number(actualCash) || 0,
+                shiftType: shiftType || "PAGI",
             }
         });
 

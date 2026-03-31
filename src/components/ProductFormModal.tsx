@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { X, ArrowUp, ArrowDown } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
@@ -215,40 +216,57 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         <div className="space-y-5">
                                        <div className="flex flex-col gap-2 p-4 bg-gray-50 border border-gray-200 rounded-lg">
                         <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider mb-2 border-b border-gray-200 pb-2">Modifier Settings</h3>
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                id="hasModifiers"
-                                name="hasModifiers"
-                                checked={formData.hasModifiers}
-                                onChange={handleChange}
-                                className="w-4 h-4 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
-                            	/>
-                            <label htmlFor="hasModifiers" className="text-sm font-semibold text-gray-700">
-                                Require Modifiers
-                            </label>
-                        </div>
+                        <label htmlFor="hasModifiers" className="flex items-center gap-3 cursor-pointer select-none">
+                            <div className="relative flex items-center justify-center shrink-0">
+                                <input
+                                    type="checkbox"
+                                    id="hasModifiers"
+                                    name="hasModifiers"
+                                    checked={formData.hasModifiers}
+                                    onChange={handleChange}
+                                    className="sr-only peer"
+                                />
+                                <div className="w-5 h-5 rounded border-2 border-gray-300 peer-checked:bg-bbc-primary peer-checked:border-bbc-primary flex items-center justify-center transition-all">
+                                    {formData.hasModifiers && (
+                                        <svg viewBox="0 0 12 12" className="w-3 h-3 text-white" fill="none">
+                                            <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                                        </svg>
+                                    )}
+                                </div>
+                            </div>
+                            <span className="text-sm font-semibold text-gray-700">Require Modifiers</span>
+                        </label>
                         {formData.hasModifiers && (
-                            <div className="pl-6 flex flex-col gap-2 mt-2 border-t border-gray-200 pt-2">
-                                <p className="text-xs text-gray-500 font-medium mb-2">Select applicable modifiers:</p>
+                            <div className="pl-2 flex flex-col gap-2 mt-2 border-t border-gray-200 pt-3">
+                                <p className="text-xs text-gray-500 font-medium mb-1">Select applicable modifiers:</p>
                                 <div className="grid grid-cols-2 gap-2">
-                                    {modifiers.map(mod => (
-                                        <label key={mod.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer bg-white p-2 rounded border border-gray-100 shadow-sm hover:border-bbc-primary/30 transition-colors">
-                                            <input 
-                                                type="checkbox" 
-                                                checked={formData.modifierIds?.includes(mod.id) || false}
-                                                onChange={(e) => {
-                                                    const checked = e.target.checked;
-                                                    let currentIds = formData.modifierIds || [];
-                                                    if (checked) currentIds = [...currentIds, mod.id];
-                                                    else currentIds = currentIds.filter(id => id !== mod.id);
-                                                    setFormData(prev =>({ ...prev, modifierIds: currentIds }));
-                                                }}
-                                                className="w-4 h-4 rounded text-bbc-primary focus:ring-bbc-primary"
-                                            />
-                                            {mod.name}
-                                        </label>
-                                    ))}
+                                    {modifiers.map(mod => {
+                                        const isChecked = formData.modifierIds?.includes(mod.id) || false;
+                                        return (
+                                            <label key={mod.id} className={`flex items-center gap-2.5 cursor-pointer p-2.5 rounded-lg border transition-all select-none ${isChecked ? 'border-bbc-primary bg-bbc-primary/5' : 'border-gray-200 bg-white hover:border-bbc-primary/30'}`}>
+                                                <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-all ${isChecked ? 'bg-bbc-primary border-bbc-primary' : 'border-gray-300'}`}>
+                                                    {isChecked && (
+                                                        <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 text-white" fill="none">
+                                                            <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                                                        </svg>
+                                                    )}
+                                                </div>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    onChange={(e) => {
+                                                        const checked = e.target.checked;
+                                                        let currentIds = formData.modifierIds || [];
+                                                        if (checked) currentIds = [...currentIds, mod.id];
+                                                        else currentIds = currentIds.filter(id => id !== mod.id);
+                                                        setFormData(prev => ({ ...prev, modifierIds: currentIds }));
+                                                    }}
+                                                    className="sr-only"
+                                                />
+                                                <span className={`text-sm font-semibold ${isChecked ? 'text-bbc-primary' : 'text-gray-700'}`}>{mod.name}</span>
+                                            </label>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
@@ -390,7 +408,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Product Image (Optional)</label>
                         <div className="flex items-center gap-4">
                             {formData.imageUrl && (
-                                <img src={formData.imageUrl} alt="Preview" className="w-16 h-16 object-cover rounded-lg border border-gray-200" />
+                                <Image src={formData.imageUrl} alt="Preview" width={64} height={64} className="object-cover rounded-lg border border-gray-200" />
                             )}
                             <div className="flex-1">
                                 <input

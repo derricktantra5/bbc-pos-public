@@ -61,7 +61,12 @@ export default async function BackofficeDashboard({
     });
 
     let salesTotal = 0;
-    rawTransactions.forEach(t => { salesTotal += Number(t.totalGross); });
+    const paymentBreakdown: Record<string, number> = {};
+    rawTransactions.forEach(t => {
+        salesTotal += Number(t.totalGross);
+        const method = String(t.paymentMethod);
+        paymentBreakdown[method] = (paymentBreakdown[method] || 0) + Number(t.totalGross);
+    });
 
     // 4. Calculate Sales Data
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -172,85 +177,133 @@ export default async function BackofficeDashboard({
     return (
         <div className="space-y-6">
             <style dangerouslySetInnerHTML={{ __html: `
-                details > summary { cursor: pointer; list-style: none; }
-                details > summary::-webkit-details-marker { display: none; }
-                details > summary::before { content: "\\25B6"; display: inline-block; margin-right: 8px; font-size: 10px; transition: transform 0.2s; }
-                details[open] > summary::before { transform: rotate(90deg); }
+                .card-details > summary { list-style: none; cursor: pointer; }
+                .card-details > summary::-webkit-details-marker { display: none; }
+                .card-details-toggle { transition: transform 0.2s; display: inline-block; }
+                .card-details[open] .card-details-toggle { transform: rotate(180deg); }
             `}} />
             <DashboardHeader />
 
-            <details open>
-                <summary className="font-bold text-lg text-gray-800 mb-4 select-none">Key Metrics</summary>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white bg-texture-light p-6 rounded-xl shadow-md border border-gray-200 relative overflow-hidden group hover:shadow-lg transition-shadow">
-                    <div className="absolute -right-6 -top-6 text-gray-100 group-hover:scale-110 transition-transform duration-500">
-                        <Scale className="w-32 h-32 opacity-80" />
-                    </div>
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-green-100 text-green-600 flex items-center justify-center shrink-0">
-                                <Building2 className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Total Asset Value</h3>
+                {/* Asset Card */}
+                <details className="card-details bg-white bg-texture-light rounded-xl shadow-md border border-gray-200 overflow-hidden group hover:shadow-lg transition-shadow">
+                    <summary className="p-6 relative overflow-hidden">
+                        <div className="absolute -right-6 -top-6 text-gray-100 group-hover:scale-110 transition-transform duration-500">
+                            <Scale className="w-32 h-32 opacity-80" />
                         </div>
-                        <p className="text-3xl font-black text-gray-800 mt-4">
-                            Rp {totalAssetValue.toLocaleString("id-ID")}
-                        </p>
-                        <p className="text-xs text-green-600 font-bold mt-2 flex items-center gap-1">
-                            <TrendingUp className="w-3 h-3" /> Ledger 1xxx Data
-                        </p>
+                        <div className="relative z-10">
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-green-100 text-green-600 flex items-center justify-center shrink-0">
+                                        <Building2 className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Total Asset Value</h3>
+                                </div>
+                                <span className="card-details-toggle text-gray-400 text-xs">▼</span>
+                            </div>
+                            <p className="text-3xl font-black text-gray-800 mt-4">
+                                Rp {totalAssetValue.toLocaleString("id-ID")}
+                            </p>
+                            <p className="text-xs text-green-600 font-bold mt-2 flex items-center gap-1">
+                                <TrendingUp className="w-3 h-3" /> Ledger 1xxx Data
+                            </p>
+                        </div>
+                    </summary>
+                    <div className="px-6 pb-4 pt-0 border-t border-gray-100 space-y-1.5">
+                        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Breakdown</p>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-gray-500">ASSET (Fixed)</span>
+                            <span className="font-semibold text-gray-800">Rp {totalAssetValue > 0 ? totalAssetValue.toLocaleString("id-ID") : "0"}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-gray-400 pt-1 border-t border-gray-100">
+                            <span>From Journal Ledger</span>
+                            <span>ASSET + CASH groups</span>
+                        </div>
                     </div>
-                </div>
+                </details>
 
-                <div className="bg-white bg-texture-light p-6 rounded-xl shadow-md border border-gray-200 relative overflow-hidden group hover:shadow-lg transition-shadow">
-                    <div className="absolute -right-6 -top-6 text-red-50 group-hover:scale-110 transition-transform duration-500">
-                        <Package className="w-32 h-32 opacity-80" />
-                    </div>
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                                <Box className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Low Stock Items</h3>
+                {/* Low Stock Card */}
+                <details className="card-details bg-white bg-texture-light rounded-xl shadow-md border border-gray-200 overflow-hidden group hover:shadow-lg transition-shadow">
+                    <summary className="p-6 relative overflow-hidden">
+                        <div className="absolute -right-6 -top-6 text-red-50 group-hover:scale-110 transition-transform duration-500">
+                            <Package className="w-32 h-32 opacity-80" />
                         </div>
-                        <p className="text-3xl font-black text-gray-800 mt-4">{lowStockCount}</p>
-                        <p className="text-xs text-red-500 font-bold mt-2 flex items-center gap-1">
-                            <TrendingDown className="w-3 h-3" /> Requires Restock
-                        </p>
+                        <div className="relative z-10">
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                                        <Box className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Low Stock Items</h3>
+                                </div>
+                                <span className="card-details-toggle text-gray-400 text-xs">▼</span>
+                            </div>
+                            <p className="text-3xl font-black text-gray-800 mt-4">{lowStockCount}</p>
+                            <p className="text-xs text-red-500 font-bold mt-2 flex items-center gap-1">
+                                <TrendingDown className="w-3 h-3" /> Requires Restock
+                            </p>
+                        </div>
+                    </summary>
+                    <div className="px-6 pb-4 pt-0 border-t border-gray-100 space-y-1.5">
+                        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Detail</p>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-gray-500">Items below min stock</span>
+                            <span className="font-bold text-red-500">{lowStockCount} items</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-gray-400 pt-1 border-t border-gray-100">
+                            <span>Threshold: qty &lt; 10</span>
+                            <span>Go to Inventory to restock</span>
+                        </div>
                     </div>
-                </div>
+                </details>
 
-                <div className="bg-bbc-primary bg-texture-dark p-6 rounded-xl shadow-md border border-bbc-primary/50 relative overflow-hidden group hover:shadow-lg transition-shadow">
-                    <div className="absolute -right-6 -top-6 text-white/5 group-hover:scale-110 transition-transform duration-500">
-                        <LineChart className="w-32 h-32 opacity-80" />
-                    </div>
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
-                                <BadgeDollarSign className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-open-sauce font-bold text-white/70 text-sm uppercase tracking-wider">Total Sales Value</h3>
+                {/* Sales Card */}
+                <details className="card-details bg-bbc-primary bg-texture-dark rounded-xl shadow-md border border-bbc-primary/50 overflow-hidden group hover:shadow-lg transition-shadow">
+                    <summary className="p-6 relative overflow-hidden">
+                        <div className="absolute -right-6 -top-6 text-white/5 group-hover:scale-110 transition-transform duration-500">
+                            <LineChart className="w-32 h-32 opacity-80" />
                         </div>
-                        <p className="text-3xl font-black text-white mt-4">
-                            Rp {salesTotal.toLocaleString("id-ID")}
-                        </p>
-                        <p className="text-xs text-white/50 font-medium mt-2">
-                            {fromDate ? "Selected Range" : "Last 7 Days"}
-                        </p>
+                        <div className="relative z-10">
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
+                                        <BadgeDollarSign className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="font-open-sauce font-bold text-white/70 text-sm uppercase tracking-wider">Total Sales Value</h3>
+                                </div>
+                                <span className="card-details-toggle text-white/40 text-xs">▼</span>
+                            </div>
+                            <p className="text-3xl font-black text-white mt-4">
+                                Rp {salesTotal.toLocaleString("id-ID")}
+                            </p>
+                            <p className="text-xs text-white/50 font-medium mt-2">
+                                {fromDate ? "Selected Range" : "Last 7 Days"} · {rawTransactions.length} transactions
+                            </p>
+                        </div>
+                    </summary>
+                    <div className="px-6 pb-4 pt-0 border-t border-white/10 space-y-1.5">
+                        <p className="text-xs text-white/40 font-semibold uppercase tracking-wider pt-3 mb-2">By Payment Method</p>
+                        {Object.entries(paymentBreakdown).length === 0 ? (
+                            <p className="text-xs text-white/40 italic">No transactions in range</p>
+                        ) : (
+                            Object.entries(paymentBreakdown)
+                                .sort((a, b) => b[1] - a[1])
+                                .map(([method, amount]) => (
+                                    <div key={method} className="flex justify-between text-sm">
+                                        <span className="text-white/60">{method.replace('_', ' ')}</span>
+                                        <span className="font-semibold text-white">Rp {amount.toLocaleString("id-ID")}</span>
+                                    </div>
+                                ))
+                        )}
                     </div>
-                </div>
+                </details>
             </div>
 
-            </details>
-
-            <details open>
-                <summary className="font-bold text-lg text-gray-800 mb-4 select-none">Charts & Analytics</summary>
-                <DashboardCharts
-                    salesData={realSalesDataOrdered}
-                    topItems={realTopItems}
-                    hourlyData={realHourlyData}
-                />
-            </details>
+            <DashboardCharts
+                salesData={realSalesDataOrdered}
+                topItems={realTopItems}
+                hourlyData={realHourlyData}
+            />
         </div>
     );
 }

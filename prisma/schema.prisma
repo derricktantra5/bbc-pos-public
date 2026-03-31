@@ -39,7 +39,10 @@ model StoreSetting {
   website        String?
   printerAddress String?  @map("printer_address")
   logoUrl        String?  @map("logo_url")
-  taxRate        Float    @default(10) @map("tax_rate") // PPN percentage, default 10%
+  taxRate             Float    @default(10) @map("tax_rate") // PPN percentage, default 10%
+  baristaDiscountRate Float    @default(50) @map("barista_discount_rate") // % discount for barista pricing on Pastry/IQOS
+  fonnteToken         String?  @map("fonnte_token")     // Fonnte API token for WhatsApp alerts
+  fonnteGroupId       String?  @map("fonnte_group_id")  // Default WA group recipient
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -334,11 +337,12 @@ model BatchRecipeItem {
 // ============================================
 
 model Member {
-  id       String  @id @default(uuid())
-  name     String
-  phone    String  @unique
-  cupCount Int     @default(0) @map("cup_count")
-  qrCode   String? @unique @map("qr_code") // UUID-based QR identifier
+  id            String  @id @default(uuid())
+  name          String
+  phone         String  @unique
+  cupCount      Int     @default(0) @map("cup_count")
+  qrCode        String? @unique @map("qr_code") // UUID-based QR identifier
+  walletBalance Float   @default(0) @map("wallet_balance") // Pre-loaded credit for drinks
 
   transactions Transaction[]
 
@@ -404,6 +408,9 @@ model Employee {
   role       String @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
   baseSalary Float  @map("base_salary")
   pin        String @default("1234")
+  wageType   String @default("PER_MONTH") @map("wage_type") // "PER_MONTH" | "PER_SHIFT"
+  shiftRate  Float  @default(0) @map("shift_rate") // rate per shift (used when wageType = PER_SHIFT)
+  tunjangan  Float  @default(0) // monthly fixed allowance added on top of base/shift salary
 
   attendances  Attendance[]
   cashAdvances CashAdvance[]
@@ -657,6 +664,7 @@ model Shift {
   closedAt   DateTime? @map("closed_at")
   openedBy   String?   @map("opened_by")
   closedBy   String?   @map("closed_by")
+  shiftType  String    @default("PAGI") @map("shift_type") // "PAGI" | "MIDDLE" | "MALAM" | "LONG"
 
   startingCash Float  @default(0) @map("starting_cash")
   expectedCash Float  @default(0) @map("expected_cash")

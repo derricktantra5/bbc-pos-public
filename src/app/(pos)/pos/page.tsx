@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import { Plus, Minus, Trash2, ShoppingCart, UserPlus, UserCheck, Gift } from "lucide-react";
+import { Plus, Minus, Trash2, ShoppingCart, UserPlus, UserCheck, Gift, ShoppingBag } from "lucide-react";
 import LoyaltyModal, { Member, MemberReward } from "@/components/pos/LoyaltyModal";
 import PaymentModal from "@/components/pos/PaymentModal";
-import ModifierModal, { Modifiers, DBModifier } from "@/components/pos/ModifierModal";
+import ModifierModal, { Modifiers, DBModifier, PromoItem } from "@/components/pos/ModifierModal";
 import { usePosLocation } from "@/components/pos/PosLocationContext";
 import { useAlert } from "@/components/ui/AlertContext";
 import { fetchApi } from "@/lib/apiConfig";
@@ -20,6 +20,8 @@ type Product = {
     gojekPrice?: number | null; grabPrice?: number | null;
     imageUrl: string | null;
     hasModifiers?: boolean;
+    modifierIds?: string | null;
+    variants?: Array<{ id: string; productId: string; name: string; price: number; grabPrice?: number | null; gojekPrice?: number | null }>;
 };
 
 type CartItem = {
@@ -35,9 +37,8 @@ export default function PosTerminal() {
     const [modifiers, setModifiers] = useState<DBModifier[]>([]);
     const [promos, setPromos] = useState<any[]>([]);
     const [taxes, setTaxes] = useState<any[]>([]);
-    const [storeSettings, setStoreSettings] = useState<{ taxRate: number } | null>(null);
+    const [storeSettings, setStoreSettings] = useState<{ taxRate: number; baristaDiscountRate: number } | null>(null);
     const [appliedPromo, setAppliedPromo] = useState<any | null>(null);
-    const [itemPromos, setItemPromos] = useState<Record<string, string[]>>({}); // cartItemId -> promoIds[]
     const [activeCategory, setActiveCategory] = useState<string>("All Items");
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -49,6 +50,7 @@ export default function PosTerminal() {
     const [activeMember, setActiveMember] = useState<Member | null>(null);
     const [selectedReward, setSelectedReward] = useState<MemberReward | null>(null);
     const [isRewardModalOpen, setIsRewardModalOpen] = useState(false);
+    const [takeAway, setTakeAway] = useState(false);
     const { location, isLoaded } = usePosLocation();
     const { showAlert, showConfirm } = useAlert();
 
@@ -69,7 +71,10 @@ export default function PosTerminal() {
                 if (taxRes.ok) setTaxes(await taxRes.json());
                 if (settingsRes.ok) {
                     const s = await settingsRes.json();
-                    if (s && s.taxRate !== undefined) setStoreSettings({ taxRate: s.taxRate });
+                    if (s) setStoreSettings({
+                        taxRate: s.taxRate ?? 10,
+                        baristaDiscountRate: s.baristaDiscountRate ?? 50
+                    });
                 }
             } catch (error) {
                 console.error("Failed to fetch POS setup data:", error);
@@ -96,6 +101,23 @@ export default function PosTerminal() {
     const filteredProducts = activeCategory === "All Items"
         ? products
         : products.filter(p => (typeof p.category === "string" ? p.category : (p.category?.name || "Uncategorized")) === activeCategory);
+
+    const applicablePromos = useMemo((): PromoItem[] => {
+        if (!selectedProductForModifier) return [];
+        const catName = typeof selectedProductForModifier.category === 'string'
+            ? selectedProductForModifier.category
+            : selectedProductForModifier.category?.name;
+        const catId = typeof selectedProductForModifier.category === 'object'
+            ? selectedProductForModifier.category?.id
+            : undefined;
+        return promos.filter(p => {
+            if (!p.isActive) return false;
+            const tids: string[] = p.targetIds ? (typeof p.targetIds === 'string' ? JSON.parse(p.targetIds) : p.targetIds) : [];
+            if (p.scope === 'ITEM') return tids.includes(selectedProductForModifier.id);
+            if (p.scope === 'CATEGORY') return (catId && tids.includes(catId)) || (catName && tids.includes(catName));
+            return false;
+        });
+    }, [selectedProductForModifier, promos]);
 
     const subtotal = useMemo(() => {
         return cartItems.reduce((total, item) => {
@@ -131,31 +153,11 @@ export default function PosTerminal() {
     }, [cartItems, activeMember]);
 
     const promoDiscount = useMemo(() => {
-        let discount = 0;
-
-        // 1. Global promo (dropdown)
-        if (appliedPromo && appliedPromo.scope === "GLOBAL") {
-            discount += appliedPromo.type === "PERCENTAGE"
-                ? subtotal * (appliedPromo.value / 100)
-                : appliedPromo.value;
-        }
-
-        // 2. Per-item promos (checkboxes)
-        cartItems.forEach(item => {
-            const appliedIds = itemPromos[item.cartItemId] || [];
-            appliedIds.forEach(promoId => {
-                const promo = promos.find(p => p.id === promoId);
-                if (!promo) return;
-                const itemPrice = item.product.basePrice + (item.modifiers?.options?.reduce((s: number, o: any) => s + (o.priceDelta || 0), 0) || 0);
-                const lineTotal = itemPrice * item.quantity;
-                discount += promo.type === "PERCENTAGE"
-                    ? lineTotal * (promo.value / 100)
-                    : promo.value * item.quantity;
-            });
-        });
-
-        return discount;
-    }, [appliedPromo, subtotal, cartItems, itemPromos, promos]);
+        if (!appliedPromo || appliedPromo.scope !== "GLOBAL") return 0;
+        return appliedPromo.type === "PERCENTAGE"
+            ? subtotal * (appliedPromo.value / 100)
+            : appliedPromo.value;
+    }, [appliedPromo, subtotal]);
 
     const rewardDiscount = useMemo(() => {
         if (!selectedReward) return 0;
@@ -200,25 +202,34 @@ export default function PosTerminal() {
         }, 0);
     }, [cartItems]);
 
-    // Barista special pricing: Pastry and IQOS items at 50% off
+    // Barista special pricing: Pastry and IQOS items discounted by configurable rate
     const BARISTA_DISCOUNT_CATEGORIES = ["Pastry", "IQOS"];
     const baristaSubtotal = useMemo(() => {
+        const discountRate = (storeSettings?.baristaDiscountRate ?? 50) / 100;
         return cartItems.reduce((total, item) => {
             const catName = typeof item.product.category === "string"
                 ? item.product.category
                 : (item.product.category?.name || "");
             const isDiscounted = BARISTA_DISCOUNT_CATEGORIES.includes(catName);
-            const basePrice = isDiscounted ? item.product.basePrice * 0.5 : item.product.basePrice;
+            const basePrice = isDiscounted ? item.product.basePrice * (1 - discountRate) : item.product.basePrice;
             let modPrice = 0;
             if (item.modifiers && item.modifiers.options) {
                 modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
             }
             return total + ((basePrice + modPrice) * item.quantity);
         }, 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cartItems]);
+    }, [cartItems, storeSettings]);
 
     
+    const hasPastry = useMemo(() =>
+        cartItems.some(item => {
+            const cat = typeof item.product.category === "string"
+                ? item.product.category
+                : (item.product.category?.name || "");
+            return cat === "Pastry";
+        }),
+    [cartItems]);
+
     const grabFinalSubtotal = Math.max(0, grabSubtotal - loyaltyDiscount - promoDiscount);
     const grabTotal = grabFinalSubtotal + (grabFinalSubtotal * taxRate);
     
@@ -241,6 +252,15 @@ export default function PosTerminal() {
     const addToCart = (product: Product, modifiers?: Modifiers) => {
         const cartItemId = `${product.id}-${modifiers ? JSON.stringify(modifiers) : "none"}`;
 
+        let discount = 0;
+        if (modifiers?.selectedPromoId) {
+            const promo = promos.find((p: any) => p.id === modifiers.selectedPromoId);
+            if (promo) {
+                const basePrice = product.basePrice + (modifiers.options?.reduce((s, o) => s + (o.priceDelta || 0), 0) || 0);
+                discount = promo.type === 'PERCENTAGE' ? basePrice * (promo.value / 100) : promo.value;
+            }
+        }
+
         setCartItems(prev => {
             const existing = prev.find(item => item.cartItemId === cartItemId);
             if (existing) {
@@ -250,7 +270,7 @@ export default function PosTerminal() {
                         : item
                 );
             }
-            return [...prev, { cartItemId, product, quantity: 1, modifiers }];
+            return [...prev, { cartItemId, product, quantity: 1, modifiers, discount: discount || undefined }];
         });
     };
 
@@ -272,6 +292,7 @@ export default function PosTerminal() {
             setCartItems([]);
             setActiveMember(null);
             setSelectedReward(null);
+            setTakeAway(false);
         }
     };
 
@@ -292,8 +313,8 @@ export default function PosTerminal() {
             memberId: activeMember?.id,
             totalGross: customGross !== undefined ? customGross : total,
             locationId: location.id,
-            discountAmount: Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount),
-            notes: notes || undefined
+            discountAmount: Number(cartItems.reduce((s, i) => s + ((i.discount || 0) * i.quantity), 0)) + Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount),
+            notes: [takeAway ? "TAKE AWAY" : "", notes || ""].filter(Boolean).join(" | ") || undefined
         };
 
         try {
@@ -304,12 +325,23 @@ export default function PosTerminal() {
             });
 
             if (res.ok) {
-                showAlert("Transaction successful!", { type: "success" });
                 setCartItems([]);
                 setActiveMember(null);
                 setSelectedReward(null);
+                setTakeAway(false);
                 setIsPaymentModalOpen(false);
-                
+
+                // Auto-print receipt — check device setting first
+                const printSettings = JSON.parse(localStorage.getItem("bbc_print_settings") || "{}");
+                if (printSettings.autoPrintReceipt !== false) {
+                    try {
+                        window.print();
+                    } catch {
+                        showAlert("Printer tidak merespon. Cetak ulang via Transaction History → Cetak Ulang.", { type: "warning" });
+                    }
+                }
+                showAlert("Transaksi berhasil! Jika struk tidak tercetak, buka Transaction History → Cetak Ulang.", { type: "success" });
+
                 // Flush queue when online
                 processSyncQueue().catch(console.error);
             } else {
@@ -409,6 +441,21 @@ export default function PosTerminal() {
                         </div>
                     )}
 
+                    {/* Take Away Toggle — only when Pastry items are in cart */}
+                    {hasPastry && (
+                        <button
+                            onClick={() => setTakeAway(prev => !prev)}
+                            className={`w-full py-2 rounded-lg border-2 flex items-center justify-center gap-2 text-sm font-bold transition-all active:scale-[0.98] ${
+                                takeAway
+                                    ? "border-amber-400 bg-amber-50 text-amber-700"
+                                    : "border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:bg-amber-50/50"
+                            }`}
+                        >
+                            <ShoppingBag className="w-4 h-4" />
+                            {takeAway ? "✓ Take Away" : "Take Away?"}
+                        </button>
+                    )}
+
                     {/* Loyalty Section */}
                     <div className="w-full">
                         {activeMember ? (
@@ -484,64 +531,6 @@ export default function PosTerminal() {
                                         </button>
                                     </div>
                                     </div>
-                                    {/* Per-item discount */}
-                                    <div className="border-t border-dashed border-gray-200 pt-1.5 flex items-center gap-2">
-                                        <label className="text-[10px] text-gray-500 font-semibold whitespace-nowrap">Diskon (Rp)</label>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            placeholder="0"
-                                            value={item.discount || ""}
-                                            onChange={(e) => {
-                                                const val = Number(e.target.value) || 0;
-                                                setCartItems(prev => prev.map(ci => ci.cartItemId === item.cartItemId ? { ...ci, discount: val } : ci));
-                                            }}
-                                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-bbc-primary"
-                                        />
-                                        {(item.discount || 0) > 0 && (
-                                            <span className="text-green-600 text-[10px] font-bold whitespace-nowrap">-Rp {(item.discount! * item.quantity).toLocaleString("id-ID")}</span>
-                                        )}
-                                    </div>
-                                    {/* Per-item promo checkboxes */}
-                                    {(() => {
-                                        const catName = typeof item.product.category === 'string' ? item.product.category : item.product.category?.name;
-                                        const catId = typeof item.product.category === 'object' ? item.product.category?.id : undefined;
-                                        const matching = promos.filter(p => {
-                                            if (!p.isActive || p.scope === 'GLOBAL') return false;
-                                            const tids: string[] = p.targetIds ? (typeof p.targetIds === 'string' ? JSON.parse(p.targetIds) : p.targetIds) : [];
-                                            if (p.scope === 'ITEM') return tids.includes(item.product.id);
-                                            if (p.scope === 'CATEGORY') return (catId && tids.includes(catId)) || (catName && tids.includes(catName));
-                                            return false;
-                                        });
-                                        if (matching.length === 0) return null;
-                                        return (
-                                            <div className="border-t border-dashed border-gray-200 pt-1.5 space-y-1">
-                                                {matching.map(p => {
-                                                    const checked = (itemPromos[item.cartItemId] || []).includes(p.id);
-                                                    return (
-                                                        <label key={p.id} className={`flex items-center gap-2 text-xs cursor-pointer p-1 rounded ${checked ? 'bg-green-50 text-green-700' : 'text-gray-500 hover:text-gray-700'}`}>
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={checked}
-                                                                onChange={() => {
-                                                                    setItemPromos(prev => {
-                                                                        const cur = prev[item.cartItemId] || [];
-                                                                        return {
-                                                                            ...prev,
-                                                                            [item.cartItemId]: checked ? cur.filter(x => x !== p.id) : [...cur, p.id]
-                                                                        };
-                                                                    });
-                                                                }}
-                                                                className="rounded text-green-600 focus:ring-green-400 w-3.5 h-3.5"
-                                                            />
-                                                            <span className="font-medium">{p.name}</span>
-                                                            <span className="opacity-70">({p.type === 'PERCENTAGE' ? `${p.value}%` : `Rp ${p.value.toLocaleString('id-ID')}`})</span>
-                                                        </label>
-                                                    );
-                                                })}
-                                            </div>
-                                        );
-                                    })()}
                                 </div>
                             ))}
                         </div>
@@ -609,6 +598,7 @@ export default function PosTerminal() {
                 onClose={() => setIsModifierModalOpen(false)}
                 product={selectedProductForModifier}
                 availableModifiers={modifiers}
+                promos={applicablePromos}
                 onConfirm={addToCart}
             />
 

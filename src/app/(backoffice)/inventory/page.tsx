@@ -57,6 +57,7 @@ export default function InventoryPage() {
         INGREDIENT: "bg-orange-50 text-orange-700 border-orange-200",
         SEMI_FINISHED: "bg-purple-50 text-purple-700 border-purple-200",
         SUPPLY: "bg-blue-50 text-bbc-primary border-blue-200",
+        PASTRY: "bg-pink-50 text-pink-700 border-pink-200",
     };
 
     return (
@@ -93,6 +94,7 @@ export default function InventoryPage() {
                 <option value="INGREDIENT">Ingredient</option>
                 <option value="SEMI_FINISHED">Semi-Finished</option>
                 <option value="SUPPLY">Supply</option>
+                <option value="PASTRY">Pastry</option>
             </select>
         </div>
         <button 

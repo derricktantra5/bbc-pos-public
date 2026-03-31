@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { User, Wrench, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { usePosLocation, PosLocation } from "./PosLocationContext";
 
 export default function PosHeader() {
@@ -61,15 +61,6 @@ export default function PosHeader() {
                 </div>
             )}
 
-            <div className="flex items-center gap-4">
-                <div className="text-right">
-                    <p className="font-semibold text-sm text-gray-900">Budi Barista</p>
-                    <p className="text-xs text-gray-500">Cashier</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-gray-200 border-2 border-white shadow-sm flex items-center justify-center text-gray-500 overflow-hidden">
-                    <User className="w-5 h-5 opacity-70" />
-                </div>
-            </div>
 
             {/* Click-away backdrop */}
             {isSelecting && (

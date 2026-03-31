@@ -246,9 +246,16 @@ export default function StockOpnamePage() {
                     
                     <div className="flex items-center gap-3 mt-1">
                         <div className="flex flex-col flex-1 gap-2">
-                            <div className="text-xs text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex justify-between items-center">
-                                <span>Sistem:</span>
-                                <span className="font-black text-gray-900">{sysQty}</span>
+                            <div className="text-xs text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex justify-between items-center gap-2">
+                                <span className="shrink-0">Sistem:</span>
+                                <span className="font-black text-gray-900 flex items-center gap-1">
+                                    {sysQty % 1 !== 0 ? (
+                                        <>
+                                            <span className="text-amber-600">~{sysQty}</span>
+                                            <span className="text-[9px] font-bold bg-amber-100 text-amber-600 border border-amber-200 px-1.5 py-0.5 rounded-full uppercase tracking-wider">est.</span>
+                                        </>
+                                    ) : sysQty}
+                                </span>
                             </div>
                             <button
                             type="button"
