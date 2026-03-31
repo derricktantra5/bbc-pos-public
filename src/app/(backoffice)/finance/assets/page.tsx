@@ -157,29 +157,33 @@ export default function AssetTrackingPage() {
 
           {showInventoryList && inventory && (
             <div className="border-t border-gray-100 max-h-80 overflow-y-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs">
                 <thead className="bg-gray-50 sticky top-0">
-                  <tr className="text-xs text-gray-500 uppercase tracking-wider">
-                    <th className="px-4 py-2 text-left font-semibold">Bahan</th>
-                    <th className="px-4 py-2 text-right font-semibold">Cafe</th>
-                    <th className="px-4 py-2 text-right font-semibold">Gudang</th>
-                    <th className="px-4 py-2 text-right font-semibold">Nilai</th>
+                  <tr className="text-gray-500 uppercase tracking-wider">
+                    <th className="px-3 py-2 text-left font-semibold">Bahan</th>
+                    <th className="px-2 py-2 text-right font-semibold">Cafe</th>
+                    <th className="px-2 py-2 text-right font-semibold">Gudang</th>
+                    <th className="px-3 py-2 text-right font-semibold">Nilai</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {inventory.items.map((item, i) => (
                     <tr key={i} className="hover:bg-orange-50/40 transition-colors">
-                      <td className="px-4 py-2 font-medium text-gray-800">{item.name}</td>
-                      <td className="px-4 py-2 text-right text-gray-600">{item.cafeQty} <span className="text-gray-400 text-xs">{item.unit}</span></td>
-                      <td className="px-4 py-2 text-right text-gray-600">{item.whQty} <span className="text-gray-400 text-xs">{item.unit}</span></td>
-                      <td className="px-4 py-2 text-right font-semibold text-gray-800">Rp {item.value.toLocaleString('id-ID')}</td>
+                      <td className="px-3 py-1.5 font-medium text-gray-800 leading-tight">{item.name}</td>
+                      <td className="px-2 py-1.5 text-right text-gray-600 whitespace-nowrap">{item.cafeQty}<span className="text-gray-400 ml-0.5">{item.unit}</span></td>
+                      <td className="px-2 py-1.5 text-right text-gray-600 whitespace-nowrap">{item.whQty}<span className="text-gray-400 ml-0.5">{item.unit}</span></td>
+                      <td className="px-3 py-1.5 text-right font-semibold text-gray-800 whitespace-nowrap">
+                        {item.value >= 1_000_000
+                          ? `${(item.value / 1_000_000).toFixed(1).replace('.', ',')}jt`
+                          : `${Math.round(item.value / 1000)}rb`}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="bg-orange-50 border-t border-orange-100 sticky bottom-0">
                   <tr>
-                    <td colSpan={3} className="px-4 py-2 font-bold text-gray-700 text-xs uppercase">Total</td>
-                    <td className="px-4 py-2 text-right font-bold text-orange-600">Rp {inventory.total.toLocaleString('id-ID')}</td>
+                    <td colSpan={3} className="px-3 py-2 font-bold text-gray-700 uppercase">Total</td>
+                    <td className="px-3 py-2 text-right font-bold text-orange-600 whitespace-nowrap">Rp {inventory.total.toLocaleString('id-ID')}</td>
                   </tr>
                 </tfoot>
               </table>
