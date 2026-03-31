@@ -6,9 +6,8 @@ export async function GET() {
         const items = await prisma.inventoryItem.findMany({
             orderBy: { name: "asc" },
             include: {
-                stocks: {
-                    include: { location: true },
-                },
+                stocks: { include: { location: true } },
+                supplier: { select: { id: true, name: true } },
             },
         });
         return NextResponse.json(items);
