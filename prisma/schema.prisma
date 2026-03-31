@@ -159,6 +159,7 @@ model InventoryItem {
   fixedCogs     Float  @default(0) @map("fixed_cogs") // Legacy field, kept for compatibility
   defaultSource    String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
   deliveryTarget   String @default("WAREHOUSE") @map("delivery_target") // "WAREHOUSE" | "CAFE" — where PO is received
+  unitsPerPkg      Float  @default(1) @map("units_per_pkg") // recipe units per purchase unit (e.g., 700 ml per BOTTLE of Monin)
   supplierId    String? @map("supplier_id")
 
   supplier             Supplier?           @relation(fields: [supplierId], references: [id])
