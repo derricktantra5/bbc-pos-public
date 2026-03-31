@@ -2,12 +2,23 @@
 
 import React, { useEffect, useState } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
-import { Plus, Edit2, Trash2, FlaskConical , Search, Download } from "lucide-react";
+import { Plus, Edit2, Trash2, FlaskConical, Search, Download, AlertTriangle } from "lucide-react";
 import InventoryItemFormModal, { InventoryItemFormData } from "@/components/InventoryItemFormModal";
 import { useAlert } from "@/components/ui/AlertContext";
 
+interface StockWithLocation {
+    id: string;
+    quantity: number;
+    bufferLimit: number;
+    location: { id: string; name: string; type: string };
+}
+
+interface InventoryItemWithStock extends InventoryItemFormData {
+    stocks: StockWithLocation[];
+}
+
 export default function InventoryPage() {
-    const [items, setItems] = useState<InventoryItemFormData[]>([]);
+    const [items, setItems] = useState<InventoryItemWithStock[]>([]);
     const [loading, setLoading] = useState(true);
 
     const [searchQuery, setSearchQuery] = useState("");
@@ -20,6 +31,10 @@ export default function InventoryPage() {
         const matchesStatus = statusFilter === "ALL" || item.type === statusFilter;
         return matchesSearch && matchesStatus;
     });
+
+    const getStock = (item: InventoryItemWithStock, locType: "CAFE" | "WAREHOUSE") => {
+        return item.stocks?.find(s => s.location.type === locType);
+    };
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selected, setSelected] = useState<InventoryItemFormData | null>(null);
@@ -123,14 +138,20 @@ export default function InventoryPage() {
                                     <th className="px-6 py-4 font-bold">Name</th>
                                     <th className="px-6 py-4 font-bold">Type</th>
                                     <th className="px-6 py-4 font-bold">Unit</th>
-                                    <th className="px-6 py-4 font-bold text-right">Min Stock</th>
+                                    <th className="px-6 py-4 font-bold text-right">Buffer</th>
+                                    <th className="px-6 py-4 font-bold text-right">Stock Cafe</th>
+                                    <th className="px-6 py-4 font-bold text-right">Stock Gudang</th>
                                     <th className="px-6 py-4 font-bold text-right">Avg Cost</th>
-                                    <th className="px-6 py-4 font-bold text-right">Fixed COGS</th>
                                     <th className="px-6 py-4 text-center font-bold text-gray-400">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 bg-white">
-                                {filteredData.map((item) => (
+                                {filteredData.map((item) => {
+                                    const cafeStock = getStock(item, "CAFE");
+                                    const warehouseStock = getStock(item, "WAREHOUSE");
+                                    const cafeBelowBuffer = cafeStock && cafeStock.bufferLimit > 0 && cafeStock.quantity < cafeStock.bufferLimit;
+                                    const warehouseBelowBuffer = warehouseStock && warehouseStock.bufferLimit > 0 && warehouseStock.quantity < warehouseStock.bufferLimit;
+                                    return (
                                     <tr key={item.id} className="hover:bg-gray-50 transition-colors group">
                                         <td className="px-6 py-4 font-bold text-gray-900">{item.name}</td>
                                         <td className="px-6 py-4">
@@ -139,11 +160,24 @@ export default function InventoryPage() {
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-gray-600 font-medium">{item.unit}</td>
-                                        <td className="px-6 py-4 text-right text-gray-600 font-medium">{item.minStock}</td>
-                                        <td className="px-6 py-4 text-right font-semibold text-gray-800">Rp {item.averageCost.toLocaleString("id-ID")}</td>
-                                        <td className="px-6 py-4 text-right font-semibold text-gray-800">
-                                            -
+                                        <td className="px-6 py-4 text-right text-gray-500 font-medium">{item.minStock ?? 0}</td>
+                                        <td className="px-6 py-4 text-right">
+                                            {cafeStock ? (
+                                                <span className={`font-bold inline-flex items-center gap-1 ${cafeBelowBuffer ? "text-red-600" : "text-gray-800"}`}>
+                                                    {cafeBelowBuffer && <AlertTriangle className="w-3 h-3" />}
+                                                    {cafeStock.quantity}
+                                                </span>
+                                            ) : <span className="text-gray-300">—</span>}
                                         </td>
+                                        <td className="px-6 py-4 text-right">
+                                            {warehouseStock ? (
+                                                <span className={`font-bold inline-flex items-center gap-1 ${warehouseBelowBuffer ? "text-red-600" : "text-gray-800"}`}>
+                                                    {warehouseBelowBuffer && <AlertTriangle className="w-3 h-3" />}
+                                                    {warehouseStock.quantity}
+                                                </span>
+                                            ) : <span className="text-gray-300">—</span>}
+                                        </td>
+                                        <td className="px-6 py-4 text-right font-semibold text-gray-800">Rp {item.averageCost.toLocaleString("id-ID")}</td>
                                         <td className="px-6 py-4">
                                             <div className="flex items-center justify-center gap-2 transition-opacity">
                                                 <button onClick={() => { setSelected(item); setIsModalOpen(true); }} className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors">
@@ -155,7 +189,8 @@ export default function InventoryPage() {
                                             </div>
                                         </td>
                                     </tr>
-                                ))}
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

@@ -4,7 +4,12 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
     try {
         const items = await prisma.inventoryItem.findMany({
-            orderBy: { name: "asc" }
+            orderBy: { name: "asc" },
+            include: {
+                stocks: {
+                    include: { location: true },
+                },
+            },
         });
         return NextResponse.json(items);
     } catch (error) {
