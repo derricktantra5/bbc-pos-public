@@ -9,7 +9,7 @@ import { fetchApi } from "@/lib/apiConfig";
 import Image from "next/image";
 
 // Routes that require an open shift — everything else is accessible even when shift is closed
-const POS_TERMINAL_PATH = "/pos/pos";
+const POS_TERMINAL_PATH = "/pos";
 
 export default function ShiftGuard({ children }: { children: React.ReactNode }) {
     const [shiftStatus, setShiftStatus] = useState<"loading" | "opened" | "closed">("loading");
