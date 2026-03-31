@@ -132,20 +132,11 @@ export default function AssetTrackingPage() {
             <h2 className="text-base font-semibold text-gray-700">Inventory on Hand</h2>
           </div>
           {inventory ? (
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Cafe</span>
-                <span className="font-semibold text-gray-800">Rp {inventory.cafe.toLocaleString('id-ID')}</span>
+            <div>
+              <div className="text-3xl font-bold text-orange-600">
+                Rp {inventory.total.toLocaleString('id-ID')}
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Gudang</span>
-                <span className="font-semibold text-gray-800">Rp {inventory.warehouse.toLocaleString('id-ID')}</span>
-              </div>
-              <div className="flex justify-between text-sm font-bold border-t pt-2 mt-2">
-                <span className="text-gray-700">Total</span>
-                <span className="text-orange-600">Rp {inventory.total.toLocaleString('id-ID')}</span>
-              </div>
-              <p className="text-xs text-gray-400 mt-1">qty × avg cost per item</p>
+              <p className="text-xs text-gray-400 mt-2">qty × avg cost per item</p>
             </div>
           ) : (
             <p className="text-gray-400 text-sm">Loading...</p>
