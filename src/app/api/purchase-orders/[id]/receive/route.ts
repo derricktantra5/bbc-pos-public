@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function POST(req: Request, { params }: { params: { id: string } }) {
     try {
         const body = await req.json();
-        const { items, isCredit } = body;
+        const { items, isCredit, invoiceNumber } = body;
 
         const po = await prisma.purchaseOrder.findUnique({
             where: { id: params.id },
@@ -20,7 +20,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 data: {
                     purchaseOrderId: po.id,
                     amountBilled: 0,
-                    paymentStatus: isCredit ? "UNPAID" : "PAID"
+                    paymentStatus: isCredit ? "UNPAID" : "PAID",
+                    invoiceNumber: invoiceNumber ?? null,
                 }
             });
 

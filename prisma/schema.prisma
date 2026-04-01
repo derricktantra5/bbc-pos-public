@@ -523,6 +523,7 @@ model POReceipt {
   date            DateTime @default(now())
   amountBilled    Float    @map("amount_billed")
   paymentStatus   String   @default("UNPAID") // UNPAID, PARTIAL, PAID
+  invoiceNumber   String?  @map("invoice_number") // Nomor faktur / surat jalan supplier
 
   purchaseOrder PurchaseOrder   @relation("POToReceipt", fields: [purchaseOrderId], references: [id])
   items         POReceiptItem[]
