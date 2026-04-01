@@ -26,13 +26,14 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { storeName, address, phoneWa, instagram, website, printerAddress, logoUrl, taxRate, baristaDiscountRate, fonnteToken, fonnteGroupId } = body;
+        const { storeName, address, phoneWa, instagram, website, printerAddress, logoUrl, taxRate, baristaDiscountRate, fonnteToken, fonnteGroupId, posPin } = body;
 
         const data: Record<string, unknown> = { storeName, address, phoneWa, instagram, website, printerAddress, logoUrl };
         if (taxRate !== undefined) data.taxRate = Number(taxRate);
         if (baristaDiscountRate !== undefined) data.baristaDiscountRate = Number(baristaDiscountRate);
         if (fonnteToken !== undefined) data.fonnteToken = fonnteToken || null;
         if (fonnteGroupId !== undefined) data.fonnteGroupId = fonnteGroupId || null;
+        if (posPin !== undefined) data.posPin = posPin;
 
         let setting = await prisma.storeSetting.findFirst();
         if (setting) {

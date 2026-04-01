@@ -44,6 +44,7 @@ model StoreSetting {
   baristaDiscountRate Float    @default(50) @map("barista_discount_rate") // % discount for barista pricing on Pastry/IQOS
   fonnteToken         String?  @map("fonnte_token")     // Fonnte API token for WhatsApp alerts
   fonnteGroupId       String?  @map("fonnte_group_id")  // Default WA group recipient
+  posPin              String   @default("1234") @map("pos_pin") // Global POS security PIN
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -455,6 +456,7 @@ model Attendance {
   id           String   @id @default(uuid())
   employeeId   String   @map("employee_id")
   type         String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
+  shiftType    String?  @map("shift_type")   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
   timestamp    DateTime @default(now())
   photoUrl     String?  @map("photo_url") @db.Text
   latitude     Float?
@@ -674,6 +676,16 @@ model Tax {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("taxes")
+}
+
+model ShiftType {
+  id        String   @id @default(uuid())
+  name      String   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("shift_types")
 }
 
 model Promo {

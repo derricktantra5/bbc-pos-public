@@ -14,25 +14,17 @@ export const authOptions: NextAuthOptions = {
             async authorize(credentials) {
                 if (!credentials?.password) return null;
 
-                // PIN-only mode (barista): look up employee by plain-text PIN
+                // PIN-only mode (barista): check against global POS PIN in StoreSetting
                 if (!credentials.username || credentials.username === "__pin__") {
-                    const employee = await prisma.employee.findFirst({
-                        where: { pin: credentials.password },
-                        include: {
-                            users: {
-                                where: { role: "BARISTA", isActive: true },
-                                take: 1,
-                            },
-                        },
-                    });
-                    if (!employee || employee.users.length === 0) return null;
-                    const user = employee.users[0];
+                    const setting = await prisma.storeSetting.findFirst();
+                    const posPin = setting?.posPin ?? "1234";
+                    if (credentials.password !== posPin) return null;
                     return {
-                        id: user.id,
-                        name: employee.name,
-                        username: user.username,
-                        role: user.role,
-                        employeeId: employee.id,
+                        id: "pos-terminal",
+                        name: "POS Terminal",
+                        username: "pos",
+                        role: "BARISTA",
+                        employeeId: null,
                     };
                 }
 

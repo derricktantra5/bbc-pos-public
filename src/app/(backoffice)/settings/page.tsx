@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Save, Settings, RefreshCw, Percent, Receipt, MessageSquare, CheckCircle2, Send } from "lucide-react";
+import { Save, Settings, RefreshCw, Percent, Receipt, MessageSquare, CheckCircle2, Send, KeyRound } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function StoreSettingsPage() {
@@ -19,6 +19,7 @@ export default function StoreSettingsPage() {
         taxRate: 10,
         fonnteToken: "",
         fonnteGroupId: "",
+        posPin: "1234",
     });
 
     const fetchSettings = async () => {
@@ -36,6 +37,7 @@ export default function StoreSettingsPage() {
                     taxRate: data.taxRate ?? 10,
                     fonnteToken: data.fonnteToken || "",
                     fonnteGroupId: data.fonnteGroupId || "",
+                    posPin: data.posPin || "1234",
                 });
             }
         } catch (e) {
@@ -165,7 +167,27 @@ export default function StoreSettingsPage() {
                 </div>
 
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
-                    Harga barista kini diatur per-produk. Edit produk → aktifkan "Harga Barista" untuk mengatur harga khusus barista.
+                    Harga barista kini diatur per-produk. Edit produk → aktifkan &quot;Harga Barista&quot; untuk mengatur harga khusus barista.
+                </div>
+            </div>
+
+            {/* POS Security PIN */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-4">
+                <div className="flex items-center gap-2 text-gray-700 font-bold border-b pb-3">
+                    <KeyRound className="w-5 h-5 text-bbc-primary" />
+                    <span>POS Security PIN</span>
+                </div>
+                <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">Global POS PIN</label>
+                    <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        value={form.posPin}
+                        onChange={e => setForm({ ...form, posPin: e.target.value })}
+                        className="w-40 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono tracking-widest focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">PIN ini digunakan untuk masuk ke semua POS terminal. Tidak terkait ke barista manapun.</p>
                 </div>
             </div>
 

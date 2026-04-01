@@ -9,7 +9,7 @@ import {
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
     ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store,
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
-    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut, Trash2
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut, Trash2, Clock
 } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 
@@ -50,6 +50,7 @@ const navGroups = [
             { label: "Employees Master", href: "/employees", icon: Users },
             { label: "Attendance Logs", href: "/employees/attendance", icon: ClipboardCheck },
             { label: "Shift Logs", href: "/employees/shifts", icon: CalendarDays },
+            { label: "Shift Types", href: "/employees/shift-types", icon: Clock },
             { label: "Cash Advances", href: "/employees/kasbon", icon: CreditCard },
             { label: "Payroll", href: "/employees/payroll", icon: FileText },
         ]
