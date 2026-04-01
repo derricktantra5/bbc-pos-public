@@ -44,8 +44,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
     try {
         const { id } = params;
-        await prisma.inventoryItem.delete({
-            where: { id }
+        await prisma.inventoryItem.update({
+            where: { id },
+            data: { deletedAt: new Date() }
         });
         return NextResponse.json({ message: "Item deleted successfully" });
     } catch (error) {

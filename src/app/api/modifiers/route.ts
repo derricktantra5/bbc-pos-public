@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 export async function GET() {
   try {
     const modifiers = await prisma.modifier.findMany({
+      where: { deletedAt: null },
       include: {
         options: {
           include: {

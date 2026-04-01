@@ -70,6 +70,17 @@ docs/                 # Architecture rules — read before changing anything
 - Revenue = `SUM(Transaction.totalGross)`, COGS snapshotted into `Transaction.cogsTotal` at checkout
 - Financial statements read purely from `JournalEntry` / `JournalLine`
 
+## AGENTS.md — Wajib Di-update
+
+Setiap kali ada perubahan yang relevan untuk WA bot atau agent internal, **selalu update `AGENTS.md`**:
+- Endpoint API baru atau berubah
+- Field DB baru (schema change)
+- Perubahan business logic (satuan, harga, konversi)
+- Token / auth mechanism berubah
+- Bug fix yang mengubah cara data dibaca
+
+`AGENTS.md` adalah referensi utama untuk semua agent/bot yang consume BBC POS API.
+
 ## Watch Out For
 
 - **No cash drawer.** The café is 100% cashless. Never implement cash float logic or open-tab flows

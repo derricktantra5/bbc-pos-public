@@ -142,7 +142,15 @@ export default function PrintSettingsPage() {
             if (!res.ok) throw new Error("Upload failed");
             const data = await res.json();
             setSettings(prev => ({ ...prev, logoUrl: data.url }));
-            showAlert("Logo uploaded successfully!", { type: "success" });
+
+            // Auto-save logoUrl to DB immediately so it persists on navigation
+            await fetch("/api/settings", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ logoUrl: data.url }),
+            });
+
+            showAlert("Logo uploaded and saved!", { type: "success" });
         } catch (error) {
             console.error(error);
             showAlert("Failed to upload image.", { type: "error" });

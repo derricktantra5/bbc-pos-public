@@ -3,13 +3,16 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { MapPin, LogOut, UserCircle } from "lucide-react";
 import { usePosLocation, PosLocation } from "./PosLocationContext";
+import { useSession, signOut } from "next-auth/react";
 
 export default function PosHeader() {
     const { location, setLocation } = usePosLocation();
     const [locations, setLocations] = useState<PosLocation[]>([]);
     const [isSelecting, setIsSelecting] = useState(false);
+    const { data: session } = useSession();
+    const username = session?.user.name ?? session?.user.username ?? "Barista";
 
     useEffect(() => {
         if (isSelecting || !location) {
@@ -66,6 +69,21 @@ export default function PosHeader() {
             {isSelecting && (
                 <div className="fixed inset-0 z-40" onClick={() => setIsSelecting(false)} />
             )}
+
+            {/* User chip + logout */}
+            <div className="flex items-center gap-2 ml-auto">
+                <div className="flex items-center gap-2 bg-gray-100 rounded-full px-3 py-1.5">
+                    <UserCircle className="w-4 h-4 text-bbc-primary" />
+                    <span className="text-sm font-bold text-gray-700">{username}</span>
+                </div>
+                <button
+                    onClick={() => signOut({ callbackUrl: "/login" })}
+                    title="Logout"
+                    className="p-2 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                >
+                    <LogOut className="w-4 h-4" />
+                </button>
+            </div>
         </header>
     );
 }

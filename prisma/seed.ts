@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -216,6 +217,33 @@ async function main() {
       ]
     });
     console.log("COA seeded.");
+
+    // 7. Seed default Users (idempotent)
+    const ownerExists = await prisma.user.findUnique({ where: { username: "owner" } });
+    if (!ownerExists) {
+        await prisma.user.create({
+            data: {
+                username: "owner",
+                passwordHash: await bcrypt.hash("bbc2026!", 10),
+                role: "OWNER",
+            },
+        });
+        console.log("Default owner user created. username=owner password=bbc2026!");
+    }
+
+    const baristaExists = await prisma.user.findUnique({ where: { username: "barista" } });
+    if (!baristaExists) {
+        await prisma.user.create({
+            data: {
+                username: "barista",
+                passwordHash: await bcrypt.hash("1234", 10),
+                role: "BARISTA",
+                employeeId: barista.id,
+            },
+        });
+        console.log("Default barista user created. username=barista PIN=1234");
+    }
+    console.log("Users seeded.");
 
     console.log("Seeding finished.");
 }

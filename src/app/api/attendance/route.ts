@@ -18,7 +18,7 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { employeeId, type, latitude, longitude, photoUrl } = body;
+    const { employeeId, type, latitude, longitude, photoUrl, shiftType } = body;
 
     if (!employeeId || !type) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -36,6 +36,7 @@ export async function POST(request: Request) {
       data: {
         employeeId,
         type,
+        shiftType: shiftType || null,
         latitude,
         longitude,
         photoUrl,

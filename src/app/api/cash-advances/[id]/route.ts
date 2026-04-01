@@ -16,7 +16,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
     try {
-        await prisma.cashAdvance.delete({ where: { id: params.id } });
+        await prisma.cashAdvance.update({ where: { id: params.id }, data: { deletedAt: new Date() } });
         return NextResponse.json({ success: true });
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });

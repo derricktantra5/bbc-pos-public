@@ -27,8 +27,9 @@ export async function DELETE(
 ) {
   try {
     const id = params.id;
-    await prisma.supplier.delete({
-      where: { id }
+    await prisma.supplier.update({
+      where: { id },
+      data: { deletedAt: new Date() }
     });
     return NextResponse.json({ success: true });
   } catch (error) {

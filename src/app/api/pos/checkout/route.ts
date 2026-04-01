@@ -11,10 +11,6 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
 
-        // 0. Fetch store settings (barista discount rate)
-        const storeSetting = await prisma.storeSetting.findFirst();
-        const baristaDiscountRate = (storeSetting?.baristaDiscountRate ?? 50) / 100;
-
         // 1. Validate the provided location
         const cafeLocation = await prisma.location.findUnique({
             where: { id: locationId },
@@ -65,12 +61,9 @@ export async function POST(request: Request) {
                         ? (currentItemVariant.gojekPrice || (currentItemVariant.price * 1.2)) 
                         : (product.gojekPrice || (product.basePrice * 1.2));
                 } else if (paymentMethod === "BARISTA") {
-                    // Barista special pricing: Pastry and IQOS items discounted (configurable from backoffice)
-                    const catName = product.category?.name || "";
-                    if (catName === "Pastry" || catName === "IQOS") {
-                        basePrice = currentItemVariant
-                            ? currentItemVariant.price * (1 - baristaDiscountRate)
-                            : product.basePrice * (1 - baristaDiscountRate);
+                    // Per-product barista price (replaces global discount rate)
+                    if (product.baristaEnabled && product.baristaPrice) {
+                        basePrice = product.baristaPrice;
                     }
                 }
 

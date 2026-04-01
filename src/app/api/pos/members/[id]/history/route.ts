@@ -14,7 +14,7 @@ export async function GET(
 
         const transactions = await prisma.transaction.findMany({
             where: { memberId: id },
-            orderBy: { createdAt: "desc" },
+            orderBy: { date: "desc" },
             take: limit,
             include: {
                 items: {
@@ -27,7 +27,8 @@ export async function GET(
 
         const history = transactions.map(t => ({
             id: t.id,
-            createdAt: t.createdAt,
+            invoiceNumber: t.id.slice(-8).toUpperCase(),
+            createdAt: t.date,
             totalGross: t.totalGross,
             paymentMethod: t.paymentMethod,
             itemCount: t.items.reduce((sum: number, i: any) => sum + i.quantity, 0),

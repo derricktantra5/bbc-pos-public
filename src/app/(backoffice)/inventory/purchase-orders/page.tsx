@@ -188,9 +188,11 @@ export default function PurchaseOrdersPage() {
                                   {(po.items || []).map((item: any, idx: number) => (
                                     <tr key={idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
                                       <td style={{ padding: '4px 8px', color: '#374151' }}>{item.inventoryItem?.name || item.name || '-'}</td>
-                                      <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>{item.quantity}</td>
+                                      <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>
+                                        {item.quantityOrdered} <span style={{ color: '#9ca3af', fontSize: '11px' }}>{item.inventoryItem?.unit || ''}</span>
+                                      </td>
                                       <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>Rp {(item.unitPrice || 0).toLocaleString('id-ID')}</td>
-                                      <td style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 600, color: '#374151' }}>Rp {((item.unitPrice || 0) * (item.quantity || 0)).toLocaleString('id-ID')}</td>
+                                      <td style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 600, color: '#374151' }}>Rp {((item.unitPrice || 0) * (item.quantityOrdered || 0)).toLocaleString('id-ID')}</td>
                                     </tr>
                                   ))}
                                 </tbody>

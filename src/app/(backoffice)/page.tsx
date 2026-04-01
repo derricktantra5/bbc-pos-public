@@ -46,10 +46,17 @@ export default async function BackofficeDashboard({
     const assetCredit = Number(assetLines._sum.credit || 0);
     const totalAssetValue = assetDebit - assetCredit;
 
-    // 2. Low Stock Items
-    const lowStockCount = await prisma.stock.count({
-        where: { quantity: { lt: 10 } }
+    // 2. Low Stock Items — fetch with names, respect minStock/bufferLimit, exclude SEMI_FINISHED
+    const lowStockRaw = await prisma.stock.findMany({
+        where: { quantity: { lt: 10 } },
+        include: { inventoryItem: { select: { name: true, unit: true, minStock: true, type: true } } },
+        orderBy: { quantity: "asc" },
     });
+    const lowStockItems = lowStockRaw.filter(s =>
+        s.inventoryItem.type !== "SEMI_FINISHED" &&
+        s.quantity < (s.bufferLimit > 0 ? s.bufferLimit : (s.inventoryItem.minStock ?? 10))
+    );
+    const lowStockCount = lowStockItems.length;
 
     // 3. Transactions 
     const rawTransactions = await prisma.transaction.findMany({
@@ -244,14 +251,27 @@ export default async function BackofficeDashboard({
                             </p>
                         </div>
                     </summary>
-                    <div className="px-6 pb-4 pt-0 border-t border-gray-100 space-y-1.5">
-                        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Detail</p>
-                        <div className="flex justify-between text-sm">
-                            <span className="text-gray-500">Items below min stock</span>
-                            <span className="font-bold text-red-500">{lowStockCount} items</span>
-                        </div>
-                        <div className="flex justify-between text-xs text-gray-400 pt-1 border-t border-gray-100">
-                            <span>Threshold: qty &lt; 10</span>
+                    <div className="px-6 pb-4 pt-0 border-t border-gray-100">
+                        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Items Needing Restock</p>
+                        {lowStockItems.length === 0 ? (
+                            <p className="text-xs text-green-600 font-semibold py-2">✓ All stock levels are healthy</p>
+                        ) : (
+                            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                {lowStockItems.map(s => {
+                                    const threshold = s.bufferLimit > 0 ? s.bufferLimit : (s.inventoryItem.minStock ?? 10);
+                                    return (
+                                        <div key={s.id} className="flex justify-between items-center text-sm py-1 border-b border-gray-50 last:border-0">
+                                            <span className="text-gray-700 font-medium truncate max-w-[60%]">{s.inventoryItem.name}</span>
+                                            <span className="text-xs font-bold text-red-500 shrink-0">
+                                                {s.quantity} / {threshold} {s.inventoryItem.unit}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        <div className="flex justify-between text-xs text-gray-400 pt-2 mt-1 border-t border-gray-100">
+                            <span>Below buffer / min stock</span>
                             <span>Go to Inventory to restock</span>
                         </div>
                     </div>

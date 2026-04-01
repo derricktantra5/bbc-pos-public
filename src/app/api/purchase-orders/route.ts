@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     const purchaseOrders = await prisma.purchaseOrder.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
       include: {
         location: true,
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { locationId, supplierId, items } = body;
+
+    // Server-side validation
+    if (!supplierId) return NextResponse.json({ error: "supplierId wajib diisi" }, { status: 400 });
+    if (!locationId) return NextResponse.json({ error: "locationId wajib diisi" }, { status: 400 });
+    if (!Array.isArray(items) || items.length === 0) return NextResponse.json({ error: "Minimal satu item" }, { status: 400 });
+    if (items.some((i: any) => !i.inventoryItemId || i.quantity <= 0)) {
+      return NextResponse.json({ error: "Setiap item harus punya inventoryItemId dan quantity > 0" }, { status: 400 });
+    }
 
     // Calculate total amount
     const totalAmount = items.reduce((sum: number, item: { quantity: number; unitPrice: number }) => sum + item.quantity * item.unitPrice, 0);
