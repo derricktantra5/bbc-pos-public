@@ -36,6 +36,7 @@ export async function POST(req: Request) {
         // Get all active employees with their defaultDays
         const employees = await prisma.employee.findMany({
             where: { deletedAt: null, defaultDays: { not: null } },
+            orderBy: { createdAt: "asc" },
         });
 
         // Get all active shift templates
@@ -66,9 +67,19 @@ export async function POST(req: Request) {
         const created: unknown[] = [];
         const skipped: string[] = [];
 
-        for (const employee of employees) {
+        // Alternating logic:
+        // Split eligible employees into two groups (pagi/sore) by index.
+        // Each employee stays in their group for the whole week.
+        // Group 0 (even index) = Pagi, Group 1 (odd index) = Sore
+        // This ensures roughly half the team is on each shift per day.
+
+        for (let empIdx = 0; empIdx < employees.length; empIdx++) {
+            const employee = employees[empIdx];
             const defaultDays: string[] = JSON.parse(employee.defaultDays || "[]");
-            const position = employee.position || "FULLTIME"; // "HEADBAR" | "FULLTIME" | "PARTTIME"
+            const position = employee.position || "FULLTIME";
+
+            // Determine shift rotation group: 0 = pagi, 1 = sore
+            const shiftGroup = empIdx % 2; // 0 = pagi, 1 = sore
 
             for (const day of weekDays) {
                 const dayOfWeek = DAY_MAP[day.getDay().toString()];
@@ -82,31 +93,37 @@ export async function POST(req: Request) {
                     continue;
                 }
 
-                // Find matching shift template
-                // FULLTIME/HEADBAR: weekday vs weekend aware
-                // PARTTIME: uses "ALL" day type templates
                 const isWeekend = WEEKEND_DAYS.has(day.getDay());
                 const dayTypePref = isWeekend ? "WEEKEND" : "WEEKDAY";
 
                 let template = null;
 
                 if (position === "FULLTIME" || position === "HEADBAR") {
-                    // Prefer positionType FULLTIME + matching dayType
-                    template = shiftTemplates.find(
+                    // Get all matching templates for this position + day type
+                    const candidates = shiftTemplates.filter(
                         (t) =>
                             (t.positionType === "FULLTIME" || t.positionType === "ALL") &&
                             t.dayType === dayTypePref
                     );
+                    // Candidates are typically [Pagi Weekday, Sore Weekday] or [Pagi Weekend, Sore Weekend]
+                    // shiftGroup 0 = first (Pagi), shiftGroup 1 = last (Sore)
+                    if (candidates.length > 0) {
+                        template = candidates[shiftGroup % candidates.length];
+                    }
                 } else {
-                    // PARTTIME: prefer PARTTIME ALL
-                    template = shiftTemplates.find(
+                    // PARTTIME: rotate among ALL day type templates (Pagi PT, Middle, Sore PT, Malam)
+                    const candidates = shiftTemplates.filter(
                         (t) =>
                             (t.positionType === "PARTTIME" || t.positionType === "ALL") &&
                             t.dayType === "ALL"
                     );
+                    // Rotate: group 0 = pagi/middle, group 1 = sore/malam
+                    if (candidates.length > 0) {
+                        template = candidates[shiftGroup % candidates.length];
+                    }
                 }
 
-                if (!template) continue; // No matching template found
+                if (!template) continue;
 
                 const newShift = await prisma.scheduledShift.create({
                     data: {
@@ -122,7 +139,7 @@ export async function POST(req: Request) {
                 });
 
                 created.push(newShift);
-                existingSet.add(key); // prevent duplicate in same generation run
+                existingSet.add(key);
             }
         }
 
@@ -131,7 +148,8 @@ export async function POST(req: Request) {
             skipped: skipped.length,
             shifts: created,
         });
-    } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+    } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : "Unknown error";
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }

@@ -16,22 +16,19 @@ async function main() {
     // await prisma.employee.deleteMany();
     // await prisma.location.deleteMany();
 
-    // 1. Create Locations (Cafe & Warehouse)
-    let gudangUtama = await prisma.location.findFirst({ where: { name: "Gudang Utama BBS" } });
+    // 1. Use real locations (Five Grams = WAREHOUSE, The Loop BSD = CAFE)
+    let gudangUtama = await prisma.location.findFirst({ where: { type: "WAREHOUSE" } });
     if (!gudangUtama) {
         gudangUtama = await prisma.location.create({
-            data: {
-                name: "Gudang Utama BBS",
-                type: "WAREHOUSE",
-            },
+            data: { name: "Five Grams", type: "WAREHOUSE" },
         });
     }
 
-    let cafeSerpong = await prisma.location.findFirst({ where: { name: "BBC Cafe Serpong" } });
+    let cafeSerpong = await prisma.location.findFirst({ where: { type: "CAFE" } });
     if (!cafeSerpong) {
         cafeSerpong = await prisma.location.create({
             data: {
-                name: "BBC Cafe Serpong",
+                name: "The Loop BSD",
                 type: "CAFE",
                 latitude: -6.29054877320715,
                 longitude: 106.63303639560576,
