@@ -436,6 +436,7 @@ model Employee {
   role       String @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
   baseSalary Float  @map("base_salary")
   pin        String @default("1234")
+  position   String @default("FULLTIME") // "HEADBAR" | "FULLTIME" | "PARTTIME"
   wageType   String @default("PER_MONTH") @map("wage_type") // "PER_MONTH" | "PER_SHIFT"
   shiftRate  Float  @default(0) @map("shift_rate") // rate per shift (used when wageType = PER_SHIFT)
   tunjangan  Float  @default(0) // monthly fixed allowance added on top of base/shift salary
