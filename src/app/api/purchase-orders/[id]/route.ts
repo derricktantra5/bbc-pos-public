@@ -125,3 +125,44 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
+
+export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+  try {
+    const { id } = params;
+
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id },
+      include: { items: true, receipts: true },
+    });
+
+    if (!po) {
+      return NextResponse.json({ error: "Purchase Order not found" }, { status: 404 });
+    }
+
+    if (po.status === "COMPLETED") {
+      return NextResponse.json(
+        { error: "Cannot delete a COMPLETED Purchase Order. Stock and journal entries have already been recorded." },
+        { status: 400 }
+      );
+    }
+
+    if (po.receipts.length > 0) {
+      return NextResponse.json(
+        { error: "Cannot delete PO with existing receipts. Cancel it instead." },
+        { status: 400 }
+      );
+    }
+
+    // Delete items first (FK constraint), then the PO
+    await prisma.$transaction([
+      prisma.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: id } }),
+      prisma.purchaseOrder.delete({ where: { id } }),
+    ]);
+
+    return NextResponse.json({ success: true, id });
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error("DELETE Purchase Order Error:", error);
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
+  }
+}
