@@ -30,7 +30,16 @@ export default withAuth(
                     return true;
                 }
 
-                // All other routes require a valid token
+                // WA service token bypass — internal bot API calls
+                if (pathname.startsWith("/api/")) {
+                    const authHeader = req.headers.get("Authorization");
+                    const serviceToken = process.env.WA_SERVICE_TOKEN;
+                    if (serviceToken && authHeader === `Bearer ${serviceToken}`) {
+                        return true;
+                    }
+                }
+
+                // All other routes require a valid NextAuth session token
                 return !!token;
             },
         },
