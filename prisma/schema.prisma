@@ -24,8 +24,9 @@ model ChartOfAccount {
   expenses     Expense[]
   journalLines JournalLine[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("chart_of_accounts")
 }
@@ -58,8 +59,9 @@ model Supplier {
   purchaseOrders  PurchaseOrder[]
   inventoryItems  InventoryItem[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("suppliers")
 }
@@ -71,8 +73,9 @@ model Category {
 
   products Product[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("categories")
 }
@@ -86,8 +89,9 @@ model Modifier {
   options  ModifierOption[]
   products ProductModifier[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("modifiers")
 }
@@ -173,8 +177,9 @@ model InventoryItem {
   batchRecipesAsOutput BatchRecipe[]       @relation("BatchOutput")
   batchRecipeItems     BatchRecipeItem[]   @relation("BatchInput")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("inventory_items")
 }
@@ -250,16 +255,18 @@ model TransferItem {
 // ============================================
 
 model Product {
-  id           String  @id @default(uuid())
-  name         String  @unique
-  categoryId   String? @map("category_id")
-  description  String? @db.Text
-  basePrice    Float   @map("base_price")
-  gojekPrice   Float   @default(0) @map("gojek_price")
-  grabPrice    Float   @default(0) @map("grab_price")
-  imageUrl     String? @map("image_url") // Optional image path for POS display
-  hasModifiers Boolean @default(false) @map("has_modifiers")
-  modifierIds  String? @db.Text
+  id              String  @id @default(uuid())
+  name            String  @unique
+  categoryId      String? @map("category_id")
+  description     String? @db.Text
+  basePrice       Float   @map("base_price")
+  gojekPrice      Float   @default(0) @map("gojek_price")
+  grabPrice       Float   @default(0) @map("grab_price")
+  imageUrl        String? @map("image_url") // Optional image path for POS display
+  hasModifiers    Boolean @default(false) @map("has_modifiers")
+  modifierIds     String? @db.Text
+  baristaEnabled  Boolean @default(false) @map("barista_enabled") // Per-product barista pricing
+  baristaPrice    Float   @default(0) @map("barista_price")       // Fixed barista price (replaces global discount)
 
   category         Category?         @relation(fields: [categoryId], references: [id])
   variants         ProductVariant[]
@@ -267,8 +274,9 @@ model Product {
   transactionItems TransactionItem[]
   productModifiers ProductModifier[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("products")
 }
@@ -436,8 +444,9 @@ model Employee {
   payrolls     Payroll[]
   users        User[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("employees")
 }
@@ -472,6 +481,7 @@ model Expense {
   coa ChartOfAccount? @relation(fields: [coaId], references: [id])
 
   createdAt    DateTime       @default(now()) @map("created_at")
+  deletedAt    DateTime?      @map("deleted_at")
   JournalEntry JournalEntry[]
 
   @@map("expenses")
@@ -495,8 +505,9 @@ model PurchaseOrder {
   items    PurchaseOrderItem[]
   receipts POReceipt[]         @relation("POToReceipt")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("purchase_orders")
 }
@@ -586,8 +597,9 @@ model CashAdvance {
   description String?  @db.Text
   date        DateTime @default(now())
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("cash_advances")
 }
@@ -671,9 +683,10 @@ model Promo {
   type      String // "PERCENTAGE", "FLAT"
   value     Float
   targetIds String?  @map("target_ids") @db.Text // JSON array of product/category IDs
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("promos")
 }

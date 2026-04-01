@@ -39,7 +39,7 @@ export async function DELETE(
 ) {
     try {
         const { id } = params;
-        await prisma.employee.delete({ where: { id } });
+        await prisma.employee.update({ where: { id }, data: { deletedAt: new Date() } });
         return NextResponse.json({ message: "Deleted successfully" });
     } catch (error) {
         console.error("Error deleting employee:", error);

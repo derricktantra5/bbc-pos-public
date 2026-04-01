@@ -202,23 +202,21 @@ export default function PosTerminal() {
         }, 0);
     }, [cartItems]);
 
-    // Barista special pricing: Pastry and IQOS items discounted by configurable rate
-    const BARISTA_DISCOUNT_CATEGORIES = ["Pastry", "IQOS"];
+    // Barista special pricing: per-product baristaPrice (replaces global discount rate)
+    const allBarista = useMemo(() =>
+        cartItems.length > 0 && cartItems.every(item => (item.product as any).baristaEnabled),
+    [cartItems]);
+
     const baristaSubtotal = useMemo(() => {
-        const discountRate = (storeSettings?.baristaDiscountRate ?? 50) / 100;
         return cartItems.reduce((total, item) => {
-            const catName = typeof item.product.category === "string"
-                ? item.product.category
-                : (item.product.category?.name || "");
-            const isDiscounted = BARISTA_DISCOUNT_CATEGORIES.includes(catName);
-            const basePrice = isDiscounted ? item.product.basePrice * (1 - discountRate) : item.product.basePrice;
+            const basePrice = (item.product as any).baristaPrice ?? item.product.basePrice;
             let modPrice = 0;
             if (item.modifiers && item.modifiers.options) {
                 modPrice = item.modifiers.options.reduce((sum, opt) => sum + (opt.priceDelta || 0), 0);
             }
             return total + ((basePrice + modPrice) * item.quantity);
         }, 0);
-    }, [cartItems, storeSettings]);
+    }, [cartItems]);
 
     
     const hasPastry = useMemo(() =>
@@ -589,6 +587,7 @@ export default function PosTerminal() {
                 grabTotal={grabTotal}
                 gojekTotal={gojekTotal}
                 baristaTotal={baristaTotal}
+                showBarista={allBarista}
                 onConfirm={handleCheckout}
                 isLoading={isCheckingOut}
             />

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
     try {
         const cashAdvances = await prisma.cashAdvance.findMany({
+            where: { deletedAt: null },
             include: { employee: true },
             orderBy: { date: 'desc' }
         });

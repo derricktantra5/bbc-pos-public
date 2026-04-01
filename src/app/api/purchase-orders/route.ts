@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     const purchaseOrders = await prisma.purchaseOrder.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
       include: {
         location: true,

@@ -52,8 +52,9 @@ export async function DELETE(
 ) {
   try {
     const id = params.id;
-    await prisma.category.delete({
-      where: { id }
+    await prisma.category.update({
+      where: { id },
+      data: { deletedAt: new Date() }
     });
     return NextResponse.json({ success: true });
   } catch (error) {

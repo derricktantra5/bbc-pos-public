@@ -6,8 +6,9 @@ export async function DELETE(
     { params }: { params: { id: string } }
 ) {
     try {
-        await prisma.expense.delete({
-            where: { id: params.id }
+        await prisma.expense.update({
+            where: { id: params.id },
+            data: { deletedAt: new Date() }
         });
         return NextResponse.json({ message: "Expense deleted" });
     } catch (error) {

@@ -33,8 +33,9 @@ export async function DELETE(
 ) {
   try {
     const id = params.id;
-    await prisma.chartOfAccount.delete({
-      where: { id }
+    await prisma.chartOfAccount.update({
+      where: { id },
+      data: { deletedAt: new Date() }
     });
     return NextResponse.json({ success: true });
   } catch (error) {

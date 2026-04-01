@@ -11,11 +11,12 @@ type Props = {
     grabTotal?: number;
     gojekTotal?: number;
     baristaTotal?: number;
+    showBarista?: boolean;
     onConfirm: (method: string, finalTotal: number, notes?: string) => void;
     isLoading?: boolean;
 };
 
-export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, baristaTotal, onConfirm, isLoading = false }: Props) {
+export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekTotal, baristaTotal, showBarista = false, onConfirm, isLoading = false }: Props) {
     const [selectedMethod, setSelectedMethod] = useState<string>("EDC_BCA");
     const [notes, setNotes] = useState("");
 
@@ -30,13 +31,14 @@ export default function PaymentModal({ isOpen, onClose, total, grabTotal, gojekT
         displayTotal = baristaTotal;
     }
 
-    const methods = [
+    const allMethods = [
         { id: "EDC_BCA", label: "EDC BCA", icon: <CreditCard className="w-6 h-6" /> },
         { id: "EDC_MANDIRI", label: "EDC Mandiri", icon: <CreditCard className="w-6 h-6" /> },
-        { id: "BARISTA", label: "Barista", icon: <Banknote className="w-6 h-6" /> },
+        { id: "BARISTA", label: "Barista", icon: <Banknote className="w-6 h-6" />, baristaOnly: true },
         { id: "GRABFOOD", label: "GrabFood", icon: <Image src="/assets/images/mascot_logo_dark.png" alt="Grab" width={24} height={24} className="opacity-70" /> },
         { id: "GOFOOD", label: "GoFood", icon: <Image src="/assets/images/mascot_logo_dark.png" alt="Gojek" width={24} height={24} className="opacity-70" /> },
     ];
+    const methods = allMethods.filter(m => !m.baristaOnly || showBarista);
 
     return (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">

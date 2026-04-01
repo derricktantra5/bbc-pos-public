@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
     try {
         const promos = await prisma.promo.findMany({
+            where: { deletedAt: null },
             orderBy: { createdAt: "desc" },
         });
         return NextResponse.json(promos);

@@ -18,6 +18,8 @@ export interface ProductFormData {
     hasModifiers: boolean;
     modifierIds?: string[];
     variants?: { id?: string; name: string; price: number; gojekPrice?: number | null; grabPrice?: number | null; sortOrder?: number }[];
+    baristaEnabled?: boolean;
+    baristaPrice?: number;
 }
 
 interface ProductFormModalProps {
@@ -45,6 +47,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
 
     const [loading, setLoading] = useState(false);
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [fetchingCogs, setFetchingCogs] = useState(false);
     const { showAlert } = useAlert();
 
     useEffect(() => {
@@ -81,7 +84,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
             } catch(e) {}
             setFormData({ ...initialData, description: initialData.description || "", modifierIds: parsedIds, variants: parsedVariants });
         } else {
-            setFormData({ name: "", description: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [], variants: [] });
+            setFormData({ name: "", description: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [], variants: [], baristaEnabled: false, baristaPrice: 0 });
         }
     }, [initialData, isOpen]);
 
@@ -93,8 +96,22 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
         } else {
             setFormData(prev => ({
                 ...prev,
-                [name]: ["basePrice", "gojekPrice", "grabPrice"].includes(name) ? Number(value) : value,
+                [name]: ["basePrice", "gojekPrice", "grabPrice", "baristaPrice"].includes(name) ? Number(value) : value,
             }));
+        }
+    };
+
+    const handleFetchCogs = async () => {
+        if (!formData.id) return;
+        setFetchingCogs(true);
+        try {
+            const res = await fetch(`/api/products/${formData.id}/cogs`);
+            if (res.ok) {
+                const { cogs } = await res.json();
+                setFormData(prev => ({ ...prev, baristaPrice: cogs }));
+            }
+        } finally {
+            setFetchingCogs(false);
         }
     };
 
@@ -209,6 +226,45 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                                 <input type="number" name="grabPrice" value={formData.grabPrice || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-600 focus:ring-1 focus:ring-green-600" />
                             </div>
                         </div>
+                    </div>
+
+                    {/* Barista Price */}
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                name="baristaEnabled"
+                                checked={formData.baristaEnabled ?? false}
+                                onChange={handleChange}
+                                className="w-4 h-4 accent-amber-600"
+                            />
+                            <span className="text-sm font-semibold text-amber-800">Aktifkan Harga Barista</span>
+                        </label>
+                        {formData.baristaEnabled && (
+                            <div className="flex gap-2 items-end">
+                                <div className="flex-1">
+                                    <label className="block text-xs font-semibold text-amber-700 mb-1">Harga Barista (Rp)</label>
+                                    <input
+                                        type="number"
+                                        name="baristaPrice"
+                                        min="0"
+                                        value={formData.baristaPrice ?? 0}
+                                        onChange={handleChange}
+                                        className="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white"
+                                    />
+                                </div>
+                                {formData.id && (
+                                    <button
+                                        type="button"
+                                        onClick={handleFetchCogs}
+                                        disabled={fetchingCogs}
+                                        className="px-3 py-2 text-xs font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg disabled:opacity-50 whitespace-nowrap"
+                                    >
+                                        {fetchingCogs ? "..." : "= COGS"}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                         </div>

@@ -9,7 +9,7 @@ import {
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
     ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store,
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
-    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut, Trash2
 } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 
@@ -88,6 +88,7 @@ const navGroups = [
         icon: Settings,
         items: [
             { label: "Store Settings", href: "/settings", icon: Settings },
+            { label: "Trash Bin", href: "/trash", icon: Trash2 },
         ]
     }
 ];

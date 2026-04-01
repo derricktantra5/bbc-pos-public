@@ -17,7 +17,6 @@ export default function StoreSettingsPage() {
         instagram: "",
         website: "",
         taxRate: 10,
-        baristaDiscountRate: 50,
         fonnteToken: "",
         fonnteGroupId: "",
     });
@@ -35,7 +34,6 @@ export default function StoreSettingsPage() {
                     instagram: data.instagram || "",
                     website: data.website || "",
                     taxRate: data.taxRate ?? 10,
-                    baristaDiscountRate: data.baristaDiscountRate ?? 50,
                     fonnteToken: data.fonnteToken || "",
                     fonnteGroupId: data.fonnteGroupId || "",
                 });
@@ -164,22 +162,10 @@ export default function StoreSettingsPage() {
                         <p className="text-xs text-gray-500 mt-1">Applied to all transactions. Default: 10%</p>
                     </div>
 
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1 flex items-center gap-1">
-                            <Percent className="w-4 h-4" /> Barista Discount Rate (%)
-                        </label>
-                        <input
-                            type="number" min="0" max="100" step="1"
-                            value={form.baristaDiscountRate}
-                            onChange={e => setForm({ ...form, baristaDiscountRate: Number(e.target.value) })}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary font-mono"
-                        />
-                        <p className="text-xs text-gray-500 mt-1">Discount % for Pastry & IQOS on BARISTA payment. Default: 50%</p>
-                    </div>
                 </div>
 
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
-                    <strong>Preview:</strong> With {form.baristaDiscountRate}% barista discount, a Rp 30,000 pastry will cost a barista Rp {(30000 * (1 - form.baristaDiscountRate / 100)).toLocaleString("id-ID")}.
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+                    Harga barista kini diatur per-produk. Edit produk → aktifkan "Harga Barista" untuk mengatur harga khusus barista.
                 </div>
             </div>
 
