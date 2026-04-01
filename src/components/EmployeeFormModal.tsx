@@ -13,6 +13,16 @@ export interface EmployeeFormData {
     wageType?: string;
     shiftRate?: number;
     tunjangan?: number;
+    position?: string;
+    defaultDays?: string;
+    allowance?: {
+        mealPerShift?: number;
+        mealLongShiftX2?: boolean;
+        transportMonthly?: number;
+        revenueBonus?: boolean;
+        revenueBonusRate?: number;
+        punctualityBonus?: number;
+    };
 }
 
 interface EmployeeFormModalProps {
@@ -36,9 +46,9 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
 
     useEffect(() => {
         if (initialData) {
-            setFormData({ wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, ...initialData });
+            setFormData({ wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, position: "FULLTIME", ...initialData });
         } else {
-            setFormData({ name: "", baseSalary: 0, pin: "1234", wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0 });
+            setFormData({ name: "", baseSalary: 0, pin: "1234", wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, position: "FULLTIME" });
         }
     }, [initialData, isOpen]);
 
@@ -95,6 +105,15 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Employee Name</label>
                         <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Posisi</label>
+                        <select name="position" value={formData.position || "FULLTIME"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                            <option value="HEADBAR">Head Bar</option>
+                            <option value="FULLTIME">Full-Time</option>
+                            <option value="PARTTIME">Part-Time</option>
+                        </select>
                     </div>
 
                     <div>

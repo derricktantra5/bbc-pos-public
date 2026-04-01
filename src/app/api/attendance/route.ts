@@ -15,10 +15,16 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return R * c;
 }
 
+/** Parse "HH:MM" string into total minutes since midnight */
+function timeStrToMinutes(timeStr: string): number {
+    const [h, m] = timeStr.split(":").map(Number);
+    return h * 60 + m;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { employeeId, type, latitude, longitude, photoUrl, shiftType } = body;
+    const { employeeId, type, latitude, longitude, photoUrl, shiftType, shiftTemplateId } = body;
 
     if (!employeeId || !type) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -32,6 +38,81 @@ export async function POST(request: Request) {
         }
     }
 
+    let resolvedShiftTemplateId: string | null = shiftTemplateId || null;
+    let resolvedScheduledShiftId: string | null = null;
+    let lateMinutes = 0;
+    let latePenalty = 0;
+    let isLate = false;
+
+    if (type === "CLOCK_IN") {
+        const now = new Date();
+        const todayStart = new Date(now);
+        todayStart.setHours(0, 0, 0, 0);
+        const todayEnd = new Date(now);
+        todayEnd.setHours(23, 59, 59, 999);
+
+        // 1. Find matching ScheduledShift for employee today
+        const scheduledShift = await prisma.scheduledShift.findFirst({
+            where: {
+                employeeId,
+                scheduledDate: { gte: todayStart, lte: todayEnd },
+                status: { in: ["SCHEDULED", "COVERED"] },
+            },
+            include: { shiftTemplate: true },
+        });
+
+        if (scheduledShift) {
+            resolvedScheduledShiftId = scheduledShift.id;
+            if (!resolvedShiftTemplateId) {
+                resolvedShiftTemplateId = scheduledShift.shiftTemplateId;
+            }
+        }
+
+        // 2. Resolve shift template (from body or scheduled shift)
+        let shiftTemplate = null;
+        if (resolvedShiftTemplateId) {
+            shiftTemplate = await prisma.shiftTemplate.findUnique({
+                where: { id: resolvedShiftTemplateId },
+            });
+        }
+
+        // 3. Calculate late minutes
+        if (shiftTemplate) {
+            const scheduledDateBase = scheduledShift
+                ? new Date(scheduledShift.scheduledDate)
+                : todayStart;
+
+            const startMinutes = timeStrToMinutes(shiftTemplate.startTime);
+            const scheduledDateTime = new Date(scheduledDateBase);
+            scheduledDateTime.setHours(
+                Math.floor(startMinutes / 60),
+                startMinutes % 60,
+                0, 0
+            );
+
+            const diffMs = now.getTime() - scheduledDateTime.getTime();
+            const rawLateMinutes = Math.floor(diffMs / 60000);
+            const toleranceMinutes = shiftTemplate.lateToleranceMinutes || 0;
+            lateMinutes = Math.max(0, rawLateMinutes - toleranceMinutes);
+            isLate = lateMinutes > 0;
+
+            // 4. Find matching late penalty rule
+            if (lateMinutes > 0) {
+                const penaltyRule = await prisma.latePenaltyRule.findFirst({
+                    where: {
+                        minMinutes: { lte: lateMinutes },
+                        OR: [
+                            { maxMinutes: null },
+                            { maxMinutes: { gte: lateMinutes } },
+                        ],
+                    },
+                    orderBy: { minMinutes: "desc" },
+                });
+                latePenalty = penaltyRule?.penaltyAmount || 0;
+            }
+        }
+    }
+
     const attendance = await prisma.attendance.create({
       data: {
         employeeId,
@@ -40,7 +121,12 @@ export async function POST(request: Request) {
         latitude,
         longitude,
         photoUrl,
-        isOutOfRange
+        isOutOfRange,
+        isLate,
+        shiftTemplateId: resolvedShiftTemplateId,
+        scheduledShiftId: resolvedScheduledShiftId,
+        lateMinutes,
+        latePenalty,
       },
     });
 
@@ -75,6 +161,7 @@ export async function GET(request: Request) {
       where: whereClause,
       include: {
         employee: true,
+        shiftTemplate: true,
       },
       orderBy: {
         timestamp: "desc",

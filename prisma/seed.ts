@@ -245,6 +245,92 @@ async function main() {
     }
     console.log("Users seeded.");
 
+    // 8. Seed ShiftTemplates (8 templates)
+    const shiftTemplates = [
+        { name: "Pagi Weekday",  positionType: "FULLTIME", dayType: "WEEKDAY",  startTime: "08:30", endTime: "16:45", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Sore Weekday",  positionType: "FULLTIME", dayType: "WEEKDAY",  startTime: "16:30", endTime: "00:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Pagi Weekend",  positionType: "FULLTIME", dayType: "WEEKEND",  startTime: "06:30", endTime: "14:45", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Sore Weekend",  positionType: "FULLTIME", dayType: "WEEKEND",  startTime: "14:30", endTime: "22:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Pagi (PT)",     positionType: "PARTTIME", dayType: "ALL",      startTime: "09:30", endTime: "17:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Middle",        positionType: "PARTTIME", dayType: "ALL",      startTime: "10:30", endTime: "18:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Sore (PT)",     positionType: "PARTTIME", dayType: "ALL",      startTime: "16:30", endTime: "00:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Malam",         positionType: "PARTTIME", dayType: "ALL",      startTime: "17:00", endTime: "01:00", isLongShift: false, lateToleranceMinutes: 0 },
+    ];
+
+    for (const st of shiftTemplates) {
+        const existing = await prisma.shiftTemplate.findFirst({ where: { name: st.name } });
+        if (!existing) {
+            await prisma.shiftTemplate.create({ data: st });
+        }
+    }
+    console.log("ShiftTemplates seeded.");
+
+    // 9. Seed LatePenaltyRules (3 rules)
+    const latePenaltyRules = [
+        { minMinutes: 1,  maxMinutes: 10,  penaltyAmount: 10000 },
+        { minMinutes: 11, maxMinutes: 30,  penaltyAmount: 30000 },
+        { minMinutes: 31, maxMinutes: null, penaltyAmount: 50000 },
+    ];
+
+    for (const rule of latePenaltyRules) {
+        const existing = await prisma.latePenaltyRule.findFirst({ where: { minMinutes: rule.minMinutes } });
+        if (!existing) {
+            await prisma.latePenaltyRule.create({ data: rule });
+        }
+    }
+    console.log("LatePenaltyRules seeded.");
+
+    // 10. Seed EmployeeAllowance + defaultDays for real employees
+    // Real employees: Suji (HEADBAR), Vera/Antoni/Steven (FULLTIME), Adellyo/Ezra/Wen (PARTTIME)
+    const realEmployees = await prisma.employee.findMany({ where: { deletedAt: null } });
+
+    const DAYS_ALL = JSON.stringify(["MON","TUE","WED","THU","FRI","SAT","SUN"]);
+    const DAYS_ADELLYO = JSON.stringify(["MON","TUE","WED","THU"]);
+    const DAYS_WEN = JSON.stringify(["FRI","SAT","SUN"]);
+
+    for (const emp of realEmployees) {
+        // Determine defaultDays
+        let defaultDays: string | null = null;
+        const empNameLower = emp.name.toLowerCase();
+        if (empNameLower.includes("adellyo")) {
+            defaultDays = DAYS_ADELLYO;
+        } else if (empNameLower.includes("wen")) {
+            defaultDays = DAYS_WEN;
+        } else if (["vera", "antoni", "steven", "suji", "ezra"].some(n => empNameLower.includes(n))) {
+            defaultDays = DAYS_ALL;
+        }
+
+        if (defaultDays !== null) {
+            await prisma.employee.update({ where: { id: emp.id }, data: { defaultDays } });
+        }
+
+        // Determine allowance by position
+        const position = emp.position || "FULLTIME";
+        let allowanceData: {
+            mealPerShift: number;
+            mealLongShiftX2: boolean;
+            transportMonthly: number;
+            revenueBonus: boolean;
+            revenueBonusRate: number;
+            punctualityBonus: number;
+        };
+
+        if (position === "HEADBAR") {
+            allowanceData = { mealPerShift: 25000, mealLongShiftX2: true, transportMonthly: 500000, revenueBonus: true, revenueBonusRate: 0.30, punctualityBonus: 250000 };
+        } else if (position === "FULLTIME") {
+            allowanceData = { mealPerShift: 25000, mealLongShiftX2: true, transportMonthly: 500000, revenueBonus: true, revenueBonusRate: 0.233, punctualityBonus: 250000 };
+        } else {
+            // PARTTIME
+            allowanceData = { mealPerShift: 25000, mealLongShiftX2: true, transportMonthly: 0, revenueBonus: false, revenueBonusRate: 0, punctualityBonus: 150000 };
+        }
+
+        const existingAllowance = await prisma.employeeAllowance.findUnique({ where: { employeeId: emp.id } });
+        if (!existingAllowance) {
+            await prisma.employeeAllowance.create({ data: { employeeId: emp.id, ...allowanceData } });
+        }
+    }
+    console.log("EmployeeAllowances + defaultDays seeded.");
+
     console.log("Seeding finished.");
 }
 
