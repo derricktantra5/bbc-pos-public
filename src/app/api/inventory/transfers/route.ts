@@ -165,20 +165,37 @@ export async function POST(request: Request) {
       const fromLoc = await prisma.location.findUnique({ where: { id: fromLocationId } });
       const toLoc = await prisma.location.findUnique({ where: { id: toLocationId } });
 
-      const shortfallLines = shortfalls.map(s =>
-        `  • *${s.name}*: butuh ${s.requested} ${s.unit}, tersedia ${s.available} ${s.unit} (kurang ${s.shortage} ${s.unit})`
-      ).join("\n");
+      // Compact numbered shortfall list — just show shortage, skip redundant "butuh/tersedia"
+      const shortfallLines = shortfalls
+        .map((s, i) => `${i + 1}. *${s.name}* — kurang *${s.shortage} ${s.unit}*`)
+        .join("\n");
 
-      const poLines = autoPOs.map(po =>
-        `  📋 *${po.supplier}*: ${po.items.join(", ")}`
-      ).join("\n");
+      // PO lines: supplier name → item names only (qty already shown above)
+      const noSupplierItems = autoPOs
+        .filter(po => po.supplier === "Supplier tidak diketahui")
+        .flatMap(po => po.items.map(it => it.split(" (")[0])); // strip "(qty UNIT)"
+
+      const knownPOLines = autoPOs
+        .filter(po => po.supplier !== "Supplier tidak diketahui")
+        .map(po => {
+          const names = po.items.map(it => it.split(" (")[0]).join(", ");
+          return `📋 *${po.supplier}* — ${names}`;
+        });
+
+      if (noSupplierItems.length > 0) {
+        knownPOLines.push(
+          `📋 *(tanpa supplier)* — ${noSupplierItems.join(", ")}`
+        );
+      }
+
+      const poLines = knownPOLines.join("\n");
 
       const message =
-        `⚠️ *STOK GUDANG TIDAK MENCUKUPI*\n\n` +
-        `Transfer: *${fromLoc?.name ?? fromLocationId}* → *${toLoc?.name ?? toLocationId}*\n\n` +
-        `*Item yang kurang:*\n${shortfallLines}\n\n` +
-        `*PO Otomatis Dibuat (menunggu approval):*\n${poLines}\n\n` +
-        `_Silakan approve PO di halaman Purchase Orders._`;
+        `⚠️ *STOK GUDANG KURANG*\n` +
+        `📍 *${fromLoc?.name ?? fromLocationId} → ${toLoc?.name ?? toLocationId}*\n\n` +
+        `*Kekurangan (${shortfalls.length} item):*\n${shortfallLines}\n\n` +
+        `*PO Pending (${autoPOs.length} dibuat):*\n${poLines}\n\n` +
+        `_Approve di halaman Purchase Orders._`;
 
       sendWhatsappMessage(message);
     }
