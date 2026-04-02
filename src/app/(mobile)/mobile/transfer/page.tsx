@@ -206,7 +206,7 @@ export default function StockTransferPage() {
             <div className="bg-white p-4 rounded-xl border shadow-sm">
               <div className="flex justify-between items-center mb-3">
                 <h3 className="font-bold text-gray-800 text-sm">Item yang Ditransfer</h3>
-                <button type="button" onClick={handleSmartFill} disabled={isLoading}
+                <button type="button" onClick={() => handleSmartFill()} disabled={isLoading}
                   className="text-xs bg-blue-100 text-blue-700 font-bold px-3 py-1.5 rounded-lg hover:bg-blue-200 transition-colors">
                   + Auto-Fill Buffer
                 </button>
