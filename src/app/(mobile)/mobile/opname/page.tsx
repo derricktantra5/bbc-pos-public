@@ -11,11 +11,11 @@ import { useAlert } from "@/components/ui/AlertContext";
 const CATEGORIES: { label: string; names: string[] }[] = [
   {
     label: "IMPORTANT",
-    names: ["Jungle Juice - Jeruk", "Rich Milk", "Air Cleo"],
+    names: ["Jungle Juice - Jeruk", "Brookfarm Fresh Milk", "Air Cleo"],
   },
   {
     label: "COFFEE BEANS",
-    names: ["Midnight Express House Blend", "New Arabica 2026"],
+    names: ["Midnight Express House Blend", "Aceh L Roaster"],
   },
   {
     label: "PANDURASA",
@@ -23,6 +23,8 @@ const CATEGORIES: { label: string; names: string[] }[] = [
       "RICH - WTB",
       "Alternative - Oat Milk",
       "Dripp ButterScotch",
+      "DRIPP Hazelnut",
+      "DRIPP Pistachio",
       "Torani - Irish Cream",
       "MXR - Guava Fruit Puree",
       "MXR - Lime Fruit Puree",
@@ -51,7 +53,6 @@ const CATEGORIES: { label: string; names: string[] }[] = [
       "Dillco - Chocolate Java",
       "Warung Teh Greentea",
       "Black Tea - Dilltea",
-      "SariWangi - Blacktea",
     ],
   },
   {
