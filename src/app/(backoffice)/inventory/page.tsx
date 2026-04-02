@@ -202,6 +202,7 @@ export default function InventoryPage() {
                                                 </td>
                                                 <td className="px-4 py-4 text-right font-semibold text-gray-800">
                                                     Rp {item.averageCost.toLocaleString("id-ID")}
+                                                    <span className="text-xs font-normal text-gray-400 ml-0.5">/{item.unit}</span>
                                                 </td>
                                                 <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
                                                     <div className="flex items-center justify-center gap-2">
