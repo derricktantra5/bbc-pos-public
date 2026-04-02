@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { addStampsToMembership } from "@/lib/membershipApi";
+import { addStampsToMembership, redeemMemberReward } from "@/lib/membershipApi";
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { items, paymentMethod, memberId, totalGross, locationId, discountAmount } = body;
+        const { items, paymentMethod, memberId, totalGross, locationId, discountAmount, rewardData } = body;
+        // rewardData: { type: string; stamp: number } | null — reward applied at POS
 
         if (!items || items.length === 0 || !paymentMethod || totalGross === undefined || !locationId) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -254,22 +255,29 @@ export async function POST(request: Request) {
               return createdTransaction;
         });
 
-        // Fire-and-forget: sync stamps to live membership system
+        // Fire-and-forget: sync stamps + reward redemption to live membership system
         if (memberId) {
             prisma.member.findUnique({ where: { id: memberId }, select: { phone: true } })
                 .then((member) => {
                     if (member?.phone) {
-                        // Count total cups from the transaction items
+                        // 1. Sync stamps
                         const cupCount = items.reduce((sum: number, item: { productId: string; quantity: number }) => sum + item.quantity, 0);
                         if (cupCount > 0) {
                             addStampsToMembership(member.phone, cupCount).catch((err: unknown) => {
                                 console.error("[Checkout] Failed to sync stamps to membership API:", err);
                             });
                         }
+                        // 2. Sync reward redemption — mark used reward as claimed in bbc-nodejs
+                        if (rewardData?.type && rewardData?.stamp) {
+                            redeemMemberReward(member.phone, [{ type: rewardData.type, stamp: rewardData.stamp }])
+                                .catch((err: unknown) => {
+                                    console.error("[Checkout] Failed to sync reward redemption:", err);
+                                });
+                        }
                     }
                 })
                 .catch((err: unknown) => {
-                    console.error("[Checkout] Failed to look up member for stamp sync:", err);
+                    console.error("[Checkout] Failed to look up member for sync:", err);
                 });
         }
 

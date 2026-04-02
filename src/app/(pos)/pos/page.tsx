@@ -312,7 +312,8 @@ export default function PosTerminal() {
             totalGross: customGross !== undefined ? customGross : total,
             locationId: location.id,
             discountAmount: Number(cartItems.reduce((s, i) => s + ((i.discount || 0) * i.quantity), 0)) + Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount),
-            notes: [takeAway ? "TAKE AWAY" : "", notes || ""].filter(Boolean).join(" | ") || undefined
+            notes: [takeAway ? "TAKE AWAY" : "", notes || ""].filter(Boolean).join(" | ") || undefined,
+            rewardData: selectedReward ? { type: selectedReward.type, stamp: selectedReward.stamp } : null,
         };
 
         try {

@@ -66,18 +66,46 @@ export default function QRScannerModal({ isOpen, onClose, onApplyMember }: Props
             setStatusMsg("QR detected! Looking up member...");
             stopCamera();
 
+            const raw = code.data.trim();
+
             try {
-                const res = await fetch(`/api/members/scan?qr=${encodeURIComponent(code.data)}`);
-                if (res.ok) {
-                    const member = await res.json();
-                    onApplyMember(member);
-                    onClose();
-                } else if (res.status === 404) {
-                    setCameraError("Member not found. Invalid or unregistered QR card.");
-                    setFound(false);
+                // Format dari bigbrewcoffee.id/member app: "BUY:{phone}" atau "REDEEM:{phone}"
+                if (raw.startsWith("BUY:") || raw.startsWith("REDEEM:")) {
+                    const phone = raw.split(":")[1]?.trim() ?? "";
+                    const res = await fetch(`/api/members/search?phone=${encodeURIComponent(phone)}`);
+                    if (res.ok) {
+                        const results = await res.json();
+                        if (Array.isArray(results) && results.length > 0) {
+                            onApplyMember(results[0]);
+                            if (raw.startsWith("REDEEM:")) {
+                                setStatusMsg("Member wants to redeem a reward!");
+                                // Beri sedikit waktu agar pesan terbaca sebelum modal ditutup
+                                setTimeout(onClose, 800);
+                            } else {
+                                onClose();
+                            }
+                        } else {
+                            setCameraError("Member not found. Ask them to register at bigbrewcoffee.id/member");
+                            setFound(false);
+                        }
+                    } else {
+                        setCameraError("Lookup failed. Please try again.");
+                        setFound(false);
+                    }
                 } else {
-                    setCameraError("Lookup failed. Please try again.");
-                    setFound(false);
+                    // Format lama: UUID dari QR card yang digenerate bbc-pos
+                    const res = await fetch(`/api/members/scan?qr=${encodeURIComponent(raw)}`);
+                    if (res.ok) {
+                        const member = await res.json();
+                        onApplyMember(member);
+                        onClose();
+                    } else if (res.status === 404) {
+                        setCameraError("Member not found. Invalid or unregistered QR card.");
+                        setFound(false);
+                    } else {
+                        setCameraError("Lookup failed. Please try again.");
+                        setFound(false);
+                    }
                 }
             } catch {
                 setCameraError("Network error. Please try again.");

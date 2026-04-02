@@ -86,6 +86,23 @@ export async function addStampsToMembership(phone: string, drinks: number): Prom
     }
 }
 
+export async function redeemMemberReward(
+    phone: string,
+    rewards: Array<{ type: string; stamp: number }>
+): Promise<boolean> {
+    try {
+        const res = await authenticatedFetch(`${BASE_URL}/api/admin/member/redeem`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone, rewards }),
+        });
+        return res.ok;
+    } catch (error) {
+        console.error("[MembershipAPI] redeemMemberReward error:", error);
+        return false;
+    }
+}
+
 export async function getMembershipRewards(phone: string): Promise<RewardResult> {
     try {
         const res = await fetch(`${BASE_URL}/api/member/rewards/${encodeURIComponent(phone)}`);
