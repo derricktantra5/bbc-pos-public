@@ -318,6 +318,23 @@ Catat clock-in/out karyawan.
 
 **Toleransi keterlambatan:** 10 menit. Jika rawLate ≤ 10 → tidak dihitung telat. Denda berdasarkan `lateMinutes` (setelah dikurangi toleransi).
 
+**Tipe Shift & Jam:**
+| Shift | Posisi | Hari | Jam |
+|---|---|---|---|
+| Pagi Weekday | FULLTIME | Senin–Sabtu | 08:30–16:45 |
+| Pagi Weekend | FULLTIME | Minggu | 06:30–14:45 |
+| Sore Weekday | FULLTIME | Senin–Sabtu | 16:30–00:30 |
+| Sore Weekend | FULLTIME | Minggu | 14:30–22:30 |
+| Long Shift Weekday | FULLTIME | Senin–Sabtu | 08:30–00:30 (16 jam) |
+| Long Shift Weekend | FULLTIME | Minggu | 06:30–22:30 (16 jam) |
+| Overtime | FULLTIME/HEADBAR | Minggu saja | 14:30–01:00 (~10.5 jam) |
+| Middle | PARTTIME | Semua | 10:30–18:30 |
+| Pagi (PT) | PARTTIME | Semua | 09:30–17:30 |
+| Sore (PT) | PARTTIME | Semua | 16:30–00:30 |
+| Malam | PARTTIME | Semua | 17:00–01:00 |
+
+**Overtime restrictions:** Hanya tampil di dropdown absensi jika hari = Minggu dan employee.position ≠ PARTTIME.
+
 ---
 
 ### Laporan Keuangan
