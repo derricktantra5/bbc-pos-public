@@ -16,6 +16,12 @@ Authorization: Bearer <WA_SERVICE_TOKEN>
 Token di-set di VPS `/var/www/bbc-pos/.env` sebagai `WA_SERVICE_TOKEN`.
 Routes `GET /api/auth/*` selalu public (tidak perlu token).
 
+**POS PIN (Barista):** Global PIN 6-digit disimpan di `StoreSetting.posPin`. Login via `/login` dengan PIN pad — tidak terkait employee manapun. Session role = `BARISTA`.
+
+**Route access per role:**
+- `OWNER` / `MANAGER` / `FINANCE` — akses backoffice `/`
+- `BARISTA` — hanya `/pos/*` dan `/mobile/*`
+
 ---
 
 ## 2. Konsep Penting: Satuan Ganda
@@ -270,6 +276,47 @@ Tambah supplier baru.
   "notes": "Transfer mingguan"
 }
 ```
+
+---
+
+### Absensi (Attendance)
+
+#### `GET /api/attendance?from=2026-04-01&to=2026-04-30`
+List absensi periode tertentu, include `employee`.
+
+#### `POST /api/attendance`
+Catat clock-in/out karyawan.
+
+**Body:**
+```json
+{
+  "employeeId": "clxxx",
+  "type": "CLOCK_IN",
+  "shiftType": "Pagi Weekday",
+  "latitude": 3.0945,
+  "longitude": 101.5845,
+  "photoUrl": "https://...",
+  "isLate": false,
+  "lateMinutes": 0,
+  "latePenalty": 0
+}
+```
+
+**Schema `attendances`:**
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `employee_id` | string | FK ke employees |
+| `type` | string | "CLOCK_IN" atau "CLOCK_OUT" |
+| `shift_type` | string? | Nama shift: "Pagi Weekday", "Middle", "Sore Weekday", "Sore PT", "Long Shift", dsb |
+| `timestamp` | datetime | Waktu clock in/out (default now) |
+| `is_late` | bool | true jika lateMinutes > 0 |
+| `late_minutes` | int | Menit telat setelah toleransi (10 menit) |
+| `late_penalty` | float | Denda: ≥10min→10k, ≥30min→30k, ≥60min→50k |
+| `latitude` / `longitude` | float? | GPS selfie |
+| `photo_url` | text? | URL foto selfie |
+| `is_out_of_range` | bool | GPS di luar radius cafe |
+
+**Toleransi keterlambatan:** 10 menit. Jika rawLate ≤ 10 → tidak dihitung telat. Denda berdasarkan `lateMinutes` (setelah dikurangi toleransi).
 
 ---
 

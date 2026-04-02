@@ -71,7 +71,7 @@ function LoginForm() {
         } else if (pin.length < 6) {
             const next = pin + key;
             setPin(next);
-            if (next.length >= 4) {
+            if (next.length === 6) {
                 setTimeout(() => attemptPinLogin(next), 100);
             }
         }
