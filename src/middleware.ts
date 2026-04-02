@@ -6,8 +6,8 @@ export default withAuth(
         const { pathname } = req.nextUrl;
         const role = req.nextauth.token?.role as string | undefined;
 
-        // BARISTA trying to access backoffice — redirect to POS
-        if (role === "BARISTA" && !pathname.startsWith("/pos") && !pathname.startsWith("/api") && !pathname.startsWith("/login")) {
+        // BARISTA trying to access backoffice — redirect to POS (mobile paths are allowed)
+        if (role === "BARISTA" && !pathname.startsWith("/pos") && !pathname.startsWith("/mobile") && !pathname.startsWith("/api") && !pathname.startsWith("/login")) {
             return NextResponse.redirect(new URL("/pos", req.url));
         }
 

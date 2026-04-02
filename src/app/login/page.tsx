@@ -56,7 +56,7 @@ function LoginForm() {
         });
         setLoading(false);
         if (res?.ok) {
-            router.push("/pos");
+            router.push(callbackUrl && callbackUrl !== "/login" ? callbackUrl : "/pos");
         } else {
             setError("PIN tidak dikenali.");
             setPin("");
