@@ -12,7 +12,7 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "PANDURASA", names: ["RICH - WTB", "Alternative - Oat Milk", "Dripp ButterScotch", "DRIPP Hazelnut", "DRIPP Pistachio", "Torani - Irish Cream", "MXR - Guava Fruit Puree", "MXR - Lime Fruit Puree", "TWN - Green Tea", "TWN - Wildberry", "TWN - Earl Grey"] },
   { label: "MONIN", names: ["Monin - Frosted Mint", "Monin - Lychee", "Monin - Vanilla", "Monin - Strawberry", "Monin Strawberry Puree", "Monin - Tiramisu", "Davinci White Chocolate Sauce", "Davinci Salted Caramel Sauce"] },
   { label: "CHOCOLATE & TEA", names: ["Matcha Heizl", "Dillco - Chocolate Java", "Warung Teh Greentea", "Black Tea - Dilltea"] },
-  { label: "OTHERS", names: ["Himalayan Salt", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "KONJAC"] },
+  { label: "OTHERS", names: ["Himalayan Salt", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "Konjac Jelly"] },
   { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
   { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
 ];
