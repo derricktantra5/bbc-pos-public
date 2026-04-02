@@ -134,7 +134,7 @@ export async function POST(request: Request) {
         bySupplier.get(key)!.push(s);
       }
 
-      for (const [supplierId, sfItems] of bySupplier.entries()) {
+      for (const [supplierId, sfItems] of Array.from(bySupplier.entries())) {
         const totalAmount = sfItems.reduce((sum, s) => sum + s.shortage * s.unitPrice, 0);
         const po = await prisma.purchaseOrder.create({
           data: {
