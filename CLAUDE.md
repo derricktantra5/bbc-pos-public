@@ -90,9 +90,19 @@ Setiap kali ada perubahan yang relevan untuk WA bot atau agent internal, **selal
 - **Temp scripts:** Delete any helper `.js` / `.ts` scripts from the root directory immediately after use — don't leave clutter
 - **Static assets:** Use `<Image />` from `next/image`. Logo paths: `/assets/images/bbc_logo_white.png` (dark bg), `/assets/images/bbc_logo_dark.png` (light bg)
 - **TypeScript:** Strict mode is on — no unused imports, ever
+- **Buffer threshold is strict `<`**, never `<=` — item exactly at buffer is NOT under-buffer
+- **Stock unit display:** always show `purchaseUnit` (BOTTLE/KG/GALON), not `unit` (gram) — in WA messages, UI labels, PO items
+- **Per-location buffer:** use `Stock.bufferLimit` first, fall back to `InventoryItem.minStock` — never use only global minStock for location-aware alerts
+- **Member phone format:** DB stores phones as `62XXXXXXXXXX` — always normalize `08xxx` → `62xxx` before any DB lookup (QR scan, search, etc.)
+- **Search APIs return arrays always** — never return a single object; return `[]` not 404 when nothing found
+- **React hooks before early return:** all `useEffect` / `useRef` / `useCallback` must be declared before any `if (!isOpen) return null` guard
+- **MySQL ALTER TABLE:** VPS MySQL version does not support `IF NOT EXISTS` in `ALTER TABLE` — omit it in migration SQL
+- **WA sends via OpenClaw first** (group broadcasts, no target param) → falls back to Fonnte; set `OPENCLAW_WA_GROUP` env var on VPS
+- **PO source tagging:** pass `source: "replenishment"` when creating POs from the replenishment page so they show the badge in PO list
+- **useEffect dependency arrays:** include all variables read inside the effect to avoid stale closure bugs
 
 ## Current Status
 
-Phases 1–7 complete. Active work is on:
-- **Phase 8:** Membership architecture + QR scanner integration in POS
+Phases 1–8 complete (membership + QR scanner done). Active work:
 - **Phase 9:** CI/CD (GitHub Actions → Hostinger VPS), Capacitor Android build, offline caching, UAT
+- **Replenishment page** live at `/inventory/replenishment` — transfer + PO suggestion flow fully operational

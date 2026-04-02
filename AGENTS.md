@@ -122,6 +122,7 @@ stocks.quantity       = stok dalam unit beli (BOTTLE, KG, GALON, dll)
 | `location_id` | Tujuan pengiriman (`CAFE` atau `WAREHOUSE`) |
 | `status` | `PENDING` → `PARTIAL` → `RECEIVED` |
 | `total_amount` | Total nilai PO |
+| `source` | Optional tag asal PO — `"replenishment"` jika dibuat dari halaman Replenishment, NULL jika manual |
 | `created_at` | Tanggal PO dibuat |
 
 ### `purchase_order_items`
@@ -166,6 +167,31 @@ stocks.quantity       = stok dalam unit beli (BOTTLE, KG, GALON, dll)
 
 ## 4. API Endpoints
 
+### Members
+
+#### `GET /api/members/search?q=<query>`
+Cari member by nama atau nomor HP. Mendukung partial match.
+
+**Query params:** `q` atau `phone` (keduanya diterima)
+
+**Behavior:**
+- Query kosong → return top 7 by `cupCount` desc (most stamps first)
+- Query isi → filter by `phone contains` OR `name contains`, max 7 results
+- **Selalu return array** — tidak pernah return single object atau 404
+- Return `[]` jika tidak ada hasil
+
+**Response:**
+```json
+[
+  { "id": "clxxx", "name": "Budi Santoso", "phone": "628123456789", "cupCount": 7 },
+  { "id": "clyyy", "name": "Siti Rahayu",  "phone": "628987654321", "cupCount": 3 }
+]
+```
+
+> **Penting:** Nomor HP di DB disimpan format `62XXXXXXXXXX`. Jika input dari QR/user dalam format `08XXXXXXXXXX`, normalisasi dulu: `"0" + rest → "62" + rest`.
+
+---
+
 ### Inventory & Bahan Baku
 
 #### `GET /api/inventory`
@@ -199,7 +225,52 @@ List semua bahan baku beserta stok semua lokasi.
 > - Resep memakai satuan gram: "15 gram Torani" = deduct 15/750 = 0.02 BOTTLE dari stok
 
 #### `GET /api/inventory/low-stock`
-List bahan yang stok cafe-nya di bawah `bufferLimit`.
+List bahan yang stok cafe-nya di bawah `bufferLimit` (strict `<`, bukan `<=`).
+
+#### `GET /api/inventory/replenishment?cafeId=<id>&warehouseId=<id>`
+Unified replenishment view — semua item under-buffer di cafe, split ke: bisa di-cover dari gudang vs perlu PO baru.
+
+**Response:**
+```json
+{
+  "cafeLocation": { "id": "...", "name": "BBC Cafe" },
+  "warehouseLocation": { "id": "...", "name": "BBC Warehouse" },
+  "cafeItems": [
+    {
+      "inventoryItemId": "clxxx",
+      "name": "Torani Irish Cream",
+      "purchaseUnit": "BOTTLE",
+      "cafeQty": 1,
+      "cafeBuffer": 3,
+      "shortage": 2,
+      "warehouseQty": 5,
+      "warehouseBuffer": 2,
+      "availableFromWarehouse": 2,
+      "needFromPO": 0,
+      "supplierId": "clyyy",
+      "supplierName": "Heizl Indonesia",
+      "unitPrice": 135420
+    }
+  ],
+  "warehouseShortages": [
+    {
+      "inventoryItemId": "clzzz",
+      "name": "Arabica Aceh",
+      "purchaseUnit": "KG",
+      "warehouseQty": 1,
+      "warehouseBuffer": 5,
+      "shortage": 4,
+      "supplierId": "claaa",
+      "supplierName": "Coffee Supplier",
+      "unitPrice": 185000
+    }
+  ]
+}
+```
+> - `availableFromWarehouse` = berapa dari shortage bisa diambil dari gudang
+> - `needFromPO` = sisa shortage yang harus di-PO
+> - `unitPrice` = `averageCost × unitsPerPkg` (harga per unit beli)
+> - `warehouseShortages` = item gudang yang juga under buffer — perlu reorder
 
 #### `GET /api/inventory/last-po-cost?itemId=<id>`
 Harga unit price dari PO terakhir item tersebut (dalam unit beli).
@@ -422,7 +493,11 @@ PO Otomatis Dibuat:
 ```
 
 ### Opname — Stok Menipis
-Trigger: `POST /api/inventory/opname` jika ada item di bawah `minStock`.
+Trigger: `POST /api/inventory/opname` jika ada item **strictly di bawah** threshold (`<`, bukan `<=`).
+
+**Threshold priority:** `Stock.bufferLimit` (per-lokasi) → fallback ke `InventoryItem.minStock` (global).
+**Unit display:** `purchaseUnit` (BOTTLE, KG, GALON) — bukan `unit` (gram).
+
 ```
 🔴 STOK MENIPIS — BBC Cafe
 
@@ -432,9 +507,34 @@ Trigger: `POST /api/inventory/opname` jika ada item di bawah `minStock`.
 _Segera lakukan Stock Transfer atau buat PO._
 ```
 
+> Item dengan stok **sama dengan** buffer (misal: stok 2, buffer 2) **TIDAK** masuk notifikasi.
+
 ---
 
-## 6. Cara Pakai di Bot WA
+## 6. WA Send Infrastructure
+
+BBC menggunakan **OpenClaw** sebagai primary WA sender untuk group broadcasts, dengan Fonnte sebagai fallback.
+
+| Sender | Dipakai untuk | Account |
+|---|---|---|
+| OpenClaw (CLI) | Group alerts (no `target` param) | `+6285121201783` |
+| Fonnte | Direct message ke nomor spesifik | Token di `.env` |
+
+**Internal group ID:** `120363371297387338@g.us`
+
+**OpenClaw command:**
+```bash
+openclaw message send --channel whatsapp --target GROUP_ID --message "TEXT" --json
+```
+
+**Environment var (VPS):**
+```
+OPENCLAW_WA_GROUP=120363371297387338@g.us
+```
+
+---
+
+## 7. Cara Pakai di Bot WA
 
 ```javascript
 const BASE  = "https://pos.bigbrewcoffee.id";
@@ -468,7 +568,7 @@ await fetch(`${BASE}/api/purchase-orders`, {
 
 ---
 
-## 7. Error Handling
+## 8. Error Handling
 
 Semua endpoint return JSON:
 ```json
@@ -480,7 +580,7 @@ Jika 401/307 redirect ke `/api/auth/signin` → token WA salah atau tidak ada.
 
 ---
 
-## 8. Field yang Sering Salah
+## 9. Field yang Sering Salah
 
 | ❌ Salah | ✅ Benar |
 |---|---|
