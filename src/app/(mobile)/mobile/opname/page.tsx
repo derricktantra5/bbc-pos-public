@@ -90,7 +90,7 @@ export default function StockOpnamePage() {
 
       showAlert("Opname berhasil! Memuat halaman transfer...", { type: "success" });
       setTimeout(() => {
-        router.push(`/mobile/transfer?from=${locationId}&refillBuffer=true`);
+        router.push(`/mobile/transfer?to=${locationId}&refillBuffer=true`);
       }, 1500);
     } catch (err: any) {
       showAlert(err.message, { type: "error" });
@@ -135,15 +135,22 @@ export default function StockOpnamePage() {
 
               return (
                 <div key={item.id}
-                  className={`bg-white border rounded-xl overflow-hidden shadow-sm transition-colors ${isMatched ? "border-green-400" : "border-gray-200 hover:border-bbc-primary/50"}`}>
+                  className={`bg-white border rounded-xl overflow-hidden shadow-sm transition-colors ${isMatched ? "border-green-400" : physQty !== "" && Number(physQty) < item.minStock ? "border-red-400" : "border-gray-200 hover:border-bbc-primary/50"}`}>
                   <div className="p-3 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       {isMatched
                         ? <CheckSquare className="w-4 h-4 text-green-500 shrink-0" />
                         : <Square className="w-4 h-4 text-gray-300 shrink-0" />}
                       <span className="font-bold text-gray-900 text-sm truncate">{item.name}</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded uppercase tracking-widest font-bold">{item.unit}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {item.minStock > 0 && (
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${physQty !== "" && Number(physQty) < item.minStock ? "bg-red-100 text-red-700" : "bg-amber-50 text-amber-700"}`}>
+                          BUF {item.minStock}
+                        </span>
+                      )}
+                      <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded uppercase tracking-widest font-bold">{item.unit}</span>
+                    </div>
                   </div>
 
                   <div className="p-3 flex items-center gap-3">
@@ -161,7 +168,7 @@ export default function StockOpnamePage() {
                       <input type="number" min="0" step="0.01" placeholder="Qty"
                         value={physQty === undefined ? "" : physQty}
                         onChange={e => handleInputChange(item.id, e.target.value)}
-                        className={`w-full border-2 focus:border-bbc-primary p-3 rounded-lg text-center font-mono font-bold text-lg transition-colors outline-none shadow-inner ${isMatched ? "border-green-400 bg-green-50 text-green-700" : "border-gray-200 bg-white text-bbc-primary"}`} />
+                        className={`w-full border-2 focus:border-bbc-primary p-3 rounded-lg text-center font-mono font-bold text-lg transition-colors outline-none shadow-inner ${isMatched ? "border-green-400 bg-green-50 text-green-700" : physQty !== "" && Number(physQty) < item.minStock ? "border-red-400 bg-red-50 text-red-700" : "border-gray-200 bg-white text-bbc-primary"}`} />
                     </div>
                   </div>
                 </div>

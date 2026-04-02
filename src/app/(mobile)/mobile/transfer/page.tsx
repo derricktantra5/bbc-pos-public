@@ -50,12 +50,17 @@ export default function StockTransferPage() {
     const fromParam = searchParams.get("from");
     const refillBuffer = searchParams.get("refillBuffer");
 
-    if (fromParam) setFromLocationId(fromParam);
+    const toParam = searchParams.get("to");
+    const warehouse = locations.find(l => l.type === "WAREHOUSE");
 
-    const gudang = locations.find(l => l.name.toLowerCase().includes("gudang"));
-    if (gudang && !toLocationId) setToLocationId(gudang.id);
+    if (toParam) {
+      setToLocationId(toParam);
+      if (warehouse) setFromLocationId(warehouse.id);
+    } else if (fromParam) {
+      setFromLocationId(fromParam);
+    }
 
-    if (refillBuffer === "true" && fromParam && !autoFillTriggered.current) {
+    if (refillBuffer === "true" && toParam && !autoFillTriggered.current) {
       autoFillTriggered.current = true;
       // Clean URL
       window.history.replaceState({}, "", "/mobile/transfer");
@@ -67,10 +72,8 @@ export default function StockTransferPage() {
 
   useEffect(() => {
     if (locations.length > 0 && !fromLocationId) {
-      const gudang = locations.find(l => l.name.toLowerCase().includes("gudang"));
-      const storedLoc = localStorage.getItem("bbc_pos_location_id");
-      if (storedLoc && !fromLocationId) setFromLocationId(storedLoc);
-      else if (gudang && !fromLocationId) setFromLocationId(gudang.id);
+      const warehouse = locations.find(l => l.type === "WAREHOUSE");
+      if (warehouse) setFromLocationId(warehouse.id);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locations]);
