@@ -132,7 +132,14 @@ export default function PurchaseOrdersPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</div>
+                        <div className="text-sm text-gray-900 flex items-center gap-2">
+                          {typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}
+                          {po.source === "replenishment" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                              ♻ Replenishment
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-gray-500">{po.items?.length || 0} items</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

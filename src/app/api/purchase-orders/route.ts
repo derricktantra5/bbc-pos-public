@@ -27,7 +27,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { locationId, supplierId, items } = body;
+    const { locationId, supplierId, items, source } = body;
 
     // Server-side validation
     if (!supplierId) return NextResponse.json({ error: "supplierId wajib diisi" }, { status: 400 });
@@ -46,6 +46,7 @@ export async function POST(request: Request) {
         supplierId,
         status: "PENDING",
         totalAmount,
+        ...(source ? { source: String(source) } : {}),
         items: {
           create: items.map((item: { inventoryItemId: string; quantity: number; unitPrice: number }) => ({
             inventoryItemId: item.inventoryItemId,

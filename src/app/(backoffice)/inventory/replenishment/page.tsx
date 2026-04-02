@@ -243,7 +243,7 @@ export default function ReplenishmentPage() {
                 const res = await fetch("/api/purchase-orders", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ locationId: warehouseId, supplierId: group.supplierId, items }),
+                    body: JSON.stringify({ locationId: warehouseId, supplierId: group.supplierId, items, source: "replenishment" }),
                 });
                 if (res.ok) created++; else failed++;
             } catch { failed++; }
