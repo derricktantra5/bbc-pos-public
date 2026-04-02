@@ -109,11 +109,11 @@ export default function StockOpnamePage() {
       try {
         const [invRes, draftRes] = await Promise.all([
           fetch("/api/inventory", { signal: controller.signal }),
-          fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { signal: controller.signal }),
+          fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { signal: controller.signal }).catch(() => null),
         ]);
         if (!invRes.ok) return;
         const allItems = await invRes.json();
-        const draft = draftRes.ok ? await draftRes.json() : null;
+        const draft = draftRes?.ok ? await draftRes.json().catch(() => null) : null;
 
         const unique = Array.from(new Map(allItems.map((i: any) => [i.id, i])).values()) as any[];
         setItems(unique);

@@ -82,7 +82,7 @@ export default function StockOpnamePage() {
 
     Promise.all([
       fetch("/api/inventory").then(r => r.json()),
-      fetch(`/api/inventory/opname/draft?locationId=${locationId}`).then(r => r.json()),
+      fetch(`/api/inventory/opname/draft?locationId=${locationId}`).then(r => r.ok ? r.json() : null).catch(() => null),
     ])
       .then(([allItems, draft]: [any[], any]) => {
         const seen = new Set<string>();
