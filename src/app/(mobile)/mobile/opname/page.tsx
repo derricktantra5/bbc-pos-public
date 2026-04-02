@@ -6,6 +6,121 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
 
+// Kategori sesuai kertas stock opname BBC
+// Item names harus match persis dengan nama di DB inventory_items
+const CATEGORIES: { label: string; names: string[] }[] = [
+  {
+    label: "IMPORTANT",
+    names: ["Jungle Juice - Jeruk", "Rich Milk", "Air Cleo"],
+  },
+  {
+    label: "COFFEE BEANS",
+    names: ["Midnight Express House Blend", "New Arabica 2026"],
+  },
+  {
+    label: "PANDURASA",
+    names: [
+      "RICH - WTB",
+      "Alternative - Oat Milk",
+      "Dripp ButterScotch",
+      "Torani - Irish Cream",
+      "MXR - Guava Fruit Puree",
+      "MXR - Lime Fruit Puree",
+      "TWN - Green Tea",
+      "TWN - Wildberry",
+      "TWN - Earl Grey",
+    ],
+  },
+  {
+    label: "MONIN",
+    names: [
+      "Monin - Frosted Mint",
+      "Monin - Lychee",
+      "Monin - Vanilla",
+      "Monin - Strawberry",
+      "Monin Strawberry Puree",
+      "Monin - Tiramisu",
+      "Davinci White Chocolate Sauce",
+      "Davinci Salted Caramel Sauce",
+    ],
+  },
+  {
+    label: "CHOCOLATE & TEA",
+    names: [
+      "Matcha Heizl",
+      "Dillco - Chocolate Java",
+      "Warung Teh Greentea",
+      "Black Tea - Dilltea",
+      "SariWangi - Blacktea",
+    ],
+  },
+  {
+    label: "OTHERS",
+    names: [
+      "Himalayan Salt",
+      "SKM - Carnation",
+      "Fructose",
+      "Lychee Can",
+      "Crumble La Kreiva",
+      "Gula Putih",
+      "Kinako",
+      "Biji Selasih",
+      "Rose Petals",
+      "Gula Aren Semut",
+      "MGI Peach Jam",
+      "Mango Syrup",
+      "KONJAC",
+    ],
+  },
+  {
+    label: "DISPOSABLE",
+    names: [
+      "Strawless Lid",
+      "Cup Plastik",
+      "Cup Kertas",
+      "Pisau Kayu",
+      "Garpu Kayu",
+      "Piring Pastry",
+    ],
+  },
+  {
+    label: "OPERASIONAL",
+    names: [
+      "Sedotan Kecil",
+      "Sedotan Besar",
+      "Tissue Livi",
+      "Plastik 10",
+      "Plastik 20",
+      "Plastik 25",
+      "Plastik Panjang (2 Cups)",
+      "Pastry Paper Bag",
+      "Kertas Bulat (Takeaway)",
+      "Kertas Tatakan Pastry",
+      "Cardboard Tray",
+      "Cable Ties",
+      "Thermal Paper Sticker Epson",
+      "Thermal Paper BCA",
+      "Thermal Paper Printer",
+      "Cling Wrap",
+    ],
+  },
+];
+
+// Unit sub-resep yang tidak perlu opname fisik
+const SKIP_UNITS = new Set(["ml", "gr", "shot", "serving"]);
+
+const CATEGORY_COLORS: Record<string, string> = {
+  "IMPORTANT":         "bg-red-700",
+  "COFFEE BEANS":      "bg-amber-900",
+  "PANDURASA":         "bg-bbc-primary",
+  "MONIN":             "bg-purple-700",
+  "CHOCOLATE & TEA":   "bg-emerald-800",
+  "OTHERS":            "bg-gray-600",
+  "DISPOSABLE":        "bg-blue-700",
+  "OPERASIONAL":       "bg-slate-700",
+  "Belum Dikategorikan": "bg-orange-600",
+};
+
 export default function StockOpnamePage() {
   const router = useRouter();
   const { showAlert } = useAlert();
@@ -14,7 +129,6 @@ export default function StockOpnamePage() {
   const [items, setItems] = useState<any[]>([]);
   const [locationId, setLocationId] = useState("");
   const [opnameData, setOpnameData] = useState<Record<string, number | "">>({});
-
   const [isLoading, setIsLoading] = useState(false);
 
   const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -30,7 +144,6 @@ export default function StockOpnamePage() {
       .then(r => r.json())
       .then((locs: any[]) => {
         setLocations(locs);
-        // Auto-select if only one location or use GPS
         if (locs.length === 1) { setLocationId(locs[0].id); return; }
         if (!navigator.geolocation) return;
         navigator.geolocation.getCurrentPosition(
@@ -56,9 +169,10 @@ export default function StockOpnamePage() {
     fetch("/api/inventory")
       .then(r => r.json())
       .then((allItems: any[]) => {
-        // Deduplicate by id
         const seen = new Set<string>();
-        const deduped = allItems.filter(i => { if (seen.has(i.id)) return false; seen.add(i.id); return true; });
+        const deduped = allItems
+          .filter(i => { if (seen.has(i.id)) return false; seen.add(i.id); return true; })
+          .filter(i => !SKIP_UNITS.has(i.unit));
         setItems(deduped);
         const init: Record<string, number | ""> = {};
         deduped.forEach(i => { init[i.id] = ""; });
@@ -66,6 +180,23 @@ export default function StockOpnamePage() {
       })
       .catch(console.error);
   }, [locationId]);
+
+  // Group items by category
+  const categorized = (() => {
+    const allCategoryNames = new Set(CATEGORIES.flatMap(c => c.names));
+    const byName = Object.fromEntries(items.map(i => [i.name, i]));
+
+    const groups: { label: string; items: any[] }[] = CATEGORIES.map(cat => ({
+      label: cat.label,
+      items: cat.names.map(n => byName[n]).filter(Boolean),
+    })).filter(g => g.items.length > 0);
+
+    const uncategorized = items.filter(i => !allCategoryNames.has(i.name));
+    if (uncategorized.length > 0) {
+      groups.push({ label: "Belum Dikategorikan", items: uncategorized });
+    }
+    return groups;
+  })();
 
   const handleInputChange = (itemId: string, val: string) => {
     setOpnameData(prev => ({ ...prev, [itemId]: val === "" ? "" : Number(val) }));
@@ -99,6 +230,8 @@ export default function StockOpnamePage() {
     }
   };
 
+  const filledCount = Object.values(opnameData).filter(v => v !== "").length;
+
   return (
     <div className="flex flex-col h-full bg-white max-w-md mx-auto relative shadow-lg">
       <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
@@ -107,79 +240,109 @@ export default function StockOpnamePage() {
         </Link>
         <div className="flex-1">
           <h1 className="font-bold text-lg leading-none">Stock Opname</h1>
-          <p className="text-xs opacity-80">Sinkronisasi Fisik & Sistem</p>
+          <p className="text-xs opacity-80">Sinkronisasi Fisik &amp; Sistem</p>
         </div>
+        {filledCount > 0 && (
+          <span className="bg-white/20 text-white text-xs font-bold px-2 py-1 rounded-full">
+            {filledCount} diisi
+          </span>
+        )}
       </header>
 
-      <div className="flex-1 overflow-y-auto p-4 bg-gray-50 flex flex-col pb-24">
-        <div className="bg-white p-4 rounded-xl border shadow-sm mb-4 shrink-0">
-          <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">Pilih Lokasi Audit</label>
-          <select value={locationId} onChange={e => setLocationId(e.target.value)}
-            className="w-full border p-3 rounded-lg bg-gray-50 focus:bg-white transition-colors outline-none">
-            <option value="">-- Pilih Lokasi --</option>
-            {locations.map(loc => <option key={loc.id} value={loc.id}>{loc.name} {loc.type === "CAFE" ? "(Cafe)" : "(Gudang)"}</option>)}
-          </select>
-        </div>
+      <div className="flex-1 overflow-y-auto bg-gray-50 pb-24">
+        <div className="p-4">
+          <div className="bg-white p-4 rounded-xl border shadow-sm mb-4">
+            <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">Pilih Lokasi Audit</label>
+            <select value={locationId} onChange={e => setLocationId(e.target.value)}
+              className="w-full border p-3 rounded-lg bg-gray-50 focus:bg-white transition-colors outline-none">
+              <option value="">-- Pilih Lokasi --</option>
+              {locations.map(loc => (
+                <option key={loc.id} value={loc.id}>{loc.name} {loc.type === "CAFE" ? "(Cafe)" : "(Gudang)"}</option>
+              ))}
+            </select>
+          </div>
 
-        {locationId && items.length > 0 && (
-          <form id="opnameForm" onSubmit={handleSubmit} className="space-y-3 flex-1">
-            <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-800 rounded-lg text-sm font-medium mb-2 border border-blue-200">
-              <ShieldAlert className="w-5 h-5 shrink-0" />
-              <p>Kosongkan barang yang tidak ingin diubah jumlahnya.</p>
-            </div>
+          {locationId && items.length > 0 && (
+            <form id="opnameForm" onSubmit={handleSubmit} className="space-y-6">
+              <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-800 rounded-lg text-sm font-medium border border-blue-200">
+                <ShieldAlert className="w-5 h-5 shrink-0" />
+                <p>Kosongkan barang yang tidak ingin diubah. Desimal untuk container setengah pakai (mis. 0.5).</p>
+              </div>
 
-            {items.map(item => {
-              const sysQty = item.stocks?.find((s: any) => s.locationId === locationId)?.quantity || 0;
-              const physQty = opnameData[item.id];
-              const isMatched = physQty !== "" && Number(physQty) === sysQty;
-
-              return (
-                <div key={item.id}
-                  className={`bg-white border rounded-xl overflow-hidden shadow-sm transition-colors ${isMatched ? "border-green-400" : physQty !== "" && Number(physQty) < item.minStock ? "border-red-400" : "border-gray-200 hover:border-bbc-primary/50"}`}>
-                  <div className="p-3 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {isMatched
-                        ? <CheckSquare className="w-4 h-4 text-green-500 shrink-0" />
-                        : <Square className="w-4 h-4 text-gray-300 shrink-0" />}
-                      <span className="font-bold text-gray-900 text-sm truncate">{item.name}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {item.minStock > 0 && (
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${physQty !== "" && Number(physQty) < item.minStock ? "bg-red-100 text-red-700" : "bg-amber-50 text-amber-700"}`}>
-                          BUF {item.minStock}
-                        </span>
-                      )}
-                      <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded uppercase tracking-widest font-bold">{item.unit}</span>
-                    </div>
+              {categorized.map(group => (
+                <div key={group.label}>
+                  {/* Category header */}
+                  <div className={`flex items-center gap-2 px-3 py-2 rounded-lg mb-3 ${CATEGORY_COLORS[group.label] || "bg-gray-600"}`}>
+                    <span className="text-white font-black text-xs tracking-widest uppercase">{group.label}</span>
+                    <span className="ml-auto text-white/70 text-xs font-bold">{group.items.length} item</span>
                   </div>
 
-                  <div className="p-3 flex items-center gap-3">
-                    <div className="flex-1 flex flex-col items-center p-2 bg-gray-50 rounded-lg border border-gray-100 gap-2">
-                      <div className="text-[10px] text-gray-500 uppercase tracking-wide font-bold">Sistem</div>
-                      <div className="font-mono text-lg font-bold text-gray-800">{sysQty}</div>
-                      <button type="button" onClick={() => handleInputChange(item.id, String(sysQty))}
-                        className="w-full text-[10px] font-bold bg-green-100 hover:bg-green-200 text-green-700 py-1.5 rounded transition-colors">
-                        SESUAI
-                      </button>
-                    </div>
-                    <div className="flex-none text-gray-300 text-xl font-bold">=</div>
-                    <div className="flex-1 flex flex-col items-center">
-                      <div className="text-[10px] text-bbc-primary uppercase tracking-wide font-bold mb-2">Fisik (Aktual)</div>
-                      <input type="number" min="0" step="0.01" placeholder="Qty"
-                        value={physQty === undefined ? "" : physQty}
-                        onChange={e => handleInputChange(item.id, e.target.value)}
-                        className={`w-full border-2 focus:border-bbc-primary p-3 rounded-lg text-center font-mono font-bold text-lg transition-colors outline-none shadow-inner ${isMatched ? "border-green-400 bg-green-50 text-green-700" : physQty !== "" && Number(physQty) < item.minStock ? "border-red-400 bg-red-50 text-red-700" : "border-gray-200 bg-white text-bbc-primary"}`} />
-                    </div>
+                  <div className="space-y-3">
+                    {group.items.map(item => {
+                      const sysQty = item.stocks?.find((s: any) => s.locationId === locationId)?.quantity || 0;
+                      const physQty = opnameData[item.id];
+                      const isMatched = physQty !== "" && Number(physQty) === sysQty;
+                      const isBelowBuffer = physQty !== "" && item.minStock > 0 && Number(physQty) < item.minStock;
+
+                      return (
+                        <div key={item.id}
+                          className={`bg-white border rounded-xl overflow-hidden shadow-sm transition-colors ${
+                            isMatched ? "border-green-400" :
+                            isBelowBuffer ? "border-red-400" :
+                            "border-gray-200"
+                          }`}>
+                          <div className="p-3 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isMatched
+                                ? <CheckSquare className="w-4 h-4 text-green-500 shrink-0" />
+                                : <Square className="w-4 h-4 text-gray-300 shrink-0" />}
+                              <span className="font-bold text-gray-900 text-sm truncate">{item.name}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {item.minStock > 0 && (
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${isBelowBuffer ? "bg-red-100 text-red-700" : "bg-amber-50 text-amber-700"}`}>
+                                  BUF {item.minStock}
+                                </span>
+                              )}
+                              <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded uppercase tracking-widest font-bold">{item.unit}</span>
+                            </div>
+                          </div>
+
+                          <div className="p-3 flex items-center gap-3">
+                            <div className="flex-1 flex flex-col items-center p-2 bg-gray-50 rounded-lg border border-gray-100 gap-2">
+                              <div className="text-[10px] text-gray-500 uppercase tracking-wide font-bold">Sistem</div>
+                              <div className="font-mono text-lg font-bold text-gray-800">{sysQty}</div>
+                              <button type="button" onClick={() => handleInputChange(item.id, String(sysQty))}
+                                className="w-full text-[10px] font-bold bg-green-100 hover:bg-green-200 text-green-700 py-1.5 rounded transition-colors">
+                                SESUAI
+                              </button>
+                            </div>
+                            <div className="flex-none text-gray-300 text-xl font-bold">=</div>
+                            <div className="flex-1 flex flex-col items-center">
+                              <div className="text-[10px] text-bbc-primary uppercase tracking-wide font-bold mb-2">Fisik (Aktual)</div>
+                              <input type="number" min="0" step="0.01" placeholder="Qty"
+                                value={physQty === undefined ? "" : physQty}
+                                onChange={e => handleInputChange(item.id, e.target.value)}
+                                className={`w-full border-2 focus:border-bbc-primary p-3 rounded-lg text-center font-mono font-bold text-lg transition-colors outline-none shadow-inner ${
+                                  isMatched ? "border-green-400 bg-green-50 text-green-700" :
+                                  isBelowBuffer ? "border-red-400 bg-red-50 text-red-700" :
+                                  "border-gray-200 bg-white text-bbc-primary"
+                                }`} />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              );
-            })}
-          </form>
-        )}
+              ))}
+            </form>
+          )}
 
-        {locationId && items.length === 0 && (
-          <div className="text-center p-8 text-gray-400 mt-10">Data tidak ditemukan.</div>
-        )}
+          {locationId && items.length === 0 && (
+            <div className="text-center p-8 text-gray-400 mt-10">Data tidak ditemukan.</div>
+          )}
+        </div>
       </div>
 
       {locationId && (
