@@ -142,7 +142,6 @@ export async function POST(request: Request) {
             locationId: fromLocationId, // deliver to warehouse
             status: "PENDING",
             totalAmount,
-            notes: "Auto-generated: stock gudang tidak mencukupi saat transfer",
             items: {
               create: sfItems.map(s => ({
                 inventoryItemId: s.invId,
