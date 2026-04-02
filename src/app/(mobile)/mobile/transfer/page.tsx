@@ -62,10 +62,9 @@ export default function StockTransferPage() {
 
     if (refillBuffer === "true" && toParam && !autoFillTriggered.current) {
       autoFillTriggered.current = true;
-      // Clean URL
       window.history.replaceState({}, "", "/mobile/transfer");
-      // Trigger auto-fill after a tick
-      setTimeout(() => handleSmartFill(), 300);
+      // Pass toParam directly — avoids stale closure on toLocationId state
+      setTimeout(() => handleSmartFill(toParam), 300);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locations, searchParams]);
@@ -78,8 +77,8 @@ export default function StockTransferPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locations]);
 
-  const handleSmartFill = async () => {
-    const dest = toLocationId || localStorage.getItem("bbc_pos_location_id");
+  const handleSmartFill = async (locOverride?: string) => {
+    const dest = locOverride || toLocationId || localStorage.getItem("bbc_pos_location_id");
     if (!dest) { showAlert("Pilih lokasi tujuan terlebih dahulu.", { type: "error" }); return; }
     setIsLoading(true);
     try {
