@@ -5,8 +5,12 @@ import { Camera, MapPin, ArrowLeft, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 import { useAlert } from "@/components/ui/AlertContext";
 
-type Employee = { id: string; name: string; role: string };
+type Employee = { id: string; name: string; role: string; position: string; wageType: string };
 type ShiftType = { id: string; name: string; isActive: boolean };
+
+const isSunday = () => new Date().getDay() === 0;
+const isFulltime = (emp: Employee | undefined) =>
+  emp ? emp.position !== "PARTTIME" && emp.wageType !== "PER_SHIFT" : false;
 
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -24,6 +28,16 @@ export default function AttendancePage() {
 
   const [loading, setLoading] = useState(false);
   const { showAlert } = useAlert();
+
+  const selectedEmployee = employees.find(e => e.id === selectedEmployeeId);
+
+  // Filter available shift types based on restrictions
+  const availableShiftTypes = shiftTypes.filter(st => {
+    if (st.name === "Overtime") {
+      return isSunday() && isFulltime(selectedEmployee);
+    }
+    return true;
+  });
 
   const isReady = selectedEmployeeId && selectedShiftType;
 
@@ -163,7 +177,12 @@ export default function AttendancePage() {
             <label className="block text-xs font-semibold text-gray-500 mb-1">Karyawan</label>
             <select
               value={selectedEmployeeId}
-              onChange={e => { setSelectedEmployeeId(e.target.value); if (e.target.value) getLocation(); }}
+              onChange={e => {
+                setSelectedEmployeeId(e.target.value);
+                // Clear shift if it was Overtime and new employee is parttime
+                if (selectedShiftType === "Overtime") setSelectedShiftType("");
+                if (e.target.value) getLocation();
+              }}
               className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary bg-gray-50"
             >
               <option value="">-- Pilih nama --</option>
@@ -180,10 +199,16 @@ export default function AttendancePage() {
               className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary bg-gray-50"
             >
               <option value="">-- Pilih shift --</option>
-              {shiftTypes.map(st => (
+              {availableShiftTypes.map(st => (
                 <option key={st.id} value={st.name}>{st.name}</option>
               ))}
             </select>
+            {!isSunday() && (
+              <p className="text-[10px] text-gray-400 mt-1">Overtime hanya tersedia hari Minggu.</p>
+            )}
+            {isSunday() && selectedEmployee && !isFulltime(selectedEmployee) && (
+              <p className="text-[10px] text-orange-500 mt-1">Overtime hanya untuk karyawan Fulltime.</p>
+            )}
           </div>
         </div>
 
