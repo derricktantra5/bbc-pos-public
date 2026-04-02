@@ -272,9 +272,35 @@ Tambah supplier baru.
   "toLocationId":   "cafe-id",
   "items": [
     { "inventoryItemId": "clxxx", "quantity": 5 }
-  ],
-  "notes": "Transfer mingguan"
+  ]
 }
+```
+
+**Response (201):**
+```json
+{
+  "transfer": { "id": "...", "items": [...] },
+  "shortfalls": [
+    { "name": "Sedotan Kecil", "requested": 2, "available": 0, "shortage": 2 }
+  ],
+  "autoPOs": [
+    { "supplier": "Supplier ABC", "items": ["Sedotan Kecil (2 PCS)"] }
+  ]
+}
+```
+
+**Behavior jika stok gudang tidak mencukupi:**
+- Item yang stoknya ada (partial atau full): tetap ditransfer sesuai ketersediaan, `TRANSFER_OUT` dicatat di `stock_ledger`.
+- Item yang kurang: masuk ke `shortfalls[]`. **PO PENDING otomatis dibuat per supplier** untuk kekurangannya.
+- WA notifikasi langsung dikirim ke grup: `"⚠️ STOK GUDANG TIDAK MENCUKUPI"` dengan daftar item kurang + daftar PO yang dibuat.
+- Transfer tetap berhasil (tidak throw error). Owner perlu approve PO di halaman Purchase Orders.
+
+**WA notification (low stock after opname):**
+Setelah opname POST, jika ada item di bawah `minStock`, dikirim pesan ke grup:
+```
+🔴 STOK MENIPIS — <Nama Lokasi>
+• Nama Item — sisa X UNIT (min Y UNIT)
+_Segera lakukan Stock Transfer atau buat PO._
 ```
 
 ---

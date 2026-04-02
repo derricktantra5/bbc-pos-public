@@ -143,29 +143,27 @@ export async function POST(request: Request) {
     });
 
     const locationInfo = await prisma.location.findUnique({ where: { id: locationId } });
-    const alerts: string[] = [];
+    const lowStockLines: string[] = [];
 
     for (const item of affectedItems) {
       if (item.minStock && item.minStock > 0) {
         const stockRecord = item.stocks[0];
         const currentQty = stockRecord ? stockRecord.quantity : 0;
-        
+
         if (currentQty <= item.minStock) {
-          alerts.push(
-            `🔴 *WARNING: STOK MENIPIS*\n\n` +
-            `🔹 Lokasi: *${locationInfo?.name || "-"}*\n` +
-            `📦 Barang: *${item.name}*\n` +
-            `⚠️ Stok Saat Ini: *${currentQty}* ${item.unit}\n` +
-            `📉 Batas Minimum: *${item.minStock}* ${item.unit}\n\n` +
-            `_Harap segera melakukan Stock Transfer atau PO dari Supplier._`
+          lowStockLines.push(
+            `• *${item.name}* — sisa *${currentQty}* ${item.unit} (min *${item.minStock}* ${item.unit})`
           );
         }
       }
     }
 
-    if (alerts.length > 0) {
-      const messagePayload = alerts.join("\n\n---\n\n");
-      sendWhatsappMessage(messagePayload);
+    if (lowStockLines.length > 0) {
+      const message =
+        `🔴 *STOK MENIPIS — ${locationInfo?.name || locationId}*\n\n` +
+        `${lowStockLines.join("\n")}\n\n` +
+        `_Segera lakukan Stock Transfer atau buat PO._`;
+      sendWhatsappMessage(message);
     }
 
     return NextResponse.json({ success: true, records }, { status: 201 });
