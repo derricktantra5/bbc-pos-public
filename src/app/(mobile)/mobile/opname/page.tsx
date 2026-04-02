@@ -17,7 +17,9 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
 ];
 
-const SKIP_UNITS = new Set(["ml", "gr", "shot", "serving"]);
+// Skip SEMI_FINISHED items (shot = espresso, serving = batch output) — not physically opname-able
+// "ml" and "gr" removed: all items now normalized to "gram" and ARE countable
+const SKIP_UNITS = new Set(["shot", "serving"]);
 
 const CATEGORY_COLORS: Record<string, string> = {
   "IMPORTANT": "bg-red-700",

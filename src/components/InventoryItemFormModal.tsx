@@ -8,9 +8,9 @@ export interface InventoryItemFormData {
     id?: string;
     name: string;
     type: string;
-    unit: string;           // Recipe unit: gram, ml, pcs, liter, kg, shot, serving
+    unit: string;           // Recipe unit: gram (universal), pcs, shot, serving — 1ml = 1gram
     purchaseUnit?: string;  // Purchase/counting unit: BOTTLE, KG, GALON, BAG, PACK... null = same as unit
-    averageCost: number;    // Cost per recipe unit (e.g., Rp/ml)
+    averageCost: number;    // Cost per recipe unit (Rp/gram or Rp/pcs)
     fixedCogs: number;
     minStock: number;
     defaultSource?: string;
@@ -24,7 +24,11 @@ interface InventoryItemFormModalProps {
     initialData?: InventoryItemFormData | null;
 }
 
-const RECIPE_UNIT_OPTIONS = ["gram", "ml", "pcs", "liter", "kg", "shot", "serving"];
+// gram = universal base unit for all solids & liquids (1ml ≈ 1gram)
+// pcs = countable items (cups, tea bags, yakult)
+// shot = espresso operational unit (SEMI_FINISHED)
+// serving = batch output unit (SEMI_FINISHED)
+const RECIPE_UNIT_OPTIONS = ["gram", "pcs", "shot", "serving"];
 const PURCHASE_UNIT_OPTIONS = [
     { value: "", label: "— Sama dengan unit resep —" },
     { value: "GALON", label: "GALON" },
