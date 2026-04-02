@@ -146,15 +146,18 @@ export async function POST(request: Request) {
     const lowStockLines: string[] = [];
 
     for (const item of affectedItems) {
-      if (item.minStock && item.minStock > 0) {
-        const stockRecord = item.stocks[0];
-        const currentQty = stockRecord ? stockRecord.quantity : 0;
+      const stockRecord = item.stocks[0];
+      const currentQty = stockRecord ? stockRecord.quantity : 0;
+      // Prefer per-location bufferLimit; fall back to global minStock
+      const threshold = stockRecord && (stockRecord as any).bufferLimit > 0
+        ? (stockRecord as any).bufferLimit
+        : item.minStock;
+      const displayUnit = (item as any).purchaseUnit ?? item.unit;
 
-        if (currentQty <= item.minStock) {
-          lowStockLines.push(
-            `• *${item.name}* — sisa *${currentQty}* ${item.unit} (min *${item.minStock}* ${item.unit})`
-          );
-        }
+      if (threshold > 0 && currentQty < threshold) {
+        lowStockLines.push(
+          `• *${item.name}* — sisa *${currentQty}* ${displayUnit} (min *${threshold}* ${displayUnit})`
+        );
       }
     }
 

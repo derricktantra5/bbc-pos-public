@@ -9,7 +9,7 @@ import {
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
     ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store,
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
-    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut, Trash2, Clock
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut, Trash2, Clock, RefreshCw
 } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 
@@ -38,6 +38,7 @@ const navGroups = [
         icon: Box,
         items: [
             { label: "Inventory Items", href: "/inventory", icon: Warehouse },
+            { label: "Replenishment", href: "/inventory/replenishment", icon: RefreshCw },
             { label: "Batch Recipes", href: "/inventory/batch-recipes", icon: Layers },
             { label: "Suppliers", href: "/suppliers", icon: Store },
             { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Truck },
