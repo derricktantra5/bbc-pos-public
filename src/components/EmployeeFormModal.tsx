@@ -13,6 +13,7 @@ export interface EmployeeFormData {
     wageType?: string;
     shiftRate?: number;
     tunjangan?: number;
+    position?: string;
 }
 
 interface EmployeeFormModalProps {
@@ -30,15 +31,16 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
         wageType: "PER_MONTH",
         shiftRate: 0,
         tunjangan: 0,
+        position: "FULLTIME",
     });
     const [loading, setLoading] = useState(false);
     const { showAlert } = useAlert();
 
     useEffect(() => {
         if (initialData) {
-            setFormData({ wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, ...initialData });
+            setFormData({ wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, position: "FULLTIME", ...initialData });
         } else {
-            setFormData({ name: "", baseSalary: 0, pin: "1234", wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0 });
+            setFormData({ name: "", baseSalary: 0, pin: "1234", wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, position: "FULLTIME" });
         }
     }, [initialData, isOpen]);
 
@@ -97,12 +99,22 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
                         <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                     </div>
 
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1">Tipe Gaji</label>
-                        <select name="wageType" value={formData.wageType || "PER_MONTH"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
-                            <option value="PER_MONTH">Per Bulan (Gaji Pokok Tetap)</option>
-                            <option value="PER_SHIFT">Per Shift (Harian)</option>
-                        </select>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Posisi</label>
+                            <select name="position" value={formData.position || "FULLTIME"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                                <option value="HEADBAR">Headbar</option>
+                                <option value="FULLTIME">Full-time</option>
+                                <option value="PARTTIME">Part-time</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Tipe Gaji</label>
+                            <select name="wageType" value={formData.wageType || "PER_MONTH"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                                <option value="PER_MONTH">Per Bulan</option>
+                                <option value="PER_SHIFT">Per Shift</option>
+                            </select>
+                        </div>
                     </div>
 
                     {formData.wageType === "PER_MONTH" ? (

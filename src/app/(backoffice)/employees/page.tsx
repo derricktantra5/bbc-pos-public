@@ -89,6 +89,7 @@ export default function EmployeesPage() {
                             <thead>
                                 <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
                                     <th className="px-6 py-4 font-bold">Name</th>
+                                    <th className="px-6 py-4 font-bold">Posisi</th>
                                     <th className="px-6 py-4 font-bold text-right">Base Salary</th>
                                     <th className="px-6 py-4 font-bold text-right">Kasbon Balance</th>
                                     <th className="px-6 py-4 text-center font-bold text-gray-400">Actions</th>
@@ -98,6 +99,11 @@ export default function EmployeesPage() {
                                 {filteredData.map((emp) => (
                                     <tr key={emp.id} className="hover:bg-gray-50 transition-colors group">
                                         <td className="px-6 py-4 font-bold text-gray-900">{emp.name}</td>
+                                        <td className="px-6 py-4">
+                                            {(emp as any).position === "HEADBAR" && <span className="px-2 py-0.5 bg-yellow-100 text-yellow-800 rounded-full text-xs font-bold">Headbar</span>}
+                                            {(emp as any).position === "FULLTIME" && <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs font-bold">Full-time</span>}
+                                            {(emp as any).position === "PARTTIME" && <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full text-xs font-bold">Part-time</span>}
+                                        </td>
                                         <td className="px-6 py-4 text-right font-semibold text-gray-800">Rp {emp.baseSalary?.toLocaleString("id-ID") || 0}</td>
                                         <td className="px-6 py-4 text-right font-bold text-orange-600">
                                             {emp.kasbonBal && emp.kasbonBal > 0 ? `Rp ${emp.kasbonBal.toLocaleString("id-ID")}` : "-"}
