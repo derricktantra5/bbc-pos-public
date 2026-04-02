@@ -260,7 +260,7 @@ export default function StockTransferPage() {
                     {transfer.items?.map((item: any) => (
                       <div key={item.id} className="text-xs flex justify-between">
                         <span className="text-gray-600">{item.inventoryItem?.name}</span>
-                        <span className="font-medium">{item.quantity} {item.inventoryItem?.unit}</span>
+                        <span className="font-medium">{item.quantity} {item.inventoryItem?.purchaseUnit ?? item.inventoryItem?.unit}</span>
                       </div>
                     ))}
                   </div>

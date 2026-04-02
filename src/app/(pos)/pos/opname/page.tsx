@@ -282,7 +282,7 @@ export default function StockOpnamePage() {
                     <div className="flex justify-between items-start text-sm">
                     <div>
                         <span className="font-bold text-gray-900 text-base block mb-0.5">{item.name}</span>
-                        <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-500 rounded font-bold uppercase tracking-wider">{item.unit}</span>
+                        <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-500 rounded font-bold uppercase tracking-wider">{(item as any).purchaseUnit ?? item.unit}</span>
                     </div>
                     </div>
                     

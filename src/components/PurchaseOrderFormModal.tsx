@@ -60,7 +60,7 @@ export default function PurchaseOrderFormModal({
         // Auto-fill unit price from averageCost × unitsPerPkg
         const suggestedPrice = Math.round((selected.averageCost ?? 0) * (selected.unitsPerPkg ?? 1));
         newItems[index].unitPrice = suggestedPrice;
-        newItems[index].unit = selected.unit ?? "";
+        newItems[index].unit = (selected as any).purchaseUnit ?? selected.unit ?? "";
 
         // Auto-set location if not yet chosen
         if (!locationId && selected.deliveryTarget) {
@@ -227,7 +227,7 @@ export default function PurchaseOrderFormModal({
                     <option value="">Pilih bahan...</option>
                     {inventoryItems.map((inv) => (
                       <option key={inv.id} value={inv.id}>
-                        {inv.name} ({inv.unit})
+                        {inv.name} ({(inv as any).purchaseUnit ?? inv.unit})
                       </option>
                     ))}
                   </select>

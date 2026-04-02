@@ -170,13 +170,14 @@ model InventoryItem {
   id            String @id @default(uuid())
   name          String @unique
   type          String // "INGREDIENT", "SEMI_FINISHED", "SUPPLY"
-  unit          String // "gram", "ml", "pcs"
+  unit          String // Recipe unit: "gram", "ml", "pcs", "liter", "kg", "shot", "serving"
+  purchaseUnit  String? @map("purchase_unit") // Purchase/counting unit: "BOTTLE", "KG", "GALON", "BAG", "PACK", etc. Null = same as unit
   minStock      Float  @default(0) @map("min_stock")
-  averageCost   Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
+  averageCost   Float  @default(0) @map("average_cost") // MA Cost per recipe unit (e.g., Rp/ml). Calculated ON RECEIPT
   fixedCogs     Float  @default(0) @map("fixed_cogs") // Legacy field, kept for compatibility
   defaultSource    String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
   deliveryTarget   String @default("WAREHOUSE") @map("delivery_target") // "WAREHOUSE" | "CAFE" — where PO is received
-  unitsPerPkg      Float  @default(1) @map("units_per_pkg") // recipe units per purchase unit (e.g., 700 ml per BOTTLE of Monin)
+  unitsPerPkg      Float  @default(1) @map("units_per_pkg") // recipe units per purchase unit (e.g., 700 ml per BOTTLE of Monin). Used for stock deduction conversion
   supplierId    String? @map("supplier_id")
 
   supplier             Supplier?           @relation(fields: [supplierId], references: [id])

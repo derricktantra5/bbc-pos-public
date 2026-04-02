@@ -122,16 +122,22 @@ export async function POST(request: Request) {
             }
 
             // Group modifiers and recipes deductions to get correct COGS for modifiers too
-            const groupedDeductions: Record<string, { quantity: number; avgCost: number }> = {};
+            const groupedDeductions: Record<string, { quantity: number; avgCost: number; purchaseUnit: string | null; unitsPerPkg: number }> = {};
             for (const ded of stockDeductions) {
                 if (!groupedDeductions[ded.inventoryItemId]) {
                     const invItem = await tx.inventoryItem.findUnique({ where: { id: ded.inventoryItemId } });
-                    groupedDeductions[ded.inventoryItemId] = { quantity: 0, avgCost: invItem?.averageCost || 0 };
+                    groupedDeductions[ded.inventoryItemId] = {
+                        quantity: 0,
+                        avgCost: invItem?.averageCost || 0,
+                        purchaseUnit: invItem?.purchaseUnit ?? null,
+                        unitsPerPkg: invItem?.unitsPerPkg ?? 1,
+                    };
                 }
                 groupedDeductions[ded.inventoryItemId].quantity += ded.quantity;
             }
-            
+
             // Recalculate totalCogs cleanly from groupedDeductions!
+            // COGS is always in recipe units: quantity (recipe unit) × averageCost (Rp per recipe unit)
             totalCogs = 0;
             for (const [invId, data] of Object.entries(groupedDeductions)) {
                 totalCogs += data.quantity * data.avgCost;
@@ -154,6 +160,12 @@ export async function POST(request: Request) {
 
               // Apply grouped stock deductions to Stock and StockLedger
               for (const [invId, data] of Object.entries(groupedDeductions)) {
+                  // Convert recipe-unit quantity → purchase-unit quantity for stock deduction
+                  // e.g. 120 ml ÷ 19000 ml/GALON = 0.00632 GALON deducted from stock
+                  const stockDeductQty = data.purchaseUnit
+                      ? data.quantity / (data.unitsPerPkg || 1)
+                      : data.quantity;
+
                   // Decrement stock in location
                   const currentStock = await tx.stock.findFirst({
                       where: { locationId: cafeLocation.id, inventoryItemId: invId }
@@ -162,17 +174,17 @@ export async function POST(request: Request) {
                   if (currentStock) {
                       const updatedStock = await tx.stock.update({
                           where: { id: currentStock.id },
-                          data: { quantity: { decrement: data.quantity } }
+                          data: { quantity: { decrement: stockDeductQty } }
                       });
 
-                      // Write Stock Ledger
+                      // Write Stock Ledger (quantity in purchase units, matching stock tracking)
                       await tx.stockLedger.create({
                           data: {
                               inventoryItemId: invId,
                               locationId: cafeLocation.id,
                               transactionType: "SALE",
                               referenceId: createdTransaction.id,
-                              quantityChange: -data.quantity,
+                              quantityChange: -stockDeductQty,
                               balance: updatedStock.quantity,
                               costAtTime: data.avgCost
                           }

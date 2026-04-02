@@ -202,7 +202,7 @@ export default function InventoryPage() {
                                                 </td>
                                                 <td className="px-4 py-4 text-right font-semibold text-gray-800">
                                                     Rp {Math.round(item.averageCost * unitsPerPkg).toLocaleString("id-ID")}
-                                                    <span className="text-xs font-normal text-gray-400 ml-0.5">/{item.unit}</span>
+                                                    <span className="text-xs font-normal text-gray-400 ml-0.5">/{(item as any).purchaseUnit ?? item.unit}</span>
                                                 </td>
                                                 <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
                                                     <div className="flex items-center justify-center gap-2">
@@ -235,10 +235,10 @@ export default function InventoryPage() {
                                                                     <Store className="w-3.5 h-3.5" /> Cafe — {cafeStock?.location.name ?? "—"}
                                                                 </div>
                                                                 <div className={`text-xl font-bold ${cafeLow ? "text-red-600" : "text-gray-800"}`}>
-                                                                    {cafeStock ? cafeStock.quantity : "—"} <span className="text-sm font-normal text-gray-500">{item.unit}</span>
+                                                                    {cafeStock ? cafeStock.quantity : "—"} <span className="text-sm font-normal text-gray-500">{(item as any).purchaseUnit ?? item.unit}</span>
                                                                 </div>
                                                                 <div className="text-xs text-gray-400 mt-1">
-                                                                    Buffer: {cafeStock?.bufferLimit ?? 0} {item.unit}
+                                                                    Buffer: {cafeStock?.bufferLimit ?? 0} {(item as any).purchaseUnit ?? item.unit}
                                                                 </div>
                                                                 <div className="text-xs text-gray-500 mt-1 font-semibold">
                                                                     Nilai: Rp {cafeValue.toLocaleString("id-ID")}
@@ -251,10 +251,10 @@ export default function InventoryPage() {
                                                                     <Package className="w-3.5 h-3.5" /> Gudang — {warehouseStock?.location.name ?? "—"}
                                                                 </div>
                                                                 <div className={`text-xl font-bold ${whLow ? "text-red-600" : "text-gray-800"}`}>
-                                                                    {warehouseStock ? warehouseStock.quantity : "—"} <span className="text-sm font-normal text-gray-500">{item.unit}</span>
+                                                                    {warehouseStock ? warehouseStock.quantity : "—"} <span className="text-sm font-normal text-gray-500">{(item as any).purchaseUnit ?? item.unit}</span>
                                                                 </div>
                                                                 <div className="text-xs text-gray-400 mt-1">
-                                                                    Buffer: {warehouseStock?.bufferLimit ?? 0} {item.unit}
+                                                                    Buffer: {warehouseStock?.bufferLimit ?? 0} {(item as any).purchaseUnit ?? item.unit}
                                                                 </div>
                                                                 <div className="text-xs text-gray-500 mt-1 font-semibold">
                                                                     Nilai: Rp {whValue.toLocaleString("id-ID")}
@@ -266,15 +266,17 @@ export default function InventoryPage() {
                                                                 <div className="text-xs text-gray-500 mb-2 font-medium">Harga & Konversi</div>
                                                                 <div className="space-y-1 text-sm">
                                                                     <div className="flex justify-between">
-                                                                        <span className="text-gray-500">Avg Cost</span>
+                                                                        <span className="text-gray-500">Avg Cost / {item.unit}</span>
                                                                         <span className="font-semibold">Rp {item.averageCost.toLocaleString("id-ID")}</span>
                                                                     </div>
-                                                                    <div className="flex justify-between">
-                                                                        <span className="text-gray-500">Per pkg</span>
-                                                                        <span className="font-semibold">{unitsPerPkg.toLocaleString("id-ID")} unit</span>
-                                                                    </div>
+                                                                    {(item as any).purchaseUnit && (
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-gray-500">{item.unit} per {(item as any).purchaseUnit}</span>
+                                                                            <span className="font-semibold">{unitsPerPkg.toLocaleString("id-ID")}</span>
+                                                                        </div>
+                                                                    )}
                                                                     <div className="flex justify-between border-t pt-1 mt-1">
-                                                                        <span className="text-gray-500">Harga / {item.unit}</span>
+                                                                        <span className="text-gray-500">Harga / {(item as any).purchaseUnit ?? item.unit}</span>
                                                                         <span className="font-bold text-bbc-primary">
                                                                             Rp {Math.round(item.averageCost * unitsPerPkg).toLocaleString("id-ID")}
                                                                         </span>

@@ -21,7 +21,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, type, unit, averageCost, fixedCogs, minStock, deliveryTarget } = body;
+        const { name, type, unit, averageCost, fixedCogs, minStock, deliveryTarget, purchaseUnit, unitsPerPkg } = body;
 
         if (!name || !type || !unit) {
             return NextResponse.json(
@@ -47,11 +47,13 @@ export async function POST(request: Request) {
                 name,
                 type,
                 unit,
+                purchaseUnit: purchaseUnit || null,
                 averageCost: Number(averageCost) || 0,
                 fixedCogs: 0,
                 minStock: Number(minStock) || 0,
                 defaultSource,
                 deliveryTarget: resolvedDeliveryTarget,
+                unitsPerPkg: purchaseUnit ? (Number(unitsPerPkg) || 1) : 1,
             }
         });
 

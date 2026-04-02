@@ -269,7 +269,7 @@ export default function StockOpnamePage() {
                                   BUF {item.minStock}
                                 </span>
                               )}
-                              <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded uppercase tracking-widest font-bold">{item.unit}</span>
+                              <span className="text-[10px] px-2 py-0.5 bg-gray-200 text-gray-700 rounded uppercase tracking-widest font-bold">{(item as any).purchaseUnit ?? item.unit}</span>
                             </div>
                           </div>
 

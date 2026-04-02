@@ -5,7 +5,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, type, unit, averageCost, minStock, deliveryTarget } = body;
+        const { name, type, unit, averageCost, minStock, deliveryTarget, purchaseUnit, unitsPerPkg } = body;
 
         if (!name || !type || !unit) {
             return NextResponse.json(
@@ -32,11 +32,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
                 name,
                 type,
                 unit,
+                purchaseUnit: purchaseUnit || null,
                 averageCost: Number(averageCost) || 0,
                 fixedCogs: 0,
                 minStock: Number(minStock) || 0,
                 defaultSource,
                 deliveryTarget: resolvedDeliveryTarget,
+                unitsPerPkg: purchaseUnit ? (Number(unitsPerPkg) || 1) : 1,
             }
         });
 
