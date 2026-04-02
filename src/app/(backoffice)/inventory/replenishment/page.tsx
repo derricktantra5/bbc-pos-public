@@ -48,6 +48,10 @@ function fmt(n: number) {
     return new Intl.NumberFormat("id-ID").format(Math.round(n));
 }
 
+function qtyDisplay(n: number) {
+    return n % 1 === 0 ? String(n) : n.toFixed(2);
+}
+
 export default function ReplenishmentPage() {
     const { showAlert } = useAlert();
 
@@ -60,10 +64,14 @@ export default function ReplenishmentPage() {
     const [creatingPO, setCreatingPO] = useState(false);
     const [creatingWarehousePO, setCreatingWarehousePO] = useState(false);
 
-    // Editable quantities for each section
+    // Editable quantities
     const [transferQtys, setTransferQtys] = useState<Record<string, number>>({});
     const [poQtys, setPoQtys] = useState<Record<string, number>>({});
     const [warehousePoQtys, setWarehousePoQtys] = useState<Record<string, number>>({});
+
+    // Checkboxes for PO sections (checked = will be included in PO)
+    const [poChecked, setPoChecked] = useState<Set<string>>(new Set());
+    const [warehousePoChecked, setWarehousePoChecked] = useState<Set<string>>(new Set());
 
     // Collapsible sections
     const [showTransfer, setShowTransfer] = useState(true);
@@ -92,26 +100,34 @@ export default function ReplenishmentPage() {
             const d: ReplenishmentData = await res.json();
             setData(d);
 
-            // Pre-fill transfer qtys = availableFromWarehouse
+            // Pre-fill transfer qtys
             const tq: Record<string, number> = {};
             d.cafeItems.forEach(item => {
                 if (item.availableFromWarehouse > 0) tq[item.inventoryItemId] = item.availableFromWarehouse;
             });
             setTransferQtys(tq);
 
-            // Pre-fill PO qtys = shortage + cafeBuffer (restock to 2× buffer)
+            // Pre-fill PO qtys = shortage + buffer (2× buffer target), check all valid items
             const pq: Record<string, number> = {};
+            const pc = new Set<string>();
             d.cafeItems.forEach(item => {
-                if (item.needFromPO > 0) pq[item.inventoryItemId] = item.needFromPO + item.cafeBuffer;
+                if (item.needFromPO > 0) {
+                    pq[item.inventoryItemId] = item.needFromPO + item.cafeBuffer;
+                    if (item.supplierId) pc.add(item.inventoryItemId);
+                }
             });
             setPoQtys(pq);
+            setPoChecked(pc);
 
-            // Pre-fill warehouse PO qtys = shortage + warehouseBuffer (restock to 2× buffer)
+            // Pre-fill warehouse PO qtys, check all valid items
             const wq: Record<string, number> = {};
+            const wc = new Set<string>();
             d.warehouseShortages.forEach(item => {
                 wq[item.inventoryItemId] = item.shortage + item.warehouseBuffer;
+                if (item.supplierId) wc.add(item.inventoryItemId);
             });
             setWarehousePoQtys(wq);
+            setWarehousePoChecked(wc);
         } catch {
             showAlert("Gagal memuat data replenishment", { type: "error" });
         } finally {
@@ -126,15 +142,13 @@ export default function ReplenishmentPage() {
     const transferItems = data?.cafeItems.filter(i => i.availableFromWarehouse > 0) ?? [];
     const poItems = data?.cafeItems.filter(i => i.needFromPO > 0) ?? [];
 
-    // Group PO items by supplier
     const poBySupplier = poItems.reduce<Record<string, { supplierId: string; supplierName: string | null; items: ReplenishmentItem[] }>>(
         (acc, item) => {
             const key = item.supplierId ?? "__none__";
             if (!acc[key]) acc[key] = { supplierId: item.supplierId ?? "", supplierName: item.supplierName, items: [] };
             acc[key].items.push(item);
             return acc;
-        },
-        {}
+        }, {}
     );
 
     const warehousePoBySupplier = (data?.warehouseShortages ?? []).reduce<Record<string, { supplierId: string; supplierName: string | null; items: WarehouseShortage[] }>>(
@@ -143,9 +157,31 @@ export default function ReplenishmentPage() {
             if (!acc[key]) acc[key] = { supplierId: item.supplierId ?? "", supplierName: item.supplierName, items: [] };
             acc[key].items.push(item);
             return acc;
-        },
-        {}
+        }, {}
     );
+
+    // Toggle helpers
+    function togglePoItem(id: string, has: boolean) {
+        setPoChecked(prev => { const s = new Set(prev); has ? s.delete(id) : s.add(id); return s; });
+    }
+    function toggleWarehousePoItem(id: string, has: boolean) {
+        setWarehousePoChecked(prev => { const s = new Set(prev); has ? s.delete(id) : s.add(id); return s; });
+    }
+    function toggleSupplierGroup(ids: string[], allChecked: boolean, warehouse: boolean) {
+        if (warehouse) {
+            setWarehousePoChecked(prev => {
+                const s = new Set(prev);
+                ids.forEach(id => allChecked ? s.delete(id) : s.add(id));
+                return s;
+            });
+        } else {
+            setPoChecked(prev => {
+                const s = new Set(prev);
+                ids.forEach(id => allChecked ? s.delete(id) : s.add(id));
+                return s;
+            });
+        }
+    }
 
     async function handleCreateTransfer() {
         if (!data || transferItems.length === 0) return;
@@ -161,12 +197,9 @@ export default function ReplenishmentPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ fromLocationId: warehouseId, toLocationId: cafeId, items }),
             });
-            if (!res.ok) {
-                const err = await res.json();
-                throw new Error(err.error || "Transfer failed");
-            }
+            if (!res.ok) { const err = await res.json(); throw new Error(err.error || "Transfer failed"); }
             showAlert(`Transfer berhasil dibuat untuk ${items.length} item`, { type: "success" });
-            await fetchData(); // Re-fetch to update all sections including warehouse shortage
+            await fetchData();
         } catch (e: any) {
             showAlert(e.message || "Gagal membuat transfer", { type: "error" });
         } finally {
@@ -177,11 +210,19 @@ export default function ReplenishmentPage() {
     async function handleCreatePO(warehouseMode = false) {
         const bySupplier = warehouseMode ? warehousePoBySupplier : poBySupplier;
         const qtys = warehouseMode ? warehousePoQtys : poQtys;
-        const locationId = warehouseMode ? warehouseId : warehouseId; // POs always go to warehouse
-        const suppliersWithItems = Object.values(bySupplier).filter(g => g.supplierId && g.items.length > 0);
+        const checked = warehouseMode ? warehousePoChecked : poChecked;
 
-        if (suppliersWithItems.length === 0) {
-            showAlert("Tidak ada item dengan supplier yang valid untuk PO", { type: "error" });
+        // Filter groups to only include checked items with valid supplier
+        const groupsToCreate = Object.values(bySupplier)
+            .filter(g => g.supplierId)
+            .map(g => ({
+                ...g,
+                items: g.items.filter(i => checked.has(i.inventoryItemId)),
+            }))
+            .filter(g => g.items.length > 0);
+
+        if (groupsToCreate.length === 0) {
+            showAlert("Pilih minimal satu item untuk dibuat PO", { type: "error" });
             return;
         }
 
@@ -190,7 +231,7 @@ export default function ReplenishmentPage() {
 
         let created = 0;
         let failed = 0;
-        for (const group of suppliersWithItems) {
+        for (const group of groupsToCreate) {
             const items = group.items.map(i => ({
                 inventoryItemId: i.inventoryItemId,
                 quantity: qtys[i.inventoryItemId] ?? 1,
@@ -202,13 +243,10 @@ export default function ReplenishmentPage() {
                 const res = await fetch("/api/purchase-orders", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ locationId, supplierId: group.supplierId, items }),
+                    body: JSON.stringify({ locationId: warehouseId, supplierId: group.supplierId, items }),
                 });
-                if (res.ok) created++;
-                else failed++;
-            } catch {
-                failed++;
-            }
+                if (res.ok) created++; else failed++;
+            } catch { failed++; }
         }
 
         if (warehouseMode) setCreatingWarehousePO(false);
@@ -223,8 +261,19 @@ export default function ReplenishmentPage() {
 
     const cafes = locations.filter(l => l.type === "CAFE");
     const warehouses = locations.filter(l => l.type === "WAREHOUSE");
-    const totalUnderBuffer = (data?.cafeItems.length ?? 0);
+    const totalUnderBuffer = data?.cafeItems.length ?? 0;
     const warehouseAlerts = data?.warehouseShortages.length ?? 0;
+
+    // Totals for footer
+    const poSelectedCount = poItems.filter(i => poChecked.has(i.inventoryItemId)).length;
+    const poSelectedTotal = poItems
+        .filter(i => poChecked.has(i.inventoryItemId))
+        .reduce((sum, i) => sum + (poQtys[i.inventoryItemId] ?? (i.needFromPO + i.cafeBuffer)) * i.unitPrice, 0);
+
+    const whPoSelectedCount = (data?.warehouseShortages ?? []).filter(i => warehousePoChecked.has(i.inventoryItemId)).length;
+    const whPoSelectedTotal = (data?.warehouseShortages ?? [])
+        .filter(i => warehousePoChecked.has(i.inventoryItemId))
+        .reduce((sum, i) => sum + (warehousePoQtys[i.inventoryItemId] ?? (i.shortage + i.warehouseBuffer)) * i.unitPrice, 0);
 
     return (
         <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -235,9 +284,7 @@ export default function ReplenishmentPage() {
                         <RefreshCw className="w-6 h-6 text-bbc-primary" />
                         Replenishment
                     </h1>
-                    <p className="text-sm text-gray-500 mt-1">
-                        Kelola transfer gudang → cafe dan rekomendasi pembelian stok
-                    </p>
+                    <p className="text-sm text-gray-500 mt-1">Kelola transfer gudang → cafe dan rekomendasi pembelian stok</p>
                 </div>
                 <button
                     onClick={fetchData}
@@ -256,11 +303,8 @@ export default function ReplenishmentPage() {
                         <label className="block text-xs font-semibold text-gray-500 mb-1 flex items-center gap-1">
                             <Store className="w-3 h-3" /> Cafe (Tujuan Transfer)
                         </label>
-                        <select
-                            value={cafeId}
-                            onChange={e => setCafeId(e.target.value)}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                        >
+                        <select value={cafeId} onChange={e => setCafeId(e.target.value)}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
                             {cafes.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                         </select>
                     </div>
@@ -268,11 +312,8 @@ export default function ReplenishmentPage() {
                         <label className="block text-xs font-semibold text-gray-500 mb-1 flex items-center gap-1">
                             <Warehouse className="w-3 h-3" /> Gudang (Sumber Transfer + PO)
                         </label>
-                        <select
-                            value={warehouseId}
-                            onChange={e => setWarehouseId(e.target.value)}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                        >
+                        <select value={warehouseId} onChange={e => setWarehouseId(e.target.value)}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
                             {warehouses.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                         </select>
                     </div>
@@ -311,10 +352,8 @@ export default function ReplenishmentPage() {
             {/* Section 1: Transfer dari Gudang */}
             {!loading && data && transferItems.length > 0 && (
                 <div className="bg-white rounded-xl shadow-md border border-gray-300 overflow-hidden">
-                    <button
-                        onClick={() => setShowTransfer(v => !v)}
-                        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
-                    >
+                    <button onClick={() => setShowTransfer(v => !v)}
+                        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
                         <div className="flex items-center gap-2">
                             <ArrowRightLeft className="w-5 h-5 text-blue-600" />
                             <h2 className="text-base font-bold text-gray-900">
@@ -346,23 +385,12 @@ export default function ReplenishmentPage() {
                                         {transferItems.map(item => (
                                             <tr key={item.inventoryItemId} className="hover:bg-blue-50/30 transition-colors">
                                                 <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
-                                                <td className="px-4 py-3 text-right text-red-600 font-semibold">
-                                                    {item.cafeQty % 1 === 0 ? item.cafeQty : item.cafeQty.toFixed(2)}
-                                                </td>
-                                                <td className="px-4 py-3 text-right text-gray-500">
-                                                    {item.cafeBuffer % 1 === 0 ? item.cafeBuffer : item.cafeBuffer.toFixed(2)}
-                                                </td>
-                                                <td className="px-4 py-3 text-right text-orange-600 font-medium">
-                                                    {item.shortage % 1 === 0 ? item.shortage : item.shortage.toFixed(2)}
-                                                </td>
-                                                <td className="px-4 py-3 text-right text-gray-700">
-                                                    {item.warehouseQty % 1 === 0 ? item.warehouseQty : item.warehouseQty.toFixed(2)}
-                                                </td>
+                                                <td className="px-4 py-3 text-right text-red-600 font-semibold">{qtyDisplay(item.cafeQty)}</td>
+                                                <td className="px-4 py-3 text-right text-gray-500">{qtyDisplay(item.cafeBuffer)}</td>
+                                                <td className="px-4 py-3 text-right text-orange-600 font-medium">{qtyDisplay(item.shortage)}</td>
+                                                <td className="px-4 py-3 text-right text-gray-700">{qtyDisplay(item.warehouseQty)}</td>
                                                 <td className="px-4 py-3">
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.5"
+                                                    <input type="number" min="0" step="0.5"
                                                         value={transferQtys[item.inventoryItemId] ?? item.availableFromWarehouse}
                                                         onChange={e => setTransferQtys(prev => ({ ...prev, [item.inventoryItemId]: parseFloat(e.target.value) || 0 }))}
                                                         className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
@@ -375,11 +403,8 @@ export default function ReplenishmentPage() {
                                 </table>
                             </div>
                             <div className="p-4 border-t border-gray-100 flex justify-end">
-                                <button
-                                    onClick={handleCreateTransfer}
-                                    disabled={creatingTransfer}
-                                    className="flex items-center gap-2 px-5 py-2 bg-blue-600 text-white rounded-lg font-bold text-sm shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50"
-                                >
+                                <button onClick={handleCreateTransfer} disabled={creatingTransfer}
+                                    className="flex items-center gap-2 px-5 py-2 bg-blue-600 text-white rounded-lg font-bold text-sm shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50">
                                     <ArrowRightLeft className="w-4 h-4" />
                                     {creatingTransfer ? "Membuat Transfer..." : "Buat Transfer Sekarang"}
                                 </button>
@@ -392,10 +417,8 @@ export default function ReplenishmentPage() {
             {/* Section 2: Saran Pembelian (PO) */}
             {!loading && data && poItems.length > 0 && (
                 <div className="bg-white rounded-xl shadow-md border border-gray-300 overflow-hidden">
-                    <button
-                        onClick={() => setShowPO(v => !v)}
-                        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
-                    >
+                    <button onClick={() => setShowPO(v => !v)}
+                        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
                         <div className="flex items-center gap-2">
                             <ShoppingCart className="w-5 h-5 text-green-600" />
                             <h2 className="text-base font-bold text-gray-900">
@@ -414,90 +437,128 @@ export default function ReplenishmentPage() {
                                 <Info className="w-4 h-4 mt-0.5 shrink-0" />
                                 <span>
                                     Qty sudah disesuaikan agar stok kembali ke <strong>2× buffer</strong> (kekurangan + 1 buffer extra).
-                                    Ubah sesuai kebutuhan sebelum membuat PO.
+                                    Centang item yang ingin dibuat PO, lalu sesuaikan qty sebelum submit.
                                 </span>
                             </div>
 
-                            {Object.entries(poBySupplier).map(([key, group]) => (
-                                <div key={key}>
-                                    <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center gap-2">
-                                        <Truck className="w-4 h-4 text-gray-400" />
-                                        <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                                            {group.supplierName ?? "— Supplier belum diset —"}
-                                        </span>
-                                        {!group.supplierId && (
-                                            <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                <AlertTriangle className="w-3 h-3" /> Tidak bisa dibuat PO
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="overflow-x-auto">
-                                        <table className="w-full text-sm">
-                                            <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
-                                                <tr>
-                                                    <th className="px-4 py-2 text-left">Item</th>
-                                                    <th className="px-4 py-2 text-right">Stok Cafe</th>
-                                                    <th className="px-4 py-2 text-right">Buffer</th>
-                                                    <th className="px-4 py-2 text-right">Kekurangan</th>
-                                                    <th className="px-4 py-2 text-center">Saran Qty</th>
-                                                    <th className="px-4 py-2 text-right">Est. Harga</th>
-                                                    <th className="px-4 py-2 text-left">Satuan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-gray-100">
-                                                {group.items.map(item => {
-                                                    const qty = poQtys[item.inventoryItemId] ?? (item.needFromPO + item.cafeBuffer);
-                                                    const estHarga = qty * item.unitPrice;
-                                                    return (
-                                                        <tr
-                                                            key={item.inventoryItemId}
-                                                            className={`transition-colors ${!group.supplierId ? "opacity-50 bg-gray-50" : "hover:bg-green-50/20"}`}
-                                                        >
-                                                            <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
-                                                            <td className="px-4 py-3 text-right text-red-600 font-semibold">
-                                                                {item.cafeQty % 1 === 0 ? item.cafeQty : item.cafeQty.toFixed(2)}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-right text-gray-500">
-                                                                {item.cafeBuffer % 1 === 0 ? item.cafeBuffer : item.cafeBuffer.toFixed(2)}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-right text-orange-600 font-medium">
-                                                                {item.needFromPO % 1 === 0 ? item.needFromPO : item.needFromPO.toFixed(2)}
-                                                            </td>
-                                                            <td className="px-4 py-3">
-                                                                <input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.5"
-                                                                    disabled={!group.supplierId}
-                                                                    value={qty}
-                                                                    onChange={e => setPoQtys(prev => ({ ...prev, [item.inventoryItemId]: parseFloat(e.target.value) || 0 }))}
-                                                                    className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-green-400 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                                                                />
-                                                            </td>
-                                                            <td className="px-4 py-3 text-right text-gray-600 text-xs">
-                                                                Rp {fmt(estHarga)}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-gray-500 text-xs">{item.purchaseUnit}</td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            ))}
+                            {Object.entries(poBySupplier).map(([key, group]) => {
+                                const validIds = group.items.filter(i => group.supplierId).map(i => i.inventoryItemId);
+                                const checkedInGroup = validIds.filter(id => poChecked.has(id));
+                                const allGroupChecked = validIds.length > 0 && checkedInGroup.length === validIds.length;
+                                const someGroupChecked = checkedInGroup.length > 0 && !allGroupChecked;
 
-                            <div className="p-4 border-t border-gray-100 flex items-center justify-between">
-                                <span className="text-xs text-gray-400">
-                                    {Object.values(poBySupplier).filter(g => g.supplierId).length} supplier akan dibuatkan PO terpisah
-                                </span>
+                                return (
+                                    <div key={key}>
+                                        {/* Supplier group header */}
+                                        <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center gap-3">
+                                            {group.supplierId ? (
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allGroupChecked}
+                                                    ref={el => { if (el) el.indeterminate = someGroupChecked; }}
+                                                    onChange={() => toggleSupplierGroup(validIds, allGroupChecked, false)}
+                                                    className="w-4 h-4 accent-green-600 cursor-pointer"
+                                                    title="Pilih semua dari supplier ini"
+                                                />
+                                            ) : (
+                                                <span className="w-4 h-4" />
+                                            )}
+                                            <Truck className="w-4 h-4 text-gray-400" />
+                                            <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide flex-1">
+                                                {group.supplierName ?? "— Supplier belum diset —"}
+                                            </span>
+                                            {!group.supplierId && (
+                                                <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                    <AlertTriangle className="w-3 h-3" /> Tidak bisa dibuat PO
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                                <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
+                                                    <tr>
+                                                        <th className="px-4 py-2 w-8"></th>
+                                                        <th className="px-4 py-2 text-left">Item</th>
+                                                        <th className="px-4 py-2 text-right">Stok Cafe</th>
+                                                        <th className="px-4 py-2 text-right">Buffer</th>
+                                                        <th className="px-4 py-2 text-right">Kekurangan</th>
+                                                        <th className="px-4 py-2 text-center">Saran Qty</th>
+                                                        <th className="px-4 py-2 text-right">Est. Harga</th>
+                                                        <th className="px-4 py-2 text-left">Satuan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-gray-100">
+                                                    {group.items.map(item => {
+                                                        const isChecked = poChecked.has(item.inventoryItemId);
+                                                        const qty = poQtys[item.inventoryItemId] ?? (item.needFromPO + item.cafeBuffer);
+                                                        const estHarga = qty * item.unitPrice;
+                                                        const disabled = !group.supplierId;
+
+                                                        return (
+                                                            <tr key={item.inventoryItemId}
+                                                                onClick={() => !disabled && togglePoItem(item.inventoryItemId, isChecked)}
+                                                                className={`transition-colors cursor-pointer ${
+                                                                    disabled
+                                                                        ? "opacity-40 bg-gray-50 cursor-not-allowed"
+                                                                        : isChecked
+                                                                            ? "bg-green-50/40 hover:bg-green-50/60"
+                                                                            : "hover:bg-gray-50 opacity-60"
+                                                                }`}
+                                                            >
+                                                                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={isChecked}
+                                                                        disabled={disabled}
+                                                                        onChange={() => !disabled && togglePoItem(item.inventoryItemId, isChecked)}
+                                                                        className="w-4 h-4 accent-green-600 cursor-pointer disabled:cursor-not-allowed"
+                                                                    />
+                                                                </td>
+                                                                <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
+                                                                <td className="px-4 py-3 text-right text-red-600 font-semibold">{qtyDisplay(item.cafeQty)}</td>
+                                                                <td className="px-4 py-3 text-right text-gray-500">{qtyDisplay(item.cafeBuffer)}</td>
+                                                                <td className="px-4 py-3 text-right text-orange-600 font-medium">{qtyDisplay(item.needFromPO)}</td>
+                                                                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="number" min="0" step="0.5"
+                                                                        disabled={disabled}
+                                                                        value={qty}
+                                                                        onChange={e => setPoQtys(prev => ({ ...prev, [item.inventoryItemId]: parseFloat(e.target.value) || 0 }))}
+                                                                        className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-green-400 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                                                    />
+                                                                </td>
+                                                                <td className="px-4 py-3 text-right text-gray-600 text-xs">
+                                                                    {isChecked ? `Rp ${fmt(estHarga)}` : "—"}
+                                                                </td>
+                                                                <td className="px-4 py-3 text-gray-500 text-xs">{item.purchaseUnit}</td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+
+                            <div className="p-4 border-t border-gray-100 flex items-center justify-between gap-4">
+                                <div className="text-sm text-gray-600">
+                                    <span className="font-semibold text-green-700">{poSelectedCount}</span>
+                                    <span className="text-gray-400"> / {poItems.length} item dipilih</span>
+                                    {poSelectedCount > 0 && (
+                                        <span className="ml-3 text-gray-500">
+                                            Est. total: <span className="font-semibold text-gray-700">Rp {fmt(poSelectedTotal)}</span>
+                                        </span>
+                                    )}
+                                </div>
                                 <button
                                     onClick={() => handleCreatePO(false)}
-                                    disabled={creatingPO}
+                                    disabled={creatingPO || poSelectedCount === 0}
                                     className="flex items-center gap-2 px-5 py-2 bg-green-600 text-white rounded-lg font-bold text-sm shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50"
                                 >
                                     <ShoppingCart className="w-4 h-4" />
-                                    {creatingPO ? "Membuat PO..." : "Buat PO"}
+                                    {creatingPO ? "Membuat PO..." : `Buat PO (${poSelectedCount} item)`}
                                 </button>
                             </div>
                         </>
@@ -508,10 +569,8 @@ export default function ReplenishmentPage() {
             {/* Section 3: Gudang Perlu Reorder */}
             {!loading && data && data.warehouseShortages.length > 0 && (
                 <div className="bg-white rounded-xl shadow-md border border-orange-300 overflow-hidden">
-                    <button
-                        onClick={() => setShowWarehousePO(v => !v)}
-                        className="w-full flex items-center justify-between p-4 hover:bg-orange-50/30 transition-colors"
-                    >
+                    <button onClick={() => setShowWarehousePO(v => !v)}
+                        className="w-full flex items-center justify-between p-4 hover:bg-orange-50/30 transition-colors">
                         <div className="flex items-center gap-2">
                             <AlertTriangle className="w-5 h-5 text-orange-500" />
                             <h2 className="text-base font-bold text-gray-900">
@@ -532,102 +591,134 @@ export default function ReplenishmentPage() {
                             <div className="px-4 py-2 border-t border-orange-100 bg-orange-50/50 flex items-start gap-2 text-xs text-orange-700">
                                 <Info className="w-4 h-4 mt-0.5 shrink-0" />
                                 <span>
-                                    Stok gudang di bawah buffer. Qty disesuaikan ke <strong>2× buffer gudang</strong>. Ubah sesuai kebutuhan.
+                                    Stok gudang di bawah buffer. Qty disesuaikan ke <strong>2× buffer gudang</strong>.
+                                    Centang item yang ingin dibuat PO, sesuaikan qty, lalu submit.
                                 </span>
                             </div>
 
-                            {Object.entries(warehousePoBySupplier).map(([key, group]) => (
-                                <div key={key}>
-                                    <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center gap-2">
-                                        <Truck className="w-4 h-4 text-gray-400" />
-                                        <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-                                            {group.supplierName ?? "— Supplier belum diset —"}
-                                        </span>
-                                        {!group.supplierId && (
-                                            <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                <AlertTriangle className="w-3 h-3" /> Tidak bisa dibuat PO
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="overflow-x-auto">
-                                        <table className="w-full text-sm">
-                                            <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
-                                                <tr>
-                                                    <th className="px-4 py-2 text-left">Item</th>
-                                                    <th className="px-4 py-2 text-right">Stok Gudang</th>
-                                                    <th className="px-4 py-2 text-right">Buffer</th>
-                                                    <th className="px-4 py-2 text-right">Kekurangan</th>
-                                                    <th className="px-4 py-2 text-center">Saran Qty</th>
-                                                    <th className="px-4 py-2 text-right">Est. Harga</th>
-                                                    <th className="px-4 py-2 text-left">Satuan</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-gray-100">
-                                                {group.items.map(item => {
-                                                    const qty = warehousePoQtys[item.inventoryItemId] ?? (item.shortage + item.warehouseBuffer);
-                                                    const estHarga = qty * item.unitPrice;
-                                                    return (
-                                                        <tr
-                                                            key={item.inventoryItemId}
-                                                            className={`transition-colors ${!group.supplierId ? "opacity-50 bg-gray-50" : "hover:bg-orange-50/20"}`}
-                                                        >
-                                                            <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
-                                                            <td className="px-4 py-3 text-right text-red-600 font-semibold">
-                                                                {item.warehouseQty % 1 === 0 ? item.warehouseQty : item.warehouseQty.toFixed(2)}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-right text-gray-500">
-                                                                {item.warehouseBuffer % 1 === 0 ? item.warehouseBuffer : item.warehouseBuffer.toFixed(2)}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-right text-orange-600 font-medium">
-                                                                {item.shortage % 1 === 0 ? item.shortage : item.shortage.toFixed(2)}
-                                                            </td>
-                                                            <td className="px-4 py-3">
-                                                                <input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.5"
-                                                                    disabled={!group.supplierId}
-                                                                    value={qty}
-                                                                    onChange={e => setWarehousePoQtys(prev => ({ ...prev, [item.inventoryItemId]: parseFloat(e.target.value) || 0 }))}
-                                                                    className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                                                                />
-                                                            </td>
-                                                            <td className="px-4 py-3 text-right text-gray-600 text-xs">
-                                                                Rp {fmt(estHarga)}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-gray-500 text-xs">{item.purchaseUnit}</td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            ))}
+                            {Object.entries(warehousePoBySupplier).map(([key, group]) => {
+                                const validIds = group.items.filter(() => group.supplierId).map(i => i.inventoryItemId);
+                                const checkedInGroup = validIds.filter(id => warehousePoChecked.has(id));
+                                const allGroupChecked = validIds.length > 0 && checkedInGroup.length === validIds.length;
+                                const someGroupChecked = checkedInGroup.length > 0 && !allGroupChecked;
 
-                            <div className="p-4 border-t border-orange-100 flex items-center justify-between">
-                                <span className="text-xs text-gray-400">
-                                    {Object.values(warehousePoBySupplier).filter(g => g.supplierId).length} supplier akan dibuatkan PO terpisah
-                                </span>
+                                return (
+                                    <div key={key}>
+                                        <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center gap-3">
+                                            {group.supplierId ? (
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allGroupChecked}
+                                                    ref={el => { if (el) el.indeterminate = someGroupChecked; }}
+                                                    onChange={() => toggleSupplierGroup(validIds, allGroupChecked, true)}
+                                                    className="w-4 h-4 accent-orange-500 cursor-pointer"
+                                                    title="Pilih semua dari supplier ini"
+                                                />
+                                            ) : (
+                                                <span className="w-4 h-4" />
+                                            )}
+                                            <Truck className="w-4 h-4 text-gray-400" />
+                                            <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide flex-1">
+                                                {group.supplierName ?? "— Supplier belum diset —"}
+                                            </span>
+                                            {!group.supplierId && (
+                                                <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                    <AlertTriangle className="w-3 h-3" /> Tidak bisa dibuat PO
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                                <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide">
+                                                    <tr>
+                                                        <th className="px-4 py-2 w-8"></th>
+                                                        <th className="px-4 py-2 text-left">Item</th>
+                                                        <th className="px-4 py-2 text-right">Stok Gudang</th>
+                                                        <th className="px-4 py-2 text-right">Buffer</th>
+                                                        <th className="px-4 py-2 text-right">Kekurangan</th>
+                                                        <th className="px-4 py-2 text-center">Saran Qty</th>
+                                                        <th className="px-4 py-2 text-right">Est. Harga</th>
+                                                        <th className="px-4 py-2 text-left">Satuan</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-gray-100">
+                                                    {group.items.map(item => {
+                                                        const isChecked = warehousePoChecked.has(item.inventoryItemId);
+                                                        const qty = warehousePoQtys[item.inventoryItemId] ?? (item.shortage + item.warehouseBuffer);
+                                                        const estHarga = qty * item.unitPrice;
+                                                        const disabled = !group.supplierId;
+
+                                                        return (
+                                                            <tr key={item.inventoryItemId}
+                                                                onClick={() => !disabled && toggleWarehousePoItem(item.inventoryItemId, isChecked)}
+                                                                className={`transition-colors cursor-pointer ${
+                                                                    disabled
+                                                                        ? "opacity-40 bg-gray-50 cursor-not-allowed"
+                                                                        : isChecked
+                                                                            ? "bg-orange-50/40 hover:bg-orange-50/60"
+                                                                            : "hover:bg-gray-50 opacity-60"
+                                                                }`}
+                                                            >
+                                                                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={isChecked}
+                                                                        disabled={disabled}
+                                                                        onChange={() => !disabled && toggleWarehousePoItem(item.inventoryItemId, isChecked)}
+                                                                        className="w-4 h-4 accent-orange-500 cursor-pointer disabled:cursor-not-allowed"
+                                                                    />
+                                                                </td>
+                                                                <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
+                                                                <td className="px-4 py-3 text-right text-red-600 font-semibold">{qtyDisplay(item.warehouseQty)}</td>
+                                                                <td className="px-4 py-3 text-right text-gray-500">{qtyDisplay(item.warehouseBuffer)}</td>
+                                                                <td className="px-4 py-3 text-right text-orange-600 font-medium">{qtyDisplay(item.shortage)}</td>
+                                                                <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="number" min="0" step="0.5"
+                                                                        disabled={disabled}
+                                                                        value={qty}
+                                                                        onChange={e => setWarehousePoQtys(prev => ({ ...prev, [item.inventoryItemId]: parseFloat(e.target.value) || 0 }))}
+                                                                        className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                                                    />
+                                                                </td>
+                                                                <td className="px-4 py-3 text-right text-gray-600 text-xs">
+                                                                    {isChecked ? `Rp ${fmt(estHarga)}` : "—"}
+                                                                </td>
+                                                                <td className="px-4 py-3 text-gray-500 text-xs">{item.purchaseUnit}</td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+
+                            <div className="p-4 border-t border-orange-100 flex items-center justify-between gap-4">
+                                <div className="text-sm text-gray-600">
+                                    <span className="font-semibold text-orange-600">{whPoSelectedCount}</span>
+                                    <span className="text-gray-400"> / {data.warehouseShortages.length} item dipilih</span>
+                                    {whPoSelectedCount > 0 && (
+                                        <span className="ml-3 text-gray-500">
+                                            Est. total: <span className="font-semibold text-gray-700">Rp {fmt(whPoSelectedTotal)}</span>
+                                        </span>
+                                    )}
+                                </div>
                                 <button
                                     onClick={() => handleCreatePO(true)}
-                                    disabled={creatingWarehousePO}
+                                    disabled={creatingWarehousePO || whPoSelectedCount === 0}
                                     className="flex items-center gap-2 px-5 py-2 bg-orange-500 text-white rounded-lg font-bold text-sm shadow-md active:scale-95 transition-all duration-150 disabled:opacity-50"
                                 >
                                     <ShoppingCart className="w-4 h-4" />
-                                    {creatingWarehousePO ? "Membuat PO..." : "Buat PO Gudang"}
+                                    {creatingWarehousePO ? "Membuat PO..." : `Buat PO Gudang (${whPoSelectedCount} item)`}
                                 </button>
                             </div>
                         </>
                     )}
                 </div>
             )}
-
-            {/* No under-buffer cafe items but warehouse has issues */}
-            {!loading && data && totalUnderBuffer === 0 && warehouseAlerts === 0 && (
-                <></>
-            )}
         </div>
     );
 }
-
