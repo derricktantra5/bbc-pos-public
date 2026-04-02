@@ -24,23 +24,52 @@ Routes `GET /api/auth/*` selalu public (tidak perlu token).
 
 ---
 
-## 2. Konsep Penting: Satuan Ganda
+## 2. Konsep Penting: Sistem Satuan Tiga Field
 
-**JANGAN salah baca kolom harga!** Sistem pakai dua satuan:
+Setiap bahan baku punya **tiga field satuan** yang berbeda fungsinya:
 
-| Field DB | Artinya | Contoh |
+| Field DB | Artinya | Nilai yang mungkin | Contoh |
+|---|---|---|---|
+| `unit` | **Unit resep** — satuan terkecil di resep & COGS | `gram`, `pcs`, `shot`, `serving` | `gram` |
+| `purchase_unit` | **Unit beli** — satuan fisik untuk PO, opname, stok | `BOTTLE`, `KG`, `GALON`, `BOX`, `BAG`, `PACK`, `POUCH`, `CAN`, `KARUNG`, `NULL` | `BOTTLE` |
+| `units_per_pkg` | **Konversi** — berapa unit resep dalam 1 unit beli | angka | `750` |
+
+> **1 ml = 1 gram** — sistem menyederhanakan semua cairan ke gram. Monin 700 ml → 700 gram. Tidak ada `ml` di DB.
+
+**Cara baca data inventory:**
+
+```
+average_cost          = Rp per gram (atau Rp per pcs)
+average_cost × units_per_pkg = Rp per unit beli (harga paket)
+stocks.quantity       = stok dalam unit beli (BOTTLE, KG, GALON, dll)
+```
+
+**Contoh — Torani Irish Cream:**
+| Field | Nilai | Artinya |
 |---|---|---|
-| `average_cost` | Harga per **unit resep** (ml / gr / pcs) | Rp 207/ml |
-| `units_per_pkg` | Berapa unit resep dalam 1 unit beli | 700 (ml per BOTTLE) |
-| `average_cost × units_per_pkg` | **Harga per unit beli (BOX/BOTTLE/KG)** | Rp 144.900/BOTTLE |
-| `unit` | Unit pembelian (BOX, BOTTLE, KG, dll) | BOTTLE |
+| `unit` | `gram` | resep pakai gram |
+| `purchase_unit` | `BOTTLE` | beli per botol |
+| `units_per_pkg` | `750` | 750 gram per BOTTLE |
+| `average_cost` | `180.56` | Rp 180,56 per gram |
+| `average_cost × units_per_pkg` | `135.420` | **Rp 135.420 per BOTTLE** |
+| `stocks.quantity` | `3` | **3 BOTTLE** tersisa di gudang |
 
-**Contoh Torani Irish Cream:**
-- `average_cost` = `180.56` → Rp 180,56 **per ml**
-- `units_per_pkg` = `750` → 750 ml per BOTTLE
-- Harga per BOTTLE = 180.56 × 750 = **Rp 135.420**
+**Contoh — Air Cleo:**
+| Field | Nilai | Artinya |
+|---|---|---|
+| `unit` | `gram` | resep pakai gram |
+| `purchase_unit` | `GALON` | beli per galon |
+| `units_per_pkg` | `19000` | 19.000 gram per GALON |
+| `average_cost` | `1.105` | Rp 1,11 per gram |
+| `average_cost × units_per_pkg` | `20.995` | **≈ Rp 21.000 per GALON** |
 
-**Bot harus selalu hitung `average_cost × units_per_pkg` untuk dapat harga per BOX/BOTTLE.**
+**Contoh — Cup Plastik (tanpa purchase_unit):**
+| Field | Nilai | Artinya |
+|---|---|---|
+| `unit` | `pcs` | unit resep = pcs |
+| `purchase_unit` | `NULL` | tidak ada konversi, beli satuan |
+| `units_per_pkg` | `1` | 1 pcs per pcs |
+| `average_cost` | `800` | Rp 800 per pcs |
 
 ---
 
@@ -51,12 +80,16 @@ Routes `GET /api/auth/*` selalu public (tidak perlu token).
 |---|---|---|
 | `id` | string (cuid) | Primary key |
 | `name` | string | Nama bahan |
-| `unit` | string | Unit **pembelian**: BOX, BOTTLE, KG, GALON, PACK, CAN, POUCH, BAG |
-| `average_cost` | float | Harga per **unit resep** (ml/gr/pcs) — hasil MAC |
-| `units_per_pkg` | float | Unit resep per unit beli (mis. 700 ml/BOTTLE) |
-| `delivery_target` | string | "CAFE" atau "WAREHOUSE" — tujuan default PO |
-| `supplier_id` | string | FK ke `suppliers` |
-| `buffer_limit` | via stocks | Lihat tabel `stocks` |
+| `type` | string | `INGREDIENT`, `SEMI_FINISHED`, `SUPPLY`, `PASTRY` |
+| `unit` | string | Unit resep: `gram`, `pcs`, `shot`, `serving` |
+| `purchase_unit` | string? | Unit beli fisik: `BOTTLE`, `KG`, `GALON`, `BAG`, `BOX`, `PACK`, `POUCH`, `CAN`, `KARUNG` — NULL jika sama dengan unit |
+| `average_cost` | float | Harga per **unit resep** (Rp/gram atau Rp/pcs) |
+| `units_per_pkg` | float | Berapa unit resep dalam 1 unit beli (konversi) |
+| `min_stock` | float | Batas minimum alert (dalam unit beli) |
+| `default_source` | string | `INTERNAL` (SEMI_FINISHED) atau `EXTERNAL` (beli dari supplier) |
+| `delivery_target` | string | `CAFE` atau `WAREHOUSE` — tujuan default PO item ini |
+| `supplier_id` | string? | FK ke `suppliers` |
+| `deleted_at` | datetime? | Soft delete — item aktif jika NULL |
 
 ### `stocks` — Stok Per Lokasi
 | Kolom | Tipe | Keterangan |
@@ -64,15 +97,15 @@ Routes `GET /api/auth/*` selalu public (tidak perlu token).
 | `id` | string | Primary key |
 | `inventory_item_id` | string | FK ke `inventory_items` |
 | `location_id` | string | FK ke `locations` |
-| `quantity` | float | Stok dalam unit **pembelian** (BOX/BOTTLE/KG) |
-| `buffer_limit` | float | Batas minimum stok (hanya CAFE yang non-zero) |
+| `quantity` | float | Stok dalam **unit beli** (`purchase_unit`). Jika `purchase_unit` NULL → dalam `unit` |
+| `buffer_limit` | float | Batas minimum stok per lokasi ini |
 
-### `locations` — Lokasi Gudang/Cafe
+### `locations` — Lokasi Gudang / Cafe
 | Kolom | Keterangan |
 |---|---|
 | `id` | Primary key |
-| `name` | "BBC Cafe" atau "BBC Warehouse" |
-| `type` | "CAFE" atau "WAREHOUSE" |
+| `name` | "BBC Cafe" atau "BBC Warehouse (Five Grams)" |
+| `type` | `CAFE` atau `WAREHOUSE` |
 
 ### `suppliers`
 | Kolom | Keterangan |
@@ -86,8 +119,8 @@ Routes `GET /api/auth/*` selalu public (tidak perlu token).
 |---|---|
 | `id` | Primary key |
 | `supplier_id` | FK supplier |
-| `location_id` | Tujuan pengiriman (CAFE atau WAREHOUSE) |
-| `status` | "PENDING" → "PARTIAL" → "RECEIVED" |
+| `location_id` | Tujuan pengiriman (`CAFE` atau `WAREHOUSE`) |
+| `status` | `PENDING` → `PARTIAL` → `RECEIVED` |
 | `total_amount` | Total nilai PO |
 | `created_at` | Tanggal PO dibuat |
 
@@ -96,15 +129,16 @@ Routes `GET /api/auth/*` selalu public (tidak perlu token).
 |---|---|
 | `purchase_order_id` | FK ke PO |
 | `inventory_item_id` | FK ke bahan baku |
-| `quantity_ordered` | Qty dalam unit **pembelian** |
-| `unit_price` | Harga per unit **pembelian** |
+| `quantity_ordered` | Qty dalam **unit beli** (`purchase_unit`) |
+| `unit_price` | Harga per **unit beli** = `average_cost × units_per_pkg` |
 | `quantity_received` | Sudah diterima |
+| `subtotal` | `quantity_ordered × unit_price` |
 
 ### `expenses` — Pengeluaran Operasional
 | Kolom | Keterangan |
 |---|---|
 | `date` | Tanggal pengeluaran |
-| `ledger_group` | "OPERATIONAL", "MARKETING", "HR", "ASSET" |
+| `ledger_group` | `OPERATIONAL`, `MARKETING`, `HR`, `ASSET` |
 | `account_name` | Nama kategori (bebas teks) |
 | `amount` | Nominal Rp |
 | `description` | Keterangan |
@@ -142,27 +176,33 @@ List semua bahan baku beserta stok semua lokasi.
 [
   {
     "id": "clxxx",
-    "name": "Matcha Heizl",
-    "unit": "KG",
-    "averageCost": 1150,
-    "unitsPerPkg": 1000,
+    "name": "Torani - Irish Cream",
+    "type": "INGREDIENT",
+    "unit": "gram",
+    "purchaseUnit": "BOTTLE",
+    "averageCost": 180.56,
+    "unitsPerPkg": 750,
+    "minStock": 2,
+    "defaultSource": "EXTERNAL",
     "deliveryTarget": "WAREHOUSE",
-    "supplier": { "id": "...", "name": "Heizl Indonesia" },
+    "supplier": { "id": "...", "name": "Supplier ABC" },
     "stocks": [
-      { "quantity": 2, "location": { "name": "BBC Cafe", "type": "CAFE" } },
-      { "quantity": 29, "location": { "name": "BBC Warehouse", "type": "WAREHOUSE" } }
+      { "quantity": 3, "bufferLimit": 2, "location": { "name": "BBC Cafe", "type": "CAFE" } },
+      { "quantity": 10, "bufferLimit": 0, "location": { "name": "BBC Warehouse", "type": "WAREHOUSE" } }
     ]
   }
 ]
 ```
 
-> **Harga per KG** = `averageCost × unitsPerPkg` = 1150 × 1000 = Rp 1.150.000/KG
+> - `stocks[].quantity` = stok dalam **BOTTLE** (purchase_unit)
+> - Harga per BOTTLE = `averageCost × unitsPerPkg` = 180.56 × 750 = **Rp 135.420**
+> - Resep memakai satuan gram: "15 gram Torani" = deduct 15/750 = 0.02 BOTTLE dari stok
 
 #### `GET /api/inventory/low-stock`
 List bahan yang stok cafe-nya di bawah `bufferLimit`.
 
-#### `GET /api/inventory/last-po-cost`
-Harga terakhir PO per item — berguna untuk estimasi harga terbaru.
+#### `GET /api/inventory/last-po-cost?itemId=<id>`
+Harga unit price dari PO terakhir item tersebut (dalam unit beli).
 
 ---
 
@@ -183,16 +223,16 @@ Buat PO baru.
     {
       "inventoryItemId": "clzzz",
       "quantity": 5,
-      "unitPrice": 144900
+      "unitPrice": 135420
     }
   ]
 }
 ```
-> `quantity` = jumlah unit beli (BOX/BOTTLE/KG)
-> `unitPrice` = harga per unit beli (= `averageCost × unitsPerPkg`)
+> - `quantity` = jumlah **unit beli** (5 BOTTLE)
+> - `unitPrice` = harga per **unit beli** = `averageCost × unitsPerPkg`
 
 #### `POST /api/purchase-orders/:id/receive`
-Terima barang dari PO. **Ini yang update `averageCost` (MAC) otomatis.**
+Terima barang dari PO. **Ini yang trigger update `averageCost` (Moving Average Cost) otomatis.**
 
 **Body:**
 ```json
@@ -203,6 +243,7 @@ Terima barang dari PO. **Ini yang update `averageCost` (MAC) otomatis.**
   ]
 }
 ```
+> `quantityReceived` = dalam unit beli. Sistem otomatis konversi ke gram untuk update `average_cost`.
 
 #### `GET /api/purchase-orders/:id`
 Detail satu PO.
@@ -230,7 +271,6 @@ Catat pengeluaran baru. Auto-create COA jika belum ada.
   "description": "Tagihan listrik April"
 }
 ```
-
 > `ledgerGroup` harus salah satu: `"OPERATIONAL"`, `"MARKETING"`, `"HR"`, `"ASSET"`
 
 ---
@@ -238,15 +278,14 @@ Catat pengeluaran baru. Auto-create COA jika belum ada.
 ### Suppliers
 
 #### `GET /api/suppliers`
-List semua supplier.
-
-**Response:**
 ```json
 [{ "id": "clxxx", "name": "Heizl Indonesia", "contact": "08xxx" }]
 ```
 
 #### `POST /api/suppliers`
-Tambah supplier baru.
+```json
+{ "name": "Nama Supplier", "contact": "08xxx" }
+```
 
 ---
 
@@ -256,7 +295,7 @@ Tambah supplier baru.
 ```json
 [
   { "id": "clxxx", "name": "BBC Cafe", "type": "CAFE" },
-  { "id": "clyyy", "name": "BBC Warehouse", "type": "WAREHOUSE" }
+  { "id": "clyyy", "name": "BBC Warehouse (Five Grams)", "type": "WAREHOUSE" }
 ]
 ```
 
@@ -269,12 +308,13 @@ Tambah supplier baru.
 ```json
 {
   "fromLocationId": "warehouse-id",
-  "toLocationId":   "cafe-id",
+  "toLocationId": "cafe-id",
   "items": [
     { "inventoryItemId": "clxxx", "quantity": 5 }
   ]
 }
 ```
+> `quantity` = dalam unit beli (`purchase_unit`). Contoh: `5` BOTTLE, bukan 5000 gram.
 
 **Response (201):**
 ```json
@@ -290,18 +330,9 @@ Tambah supplier baru.
 ```
 
 **Behavior jika stok gudang tidak mencukupi:**
-- Item yang stoknya ada (partial atau full): tetap ditransfer sesuai ketersediaan, `TRANSFER_OUT` dicatat di `stock_ledger`.
-- Item yang kurang: masuk ke `shortfalls[]`. **PO PENDING otomatis dibuat per supplier** untuk kekurangannya.
-- WA notifikasi langsung dikirim ke grup: `"⚠️ STOK GUDANG TIDAK MENCUKUPI"` dengan daftar item kurang + daftar PO yang dibuat.
-- Transfer tetap berhasil (tidak throw error). Owner perlu approve PO di halaman Purchase Orders.
-
-**WA notification (low stock after opname):**
-Setelah opname POST, jika ada item di bawah `minStock`, dikirim pesan ke grup:
-```
-🔴 STOK MENIPIS — <Nama Lokasi>
-• Nama Item — sisa X UNIT (min Y UNIT)
-_Segera lakukan Stock Transfer atau buat PO._
-```
+- Item yang stoknya ada (full/partial): tetap ditransfer, `TRANSFER_OUT` dicatat di `stock_ledger`.
+- Item kurang: masuk `shortfalls[]` — **PO PENDING otomatis dibuat per supplier.**
+- Transfer tetap berhasil (tidak throw error). Owner perlu approve PO di Purchase Orders.
 
 ---
 
@@ -311,8 +342,6 @@ _Segera lakukan Stock Transfer atau buat PO._
 List absensi periode tertentu, include `employee`.
 
 #### `POST /api/attendance`
-Catat clock-in/out karyawan.
-
 **Body:**
 ```json
 {
@@ -332,17 +361,15 @@ Catat clock-in/out karyawan.
 | Kolom | Tipe | Keterangan |
 |---|---|---|
 | `employee_id` | string | FK ke employees |
-| `type` | string | "CLOCK_IN" atau "CLOCK_OUT" |
-| `shift_type` | string? | Nama shift: "Pagi Weekday", "Middle", "Sore Weekday", "Sore PT", "Long Shift", dsb |
+| `type` | string | `CLOCK_IN` atau `CLOCK_OUT` |
+| `shift_type` | string? | Nama shift |
 | `timestamp` | datetime | Waktu clock in/out (default now) |
 | `is_late` | bool | true jika lateMinutes > 0 |
-| `late_minutes` | int | Menit telat setelah toleransi (10 menit) |
+| `late_minutes` | int | Menit telat setelah toleransi 10 menit |
 | `late_penalty` | float | Denda: ≥10min→10k, ≥30min→30k, ≥60min→50k |
 | `latitude` / `longitude` | float? | GPS selfie |
 | `photo_url` | text? | URL foto selfie |
 | `is_out_of_range` | bool | GPS di luar radius cafe |
-
-**Toleransi keterlambatan:** 10 menit. Jika rawLate ≤ 10 → tidak dihitung telat. Denda berdasarkan `lateMinutes` (setelah dikurangi toleransi).
 
 **Tipe Shift & Jam:**
 | Shift | Posisi | Hari | Jam |
@@ -351,15 +378,15 @@ Catat clock-in/out karyawan.
 | Pagi Weekend | FULLTIME | Minggu | 06:30–14:45 |
 | Sore Weekday | FULLTIME | Senin–Sabtu | 16:30–00:30 |
 | Sore Weekend | FULLTIME | Minggu | 14:30–22:30 |
-| Long Shift Weekday | FULLTIME | Senin–Sabtu | 08:30–00:30 (16 jam) |
-| Long Shift Weekend | FULLTIME | Minggu | 06:30–22:30 (16 jam) |
-| Overtime | FULLTIME/HEADBAR | Minggu saja | 14:30–01:00 (~10.5 jam) |
+| Long Shift Weekday | FULLTIME | Senin–Sabtu | 08:30–00:30 |
+| Long Shift Weekend | FULLTIME | Minggu | 06:30–22:30 |
+| Overtime | FULLTIME/HEADBAR | Minggu saja | 14:30–01:00 |
 | Middle | PARTTIME | Semua | 10:30–18:30 |
 | Pagi (PT) | PARTTIME | Semua | 09:30–17:30 |
 | Sore (PT) | PARTTIME | Semua | 16:30–00:30 |
 | Malam | PARTTIME | Semua | 17:00–01:00 |
 
-**Overtime restrictions:** Hanya tampil di dropdown absensi jika hari = Minggu dan employee.position ≠ PARTTIME.
+> Overtime hanya muncul di dropdown jika hari = Minggu dan `employee.position ≠ PARTTIME`.
 
 ---
 
@@ -379,35 +406,69 @@ Laporan penjualan.
 
 ---
 
-## 5. Cara Pakai di Bot WA
+## 5. WA Notifications
+
+### Transfer — Stok Gudang Kurang
+Trigger: `POST /api/inventory/transfers` dengan item kekurangan.
+```
+⚠️ STOK GUDANG TIDAK MENCUKUPI
+
+Kekurangan:
+1. Sedotan Kecil — kurang 2 PCS
+2. Monin Hazelnut — kurang 1 BOTTLE
+
+PO Otomatis Dibuat:
+📦 Supplier ABC → Sedotan Kecil, Monin Hazelnut
+```
+
+### Opname — Stok Menipis
+Trigger: `POST /api/inventory/opname` jika ada item di bawah `minStock`.
+```
+🔴 STOK MENIPIS — BBC Cafe
+
+• Monin Hazelnut — sisa 0.5 BOTTLE (min 2 BOTTLE)
+• Air Cleo — sisa 0.3 GALON (min 1 GALON)
+
+_Segera lakukan Stock Transfer atau buat PO._
+```
+
+---
+
+## 6. Cara Pakai di Bot WA
 
 ```javascript
-const BASE = "https://pos.bigbrewcoffee.id";
+const BASE  = "https://pos.bigbrewcoffee.id";
 const TOKEN = process.env.WA_SERVICE_TOKEN;
-
 const headers = {
   "Content-Type": "application/json",
   "Authorization": `Bearer ${TOKEN}`
 };
 
 // Ambil semua bahan baku
-const res = await fetch(`${BASE}/api/inventory`, { headers });
-const items = await res.json();
+const items = await fetch(`${BASE}/api/inventory`, { headers }).then(r => r.json());
 
-// Hitung harga per BOX/BOTTLE/KG:
-const hargaPerUnit = item.averageCost * item.unitsPerPkg;
+// Harga per unit beli (BOTTLE/KG/GALON):
+const hargaPerUnitBeli = item.averageCost * item.unitsPerPkg;
 
-// Buat PO
+// Stok fisik — sudah dalam unit beli:
+const stokCafe = item.stocks.find(s => s.location.type === "CAFE")?.quantity ?? 0;
+// contoh: stokCafe = 3 → artinya 3 BOTTLE
+
+// Buat PO — quantity dalam unit beli, unitPrice = harga per unit beli:
 await fetch(`${BASE}/api/purchase-orders`, {
   method: "POST",
   headers,
-  body: JSON.stringify({ supplierId, locationId, items: [...] })
+  body: JSON.stringify({
+    supplierId,
+    locationId,
+    items: [{ inventoryItemId, quantity: 5, unitPrice: hargaPerUnitBeli }]
+  })
 });
 ```
 
 ---
 
-## 6. Error Handling
+## 7. Error Handling
 
 Semua endpoint return JSON:
 ```json
@@ -419,11 +480,14 @@ Jika 401/307 redirect ke `/api/auth/signin` → token WA salah atau tidak ada.
 
 ---
 
-## 7. Field yang Sering Salah
+## 8. Field yang Sering Salah
 
 | ❌ Salah | ✅ Benar |
 |---|---|
-| Pakai `averageCost` sebagai harga/unit beli | `averageCost × unitsPerPkg` |
-| Pakai `quantity` dari stocks langsung sebagai gr/ml | `quantity` sudah dalam unit beli (BOX/KG) |
+| `unit` = unit pembelian (BOTTLE, KG) | `unit` = unit **resep** (`gram`, `pcs`) — beli pakai `purchaseUnit` |
+| `averageCost` = harga per botol/kg | `averageCost` = harga per **gram** (atau per pcs) |
+| Harga per unit beli = `averageCost` | Harga per unit beli = **`averageCost × unitsPerPkg`** |
+| `stocks.quantity` = jumlah gram | `stocks.quantity` = jumlah **unit beli** (BOTTLE, GALON, KG, dst) |
+| PO `unitPrice` diisi harga/gram | PO `unitPrice` = harga per **unit beli** |
 | POST expense tanpa `ledgerGroup` | Wajib isi `ledgerGroup` |
-| PO `unitPrice` diisi harga/ml | Isi harga per **unit beli** |
+| Transfer `quantity` dalam gram | Transfer `quantity` dalam **unit beli** |
