@@ -148,7 +148,7 @@ export default function InventoryPage() {
                                     <th className="px-4 py-4 text-right">Buffer</th>
                                     <th className="px-4 py-4 text-right">Stock Cafe</th>
                                     <th className="px-4 py-4 text-right">Stock Gudang</th>
-                                    <th className="px-4 py-4 text-right">Avg Cost</th>
+                                    <th className="px-4 py-4 text-right">Harga /Unit Beli</th>
                                     <th className="px-4 py-4 text-center text-gray-400">Actions</th>
                                 </tr>
                             </thead>
@@ -201,7 +201,7 @@ export default function InventoryPage() {
                                                     ) : <span className="text-gray-300">—</span>}
                                                 </td>
                                                 <td className="px-4 py-4 text-right font-semibold text-gray-800">
-                                                    Rp {item.averageCost.toLocaleString("id-ID")}
+                                                    Rp {Math.round(item.averageCost * unitsPerPkg).toLocaleString("id-ID")}
                                                     <span className="text-xs font-normal text-gray-400 ml-0.5">/{item.unit}</span>
                                                 </td>
                                                 <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
