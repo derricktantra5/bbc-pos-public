@@ -11,7 +11,7 @@ import { useAlert } from "@/components/ui/AlertContext";
 const CATEGORIES: { label: string; names: string[] }[] = [
   {
     label: "IMPORTANT",
-    names: ["Jungle Juice - Jeruk", "Brookfarm Fresh Milk", "Air Cleo"],
+    names: ["Jungle Juice - Jeruk", "Brookfarm Fresh Milk", "Rich Milk", "Air Cleo"],
   },
   {
     label: "COFFEE BEANS",
