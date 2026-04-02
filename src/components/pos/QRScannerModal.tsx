@@ -71,12 +71,16 @@ export default function QRScannerModal({ isOpen, onClose, onApplyMember }: Props
             try {
                 // Format dari bigbrewcoffee.id/member app: "BUY:{phone}" atau "REDEEM:{phone}"
                 if (raw.startsWith("BUY:") || raw.startsWith("REDEEM:")) {
-                    const phone = raw.split(":")[1]?.trim() ?? "";
+                    const rawPhone = raw.split(":")[1]?.trim() ?? "";
+                    // Normalize: 08xxx → 628xxx (DB stores in 62 format)
+                    const phone = rawPhone.startsWith("0") ? "62" + rawPhone.slice(1) : rawPhone;
                     const res = await fetch(`/api/members/search?phone=${encodeURIComponent(phone)}`);
                     if (res.ok) {
-                        const results = await res.json();
-                        if (Array.isArray(results) && results.length > 0) {
-                            onApplyMember(results[0]);
+                        const result = await res.json();
+                        // API always returns array now, but handle both for safety
+                        const members = Array.isArray(result) ? result : (result?.id ? [result] : []);
+                        if (members.length > 0) {
+                            onApplyMember(members[0]);
                             if (raw.startsWith("REDEEM:")) {
                                 setStatusMsg("Member wants to redeem a reward!");
                                 // Beri sedikit waktu agar pesan terbaca sebelum modal ditutup

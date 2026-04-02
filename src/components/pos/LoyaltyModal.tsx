@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { X, Search, UserCheck, QrCode, History } from "lucide-react";
 import dynamic from "next/dynamic";
 
@@ -49,6 +49,37 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
     const [historyMember, setHistoryMember] = useState<Member | null>(null);
     const [history, setHistory] = useState<TxHistoryItem[]>([]);
     const [historyLoading, setHistoryLoading] = useState(false);
+    const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Live search: fires on open, tab switch, or phone input change (debounced 300ms)
+    useEffect(() => {
+        if (!isOpen || activeTab !== "phone") return;
+        const delay = phone.length > 0 ? 300 : 0;
+        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = setTimeout(async () => {
+            setIsLoading(true);
+            try {
+                const res = await fetch(`/api/members/search?q=${encodeURIComponent(phone)}`);
+                const data = res.ok ? await res.json() : [];
+                setSearchResults(Array.isArray(data) ? data : []);
+                setError("");
+            } catch {
+                setError("Network error. Please try again.");
+            } finally {
+                setIsLoading(false);
+            }
+        }, delay);
+        return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current); };
+    }, [isOpen, activeTab, phone]);
+
+    // Reset state when modal closes
+    useEffect(() => {
+        if (!isOpen) {
+            setPhone("");
+            setSearchResults([]);
+            setError("");
+        }
+    }, [isOpen]);
 
     if (!isOpen) return null;
 
@@ -80,38 +111,9 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
         }
     };
 
-    const handleSearch = async (e: React.FormEvent) => {
+    const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!phone) return;
-
-        setIsLoading(true);
-        setError("");
-        setSearchResults([]);
-
-        try {
-            const res = await fetch(`/api/members/search?q=${encodeURIComponent(phone)}`);
-            if (res.ok) {
-                const data = await res.json();
-                const members: Member[] = Array.isArray(data) ? data : [data];
-
-                if (members.length === 1) {
-                    const member = members[0];
-                    const rewards = await fetchRewards(member.phone);
-                    onApplyMember({ ...member, availableRewards: rewards });
-                    onClose();
-                } else {
-                    setSearchResults(members);
-                }
-            } else if (res.status === 404) {
-                setError("Member not found. Please register them in the Backoffice.");
-            } else {
-                setError("An error occurred during search.");
-            }
-        } catch {
-            setError("Network error. Please try again.");
-        } finally {
-            setIsLoading(false);
-        }
+        // Live search already handles this via useEffect; just prevent default
     };
 
     const handleSelectMember = async (member: Member) => {
@@ -186,80 +188,71 @@ export default function LoyaltyModal({ isOpen, onClose, onApplyMember }: Props) 
                     {/* Tab Content */}
                     <div className="overflow-y-auto flex-1">
                         {activeTab === "phone" && (
-                            <div className="p-6">
-                                <p className="text-gray-600 mb-4 font-medium text-sm">
-                                    Search by phone number or name to link this transaction and check for possible rewards.
-                                </p>
-                                <form onSubmit={handleSearch} className="space-y-4">
-                                    <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Phone or Name</label>
-                                        <div className="relative">
-                                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                <Search className="h-5 w-5 text-gray-400" />
-                                            </div>
-                                            <input
-                                                type="text"
-                                                required
-                                                placeholder="081234... or member name"
-                                                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:border-bbc-primary outline-none transition-all font-medium"
-                                                value={phone}
-                                                onChange={(e) => setPhone(e.target.value)}
-                                                autoFocus
-                                            />
+                            <div className="p-4">
+                                <form onSubmit={handleSearch}>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                            {isLoading
+                                                ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-bbc-primary" />
+                                                : <Search className="h-4 w-4 text-gray-400" />
+                                            }
                                         </div>
+                                        <input
+                                            type="text"
+                                            placeholder="Ketik nomor HP atau nama..."
+                                            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-bbc-primary focus:border-bbc-primary outline-none transition-all font-medium text-sm"
+                                            value={phone}
+                                            onChange={(e) => setPhone(e.target.value)}
+                                            autoFocus
+                                        />
                                     </div>
-
-                                    {error && (
-                                        <div className="p-3 bg-red-50 text-red-600 text-sm font-medium rounded-lg border border-red-100">
-                                            {error}
-                                        </div>
-                                    )}
-
-                                    <button
-                                        type="submit"
-                                        disabled={isLoading || !phone}
-                                        className="w-full py-3 bg-bbc-primary text-white rounded-lg font-bold shadow-md hover:bg-bbc-primary/90 flex justify-center items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        {isLoading ? (
-                                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                                        ) : (
-                                            "Search Member"
-                                        )}
-                                    </button>
                                 </form>
 
-                                {searchResults.length > 1 && (
-                                    <div className="mt-4 space-y-2">
-                                        <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">
-                                            {searchResults.length} members found — tap to select
-                                        </p>
-                                        <div className="max-h-48 overflow-y-auto space-y-2">
-                                            {searchResults.map(m => (
-                                                <div key={m.id} className="flex items-center gap-2">
-                                                    <button
-                                                        onClick={() => handleSelectMember(m)}
-                                                        className="flex-1 text-left p-3 rounded-lg border border-gray-200 hover:border-bbc-primary hover:bg-bbc-primary/5 transition-all flex items-center gap-3"
-                                                    >
-                                                        <div className="w-9 h-9 rounded-full bg-bbc-primary/10 flex items-center justify-center text-bbc-primary shrink-0">
-                                                            <UserCheck className="w-4 h-4" />
-                                                        </div>
-                                                        <div className="min-w-0 flex-1">
-                                                            <p className="font-bold text-gray-900 text-sm truncate">{m.name}</p>
-                                                            <p className="text-xs text-gray-500">{m.phone} · {m.cupCount} cups</p>
-                                                        </div>
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleViewHistory(m)}
-                                                        title="View purchase history"
-                                                        className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
-                                                    >
-                                                        <History className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-                                            ))}
-                                        </div>
+                                {error && (
+                                    <div className="mt-2 p-3 bg-red-50 text-red-600 text-sm font-medium rounded-lg border border-red-100">
+                                        {error}
                                     </div>
                                 )}
+
+                                <div className="mt-3">
+                                    {searchResults.length > 0 ? (
+                                        <>
+                                            <p className="text-xs text-gray-400 font-semibold uppercase tracking-wide mb-2">
+                                                {phone.length === 0 ? "Top members by stamps" : `${searchResults.length} ditemukan`} — ketuk untuk pilih
+                                            </p>
+                                            <div className="max-h-64 overflow-y-auto space-y-1.5">
+                                                {searchResults.map(m => (
+                                                    <div key={m.id} className="flex items-center gap-2">
+                                                        <button
+                                                            onClick={() => handleSelectMember(m)}
+                                                            className="flex-1 text-left p-3 rounded-lg border border-gray-200 hover:border-bbc-primary hover:bg-bbc-primary/5 transition-all flex items-center gap-3"
+                                                        >
+                                                            <div className="w-8 h-8 rounded-full bg-bbc-primary/10 flex items-center justify-center text-bbc-primary shrink-0 text-xs font-bold">
+                                                                {m.cupCount}
+                                                            </div>
+                                                            <div className="min-w-0 flex-1">
+                                                                <p className="font-bold text-gray-900 text-sm truncate">{m.name}</p>
+                                                                <p className="text-xs text-gray-500">{m.phone}</p>
+                                                            </div>
+                                                            <span className="text-xs text-gray-400 shrink-0">{m.cupCount} cups ☕</span>
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleViewHistory(m)}
+                                                            title="Lihat riwayat pembelian"
+                                                            className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
+                                                        >
+                                                            <History className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
+                                    ) : !isLoading && phone.length > 0 ? (
+                                        <p className="text-center text-gray-400 py-6 text-sm">
+                                            Member tidak ditemukan.
+                                        </p>
+                                    ) : null}
+                                </div>
                             </div>
                         )}
 
