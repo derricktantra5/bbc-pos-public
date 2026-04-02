@@ -50,7 +50,8 @@ const navGroups = [
             { label: "Employees Master", href: "/employees", icon: Users },
             { label: "Attendance Logs", href: "/employees/attendance", icon: ClipboardCheck },
             { label: "Shift Logs", href: "/employees/shifts", icon: CalendarDays },
-            { label: "Shift Types", href: "/employees/shift-types", icon: Clock },
+            { label: "Jadwal Shift", href: "/employees/schedule", icon: CalendarDays },
+            { label: "Shift Templates", href: "/employees/shift-types", icon: Clock },
             { label: "Cash Advances", href: "/employees/kasbon", icon: CreditCard },
             { label: "Payroll", href: "/employees/payroll", icon: FileText },
         ]

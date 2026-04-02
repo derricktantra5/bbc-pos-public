@@ -431,20 +431,24 @@ model User {
 }
 
 model Employee {
-  id         String @id @default(uuid())
-  name       String
-  role       String @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
-  baseSalary Float  @map("base_salary")
-  pin        String @default("1234")
-  position   String @default("FULLTIME") // "HEADBAR" | "FULLTIME" | "PARTTIME"
-  wageType   String @default("PER_MONTH") @map("wage_type") // "PER_MONTH" | "PER_SHIFT"
-  shiftRate  Float  @default(0) @map("shift_rate") // rate per shift (used when wageType = PER_SHIFT)
-  tunjangan  Float  @default(0) // monthly fixed allowance added on top of base/shift salary
+  id          String  @id @default(uuid())
+  name        String
+  role        String  @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
+  baseSalary  Float   @map("base_salary")
+  pin         String  @default("1234")
+  position    String  @default("FULLTIME") // "HEADBAR" | "FULLTIME" | "PARTTIME"
+  wageType    String  @default("PER_MONTH") @map("wage_type") // "PER_MONTH" | "PER_SHIFT"
+  shiftRate   Float   @default(0) @map("shift_rate") // rate per shift (used when wageType = PER_SHIFT)
+  tunjangan   Float   @default(0) // monthly fixed allowance added on top of base/shift salary
+  defaultDays String? @map("default_days") // JSON: ["MON","TUE","WED","THU"]
 
-  attendances  Attendance[]
-  cashAdvances CashAdvance[]
-  payrolls     Payroll[]
-  users        User[]
+  attendances     Attendance[]
+  cashAdvances    CashAdvance[]
+  payrolls        Payroll[]
+  users           User[]
+  allowance       EmployeeAllowance?
+  scheduledShifts ScheduledShift[]
+  coverShifts     ScheduledShift[]   @relation("CoverRelation")
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -454,18 +458,24 @@ model Employee {
 }
 
 model Attendance {
-  id           String   @id @default(uuid())
-  employeeId   String   @map("employee_id")
-  type         String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
-  shiftType    String?  @map("shift_type")   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
-  timestamp    DateTime @default(now())
-  photoUrl     String?  @map("photo_url") @db.Text
-  latitude     Float?
-  longitude    Float?
-  isLate       Boolean  @default(false) @map("is_late")
-  isOutOfRange Boolean  @default(false) @map("is_out_of_range")
+  id               String   @id @default(uuid())
+  employeeId       String   @map("employee_id")
+  type             String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
+  shiftType        String?  @map("shift_type")   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
+  timestamp        DateTime @default(now())
+  photoUrl         String?  @map("photo_url") @db.Text
+  latitude         Float?
+  longitude        Float?
+  isLate           Boolean  @default(false) @map("is_late")
+  isOutOfRange     Boolean  @default(false) @map("is_out_of_range")
+  shiftTemplateId  String?  @map("shift_template_id")
+  scheduledShiftId String?  @map("scheduled_shift_id")
+  lateMinutes      Int      @default(0) @map("late_minutes")
+  latePenalty      Float    @default(0) @map("late_penalty")
 
-  employee Employee @relation(fields: [employeeId], references: [id])
+  employee       Employee        @relation(fields: [employeeId], references: [id])
+  shiftTemplate  ShiftTemplate?  @relation(fields: [shiftTemplateId], references: [id])
+  scheduledShift ScheduledShift? @relation(fields: [scheduledShiftId], references: [id])
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -618,6 +628,11 @@ model Payroll {
   totalCashAdvanceDeduction Float    @default(0) @map("total_cash_advance_deduction")
   netSalary                 Float    @map("net_salary")
   date                      DateTime @default(now())
+  shiftEarnings             Float    @default(0) @map("shift_earnings")
+  mealAllowance             Float    @default(0) @map("meal_allowance")
+  transportAllowance        Float    @default(0) @map("transport_allowance")
+  revenueBonusAmount        Float    @default(0) @map("revenue_bonus_amount")
+  punctualityBonusAmount    Float    @default(0) @map("punctuality_bonus_amount")
 
   createdAt    DateTime       @default(now()) @map("created_at")
   JournalEntry JournalEntry[]
@@ -687,6 +702,70 @@ model ShiftType {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("shift_types")
+}
+
+model ShiftTemplate {
+  id                   String   @id @default(uuid())
+  name                 String   // "Pagi Weekday", "Sore Weekend", "Middle", "Malam"
+  positionType         String   @default("ALL") @map("position_type") // "FULLTIME" | "PARTTIME" | "ALL"
+  dayType              String   @default("ALL") @map("day_type") // "WEEKDAY" | "WEEKEND" | "ALL"
+  startTime            String   @map("start_time") // "08:30"
+  endTime              String   @map("end_time") // "16:45"
+  isLongShift          Boolean  @default(false) @map("is_long_shift")
+  lateToleranceMinutes Int      @default(0) @map("late_tolerance_minutes")
+  isActive             Boolean  @default(true) @map("is_active")
+  attendances          Attendance[]
+  scheduledShifts      ScheduledShift[]
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("shift_templates")
+}
+
+model ScheduledShift {
+  id              String   @id @default(uuid())
+  employeeId      String   @map("employee_id")
+  shiftTemplateId String   @map("shift_template_id")
+  scheduledDate   DateTime @map("scheduled_date")
+  status          String   @default("SCHEDULED") // "SCHEDULED"|"COVERED"|"ABSENT"|"CANCELLED"
+  coveredById     String?  @map("covered_by_id")
+
+  employee      Employee      @relation(fields: [employeeId], references: [id])
+  shiftTemplate ShiftTemplate @relation(fields: [shiftTemplateId], references: [id])
+  coveredBy     Employee?     @relation("CoverRelation", fields: [coveredById], references: [id])
+  attendances   Attendance[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("scheduled_shifts")
+}
+
+model EmployeeAllowance {
+  id               String   @id @default(uuid())
+  employeeId       String   @unique @map("employee_id")
+  employee         Employee @relation(fields: [employeeId], references: [id])
+  mealPerShift     Float    @default(25000) @map("meal_per_shift")
+  mealLongShiftX2  Boolean  @default(true) @map("meal_long_shift_x2")
+  transportMonthly Float    @default(0) @map("transport_monthly")
+  revenueBonus     Boolean  @default(false) @map("revenue_bonus")
+  revenueBonusRate Float    @default(0) @map("revenue_bonus_rate")
+  punctualityBonus Float    @default(0) @map("punctuality_bonus")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("employee_allowances")
+}
+
+model LatePenaltyRule {
+  id            String   @id @default(uuid())
+  minMinutes    Int      @map("min_minutes")
+  maxMinutes    Int?     @map("max_minutes") // null = unlimited
+  penaltyAmount Float    @map("penalty_amount")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("late_penalty_rules")
 }
 
 model Promo {

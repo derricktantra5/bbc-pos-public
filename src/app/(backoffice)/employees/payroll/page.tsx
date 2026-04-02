@@ -124,7 +124,6 @@ export default function PayrollPage() {
         const win = window.open("", "_blank");
         if (!win) return;
 
-        const wageLabel = pr.employee?.wageType === "PER_SHIFT" ? "Gaji Shift + Tunjangan" : "Gaji Pokok + Tunjangan";
         const html = `
             <html>
             <head>
@@ -147,11 +146,15 @@ export default function PayrollPage() {
                     <div class="subtitle">Periode: ${format(new Date(pr.periodStart), "dd MMM yyyy")} - ${format(new Date(pr.periodEnd), "dd MMM yyyy")}</div>
                 </div>
                 <div class="row"><span class="label">Nama Karyawan:</span> <span class="val">${pr.employee?.name}</span></div>
-                <div class="row"><span class="label">Posisi/Jabatan:</span> <span class="val">${pr.employee?.role || '-'}</span></div>
+                <div class="row"><span class="label">Posisi/Jabatan:</span> <span class="val">${pr.employee?.position || pr.employee?.role || '-'}</span></div>
                 <div class="row"><span class="label">Tipe Gaji:</span> <span class="val">${pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Per Bulan"}</span></div>
                 <div class="divider"></div>
                 <strong>Penerimaan:</strong>
-                <div class="row" style="margin-top:10px;"><span class="label">${wageLabel}:</span> <span class="val">Rp ${(pr.baseSalary || 0).toLocaleString("id-ID")}</span></div>
+                <div class="row" style="margin-top:10px;"><span class="label">Gaji Shift:</span> <span class="val">Rp ${(pr.shiftEarnings || pr.baseSalary || 0).toLocaleString("id-ID")}</span></div>
+                ${(pr.mealAllowance || 0) > 0 ? `<div class="row"><span class="label">Uang Makan:</span> <span class="val">Rp ${(pr.mealAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                ${(pr.transportAllowance || 0) > 0 ? `<div class="row"><span class="label">Tunjangan Transport:</span> <span class="val">Rp ${(pr.transportAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                ${(pr.revenueBonusAmount || 0) > 0 ? `<div class="row"><span class="label">Bonus Omset:</span> <span class="val" style="color:green">Rp ${(pr.revenueBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                ${(pr.punctualityBonusAmount || 0) > 0 ? `<div class="row"><span class="label">Bonus Kerajinan:</span> <span class="val" style="color:green">Rp ${(pr.punctualityBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
                 <div class="divider"></div>
                 <strong>Potongan:</strong>
                 <div class="row" style="margin-top:10px;"><span class="label">Denda Keterlambatan:</span> <span class="val" style="color:red">- Rp ${(pr.totalLateDeduction || 0).toLocaleString("id-ID")}</span></div>
@@ -234,37 +237,56 @@ export default function PayrollPage() {
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-gray-50 border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                <th className="px-6 py-4">Tanggal Gen.</th>
-                                <th className="px-6 py-4">Karyawan</th>
-                                <th className="px-6 py-4">Tipe Gaji</th>
-                                <th className="px-6 py-4 text-right">Penghasilan</th>
-                                <th className="px-6 py-4 text-right">Potongan</th>
-                                <th className="px-6 py-4 text-right">Gaji Bersih</th>
-                                <th className="px-6 py-4 text-center">Aksi</th>
+                                <th className="px-4 py-4 whitespace-nowrap">Tanggal</th>
+                                <th className="px-4 py-4">Karyawan</th>
+                                <th className="px-4 py-4 text-right whitespace-nowrap">Gaji Shift</th>
+                                <th className="px-4 py-4 text-right whitespace-nowrap">Makan</th>
+                                <th className="px-4 py-4 text-right whitespace-nowrap">Transport</th>
+                                <th className="px-4 py-4 text-right whitespace-nowrap">Bonus Omset</th>
+                                <th className="px-4 py-4 text-right whitespace-nowrap">Bonus Kerajinan</th>
+                                <th className="px-4 py-4 text-right text-red-600 whitespace-nowrap">Pot. Telat</th>
+                                <th className="px-4 py-4 text-right text-orange-600 whitespace-nowrap">Kasbon</th>
+                                <th className="px-4 py-4 text-right text-bbc-primary whitespace-nowrap">Nett</th>
+                                <th className="px-4 py-4 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 bg-white">
                             {filteredData.map((pr) => (
                                 <tr key={pr.id} className="hover:bg-gray-50 transition-colors group">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
+                                    <td className="px-4 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
                                         {format(new Date(pr.date || pr.createdAt), "dd MMM yyyy")}
+                                        <div className="text-xs text-gray-400 font-normal">{pr.employee?.name}</div>
                                     </td>
-                                    <td className="px-6 py-4 font-bold text-gray-900">{pr.employee?.name}</td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-4">
                                         <span className={`text-xs font-bold px-2 py-1 rounded-full ${pr.employee?.wageType === "PER_SHIFT" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"}`}>
                                             {pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Per Bulan"}
                                         </span>
                                     </td>
-                                    <td className="px-6 py-4 text-right text-sm font-semibold text-gray-700 whitespace-nowrap">
-                                        Rp {(pr.baseSalary || 0).toLocaleString("id-ID")}
+                                    <td className="px-4 py-4 text-right text-sm font-semibold text-gray-700 whitespace-nowrap">
+                                        Rp {(pr.shiftEarnings || 0).toLocaleString("id-ID")}
                                     </td>
-                                    <td className="px-6 py-4 text-right text-sm font-semibold text-red-500 whitespace-nowrap">
-                                        - Rp {((pr.totalLateDeduction || 0) + (pr.totalCashAdvanceDeduction || 0)).toLocaleString("id-ID")}
+                                    <td className="px-4 py-4 text-right text-sm text-gray-600 whitespace-nowrap">
+                                        Rp {(pr.mealAllowance || 0).toLocaleString("id-ID")}
                                     </td>
-                                    <td className="px-6 py-4 text-right font-bold text-bbc-primary whitespace-nowrap">
+                                    <td className="px-4 py-4 text-right text-sm text-gray-600 whitespace-nowrap">
+                                        Rp {(pr.transportAllowance || 0).toLocaleString("id-ID")}
+                                    </td>
+                                    <td className="px-4 py-4 text-right text-sm text-green-700 whitespace-nowrap">
+                                        Rp {(pr.revenueBonusAmount || 0).toLocaleString("id-ID")}
+                                    </td>
+                                    <td className="px-4 py-4 text-right text-sm text-green-700 whitespace-nowrap">
+                                        Rp {(pr.punctualityBonusAmount || 0).toLocaleString("id-ID")}
+                                    </td>
+                                    <td className="px-4 py-4 text-right text-sm font-semibold text-red-500 whitespace-nowrap">
+                                        - Rp {(pr.totalLateDeduction || 0).toLocaleString("id-ID")}
+                                    </td>
+                                    <td className="px-4 py-4 text-right text-sm text-orange-600 whitespace-nowrap">
+                                        - Rp {(pr.totalCashAdvanceDeduction || 0).toLocaleString("id-ID")}
+                                    </td>
+                                    <td className="px-4 py-4 text-right font-bold text-bbc-primary whitespace-nowrap">
                                         Rp {(pr.netSalary || 0).toLocaleString("id-ID")}
                                     </td>
-                                    <td className="px-6 py-4">
+                                    <td className="px-4 py-4">
                                         <div className="flex items-center justify-center gap-2">
                                             <button onClick={() => handlePrint(pr)} title="Cetak Slip" className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
                                                 <Printer className="w-4 h-4" /> Slip

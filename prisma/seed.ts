@@ -16,22 +16,19 @@ async function main() {
     // await prisma.employee.deleteMany();
     // await prisma.location.deleteMany();
 
-    // 1. Create Locations (Cafe & Warehouse)
-    let gudangUtama = await prisma.location.findFirst({ where: { name: "Gudang Utama BBS" } });
+    // 1. Use real locations (Five Grams = WAREHOUSE, The Loop BSD = CAFE)
+    let gudangUtama = await prisma.location.findFirst({ where: { type: "WAREHOUSE" } });
     if (!gudangUtama) {
         gudangUtama = await prisma.location.create({
-            data: {
-                name: "Gudang Utama BBS",
-                type: "WAREHOUSE",
-            },
+            data: { name: "Five Grams", type: "WAREHOUSE" },
         });
     }
 
-    let cafeSerpong = await prisma.location.findFirst({ where: { name: "BBC Cafe Serpong" } });
+    let cafeSerpong = await prisma.location.findFirst({ where: { type: "CAFE" } });
     if (!cafeSerpong) {
         cafeSerpong = await prisma.location.create({
             data: {
-                name: "BBC Cafe Serpong",
+                name: "The Loop BSD",
                 type: "CAFE",
                 latitude: -6.29054877320715,
                 longitude: 106.63303639560576,
@@ -40,22 +37,22 @@ async function main() {
     }
     console.log("Locations seeded.");
 
-    // 2. Create Employees (Dummy Admin & Barista)
-    const admin = await prisma.employee.create({
-        data: {
-            name: "Admin Finance",
-            baseSalary: 5000000,
-            pin: "1234"
-        },
-    });
-
-    const barista = await prisma.employee.create({
-        data: {
-            name: "Budi Barista",
-            baseSalary: 3500000,
-            pin: "5678"
-        },
-    });
+    // 2. Seed real employees (idempotent — skip if already exist)
+    const empSeedList = [
+      { name: "Suji",    position: "HEADBAR",  wageType: "PER_SHIFT", shiftRate: 125000, baseSalary: 125000, pin: "1234" },
+      { name: "Vera",    position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Antoni",  position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Steven",  position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Adellyo", position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Ezra",    position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Wen",     position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+    ];
+    for (const e of empSeedList) {
+      const existing = await prisma.employee.findFirst({ where: { name: e.name } });
+      if (!existing) {
+        await prisma.employee.create({ data: { ...e, role: "BARISTA" } });
+      }
+    }
     console.log("Employees seeded.");
 
     // 3. Create Inventory Items (Raw: Milk, Sugar | Semi-Finished: Foam)
@@ -238,12 +235,98 @@ async function main() {
                 username: "barista",
                 passwordHash: await bcrypt.hash("1234", 10),
                 role: "BARISTA",
-                employeeId: barista.id,
+                employeeId: (await prisma.employee.findFirst({ where: { name: "Suji" } }))?.id ?? undefined,
             },
         });
         console.log("Default barista user created. username=barista PIN=1234");
     }
     console.log("Users seeded.");
+
+    // 8. Seed ShiftTemplates (8 templates)
+    const shiftTemplates = [
+        { name: "Pagi Weekday",  positionType: "FULLTIME", dayType: "WEEKDAY",  startTime: "08:30", endTime: "16:45", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Sore Weekday",  positionType: "FULLTIME", dayType: "WEEKDAY",  startTime: "16:30", endTime: "00:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Pagi Weekend",  positionType: "FULLTIME", dayType: "WEEKEND",  startTime: "06:30", endTime: "14:45", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Sore Weekend",  positionType: "FULLTIME", dayType: "WEEKEND",  startTime: "14:30", endTime: "22:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Pagi (PT)",     positionType: "PARTTIME", dayType: "ALL",      startTime: "09:30", endTime: "17:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Middle",        positionType: "PARTTIME", dayType: "ALL",      startTime: "10:30", endTime: "18:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Sore (PT)",     positionType: "PARTTIME", dayType: "ALL",      startTime: "16:30", endTime: "00:30", isLongShift: false, lateToleranceMinutes: 0 },
+        { name: "Malam",         positionType: "PARTTIME", dayType: "ALL",      startTime: "17:00", endTime: "01:00", isLongShift: false, lateToleranceMinutes: 0 },
+    ];
+
+    for (const st of shiftTemplates) {
+        const existing = await prisma.shiftTemplate.findFirst({ where: { name: st.name } });
+        if (!existing) {
+            await prisma.shiftTemplate.create({ data: st });
+        }
+    }
+    console.log("ShiftTemplates seeded.");
+
+    // 9. Seed LatePenaltyRules (3 rules)
+    const latePenaltyRules = [
+        { minMinutes: 1,  maxMinutes: 10,  penaltyAmount: 10000 },
+        { minMinutes: 11, maxMinutes: 30,  penaltyAmount: 30000 },
+        { minMinutes: 31, maxMinutes: null, penaltyAmount: 50000 },
+    ];
+
+    for (const rule of latePenaltyRules) {
+        const existing = await prisma.latePenaltyRule.findFirst({ where: { minMinutes: rule.minMinutes } });
+        if (!existing) {
+            await prisma.latePenaltyRule.create({ data: rule });
+        }
+    }
+    console.log("LatePenaltyRules seeded.");
+
+    // 10. Seed EmployeeAllowance + defaultDays for real employees
+    // Real employees: Suji (HEADBAR), Vera/Antoni/Steven (FULLTIME), Adellyo/Ezra/Wen (PARTTIME)
+    const allEmployees = await prisma.employee.findMany({ where: { deletedAt: null } });
+
+    const DAYS_ALL = JSON.stringify(["MON","TUE","WED","THU","FRI","SAT","SUN"]);
+    const DAYS_ADELLYO = JSON.stringify(["MON","TUE","WED","THU"]);
+    const DAYS_WEN = JSON.stringify(["FRI","SAT","SUN"]);
+
+    for (const emp of allEmployees) {
+        // Determine defaultDays
+        let defaultDays: string | null = null;
+        const empNameLower = emp.name.toLowerCase();
+        if (empNameLower.includes("adellyo")) {
+            defaultDays = DAYS_ADELLYO;
+        } else if (empNameLower.includes("wen")) {
+            defaultDays = DAYS_WEN;
+        } else if (["vera", "antoni", "steven", "suji", "ezra"].some(n => empNameLower.includes(n))) {
+            defaultDays = DAYS_ALL;
+        }
+
+        if (defaultDays !== null) {
+            await prisma.employee.update({ where: { id: emp.id }, data: { defaultDays } });
+        }
+
+        // Determine allowance by position
+        const position = emp.position || "FULLTIME";
+        let allowanceData: {
+            mealPerShift: number;
+            mealLongShiftX2: boolean;
+            transportMonthly: number;
+            revenueBonus: boolean;
+            revenueBonusRate: number;
+            punctualityBonus: number;
+        };
+
+        if (position === "HEADBAR") {
+            allowanceData = { mealPerShift: 25000, mealLongShiftX2: true, transportMonthly: 500000, revenueBonus: true, revenueBonusRate: 0.30, punctualityBonus: 250000 };
+        } else if (position === "FULLTIME") {
+            allowanceData = { mealPerShift: 25000, mealLongShiftX2: true, transportMonthly: 500000, revenueBonus: true, revenueBonusRate: 0.233, punctualityBonus: 250000 };
+        } else {
+            // PARTTIME
+            allowanceData = { mealPerShift: 25000, mealLongShiftX2: true, transportMonthly: 0, revenueBonus: false, revenueBonusRate: 0, punctualityBonus: 150000 };
+        }
+
+        const existingAllowance = await prisma.employeeAllowance.findUnique({ where: { employeeId: emp.id } });
+        if (!existingAllowance) {
+            await prisma.employeeAllowance.create({ data: { employeeId: emp.id, ...allowanceData } });
+        }
+    }
+    console.log("EmployeeAllowances + defaultDays seeded.");
 
     console.log("Seeding finished.");
 }

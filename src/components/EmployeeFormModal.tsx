@@ -14,6 +14,15 @@ export interface EmployeeFormData {
     shiftRate?: number;
     tunjangan?: number;
     position?: string;
+    defaultDays?: string;
+    allowance?: {
+        mealPerShift?: number;
+        mealLongShiftX2?: boolean;
+        transportMonthly?: number;
+        revenueBonus?: boolean;
+        revenueBonusRate?: number;
+        punctualityBonus?: number;
+    };
 }
 
 interface EmployeeFormModalProps {
@@ -103,9 +112,9 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
                         <div>
                             <label className="block text-sm font-semibold text-gray-700 mb-1">Posisi</label>
                             <select name="position" value={formData.position || "FULLTIME"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
-                                <option value="HEADBAR">Headbar</option>
-                                <option value="FULLTIME">Full-time</option>
-                                <option value="PARTTIME">Part-time</option>
+                                <option value="HEADBAR">Head Bar</option>
+                                <option value="FULLTIME">Full-Time</option>
+                                <option value="PARTTIME">Part-Time</option>
                             </select>
                         </div>
                         <div>
