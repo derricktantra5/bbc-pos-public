@@ -148,6 +148,7 @@ export async function POST(request: Request) {
                 inventoryItemId: s.invId,
                 quantityOrdered: s.shortage,
                 unitPrice: s.unitPrice,
+                subtotal: s.shortage * s.unitPrice,
                 quantityReceived: 0,
               })),
             },
