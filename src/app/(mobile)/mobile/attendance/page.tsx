@@ -27,6 +27,13 @@ export default function AttendancePage() {
 
   const isReady = selectedEmployeeId && selectedShiftType;
 
+  // Wire stream to video element whenever it becomes visible
+  useEffect(() => {
+    if (isReady && stream && videoRef.current && !videoRef.current.srcObject) {
+      videoRef.current.srcObject = stream;
+    }
+  }, [isReady, stream]);
+
   useEffect(() => {
     Promise.all([
       fetch("/api/employees").then(r => r.json()),
