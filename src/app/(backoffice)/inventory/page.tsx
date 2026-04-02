@@ -16,11 +16,12 @@ interface StockWithLocation {
     location: { id: string; name: string; type: string };
 }
 
-interface InventoryItemWithStock extends InventoryItemFormData {
+interface InventoryItemWithStock extends Omit<InventoryItemFormData, "deliveryTarget"> {
     stocks: StockWithLocation[];
     supplier?: { id: string; name: string } | null;
     unitsPerPkg?: number;
     deliveryTarget?: string;
+    defaultSource?: string;
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -205,7 +206,7 @@ export default function InventoryPage() {
                                                 <td className="px-4 py-4" onClick={e => e.stopPropagation()}>
                                                     <div className="flex items-center justify-center gap-2">
                                                         <button
-                                                            onClick={() => { setSelected(item); setIsModalOpen(true); }}
+                                                            onClick={() => { setSelected({ ...item, deliveryTarget: item.deliveryTarget ?? "WAREHOUSE" }); setIsModalOpen(true); }}
                                                             className="p-2 text-gray-400 hover:text-bbc-primary hover:bg-gray-100 rounded-lg transition-colors"
                                                         >
                                                             <Edit2 className="w-4 h-4" />
@@ -296,6 +297,16 @@ export default function InventoryPage() {
                                                                             {(item as any).deliveryTarget === "CAFE"
                                                                                 ? <><Store className="w-3 h-3 text-green-500" /> Cafe</>
                                                                                 : <><Truck className="w-3 h-3 text-blue-500" /> Gudang</>}
+                                                                        </span>
+                                                                    </div>
+                                                                    <div className="flex justify-between items-center">
+                                                                        <span className="text-gray-500">Source</span>
+                                                                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                                                                            (item as any).defaultSource === "INTERNAL"
+                                                                                ? "bg-purple-50 text-purple-700"
+                                                                                : "bg-green-50 text-green-700"
+                                                                        }`}>
+                                                                            {(item as any).defaultSource === "INTERNAL" ? "In-House" : "Supplier"}
                                                                         </span>
                                                                     </div>
                                                                     <div className="flex justify-between">

@@ -21,7 +21,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, type, unit, averageCost, fixedCogs, minStock } = body;
+        const { name, type, unit, averageCost, fixedCogs, minStock, deliveryTarget } = body;
 
         if (!name || !type || !unit) {
             return NextResponse.json(
@@ -38,14 +38,20 @@ export async function POST(request: Request) {
             );
         }
 
+        // Auto-derive: only SEMI_FINISHED is produced in-house; everything else is from supplier
+        const defaultSource = type === "SEMI_FINISHED" ? "INTERNAL" : "EXTERNAL";
+        const resolvedDeliveryTarget = deliveryTarget === "CAFE" ? "CAFE" : "WAREHOUSE";
+
         const newItem = await prisma.inventoryItem.create({
             data: {
                 name,
                 type,
                 unit,
                 averageCost: Number(averageCost) || 0,
-                fixedCogs: type === "DIRECT_SELL" ? Number(fixedCogs) || 0 : 0,
+                fixedCogs: 0,
                 minStock: Number(minStock) || 0,
+                defaultSource,
+                deliveryTarget: resolvedDeliveryTarget,
             }
         });
 

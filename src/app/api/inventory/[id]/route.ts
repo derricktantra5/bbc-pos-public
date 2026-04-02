@@ -5,7 +5,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, type, unit, averageCost, fixedCogs, minStock } = body;
+        const { name, type, unit, averageCost, minStock, deliveryTarget } = body;
 
         if (!name || !type || !unit) {
             return NextResponse.json(
@@ -14,13 +14,17 @@ export async function PUT(request: Request, { params }: { params: { id: string }
             );
         }
 
-        const VALID_TYPES = ["INGREDIENT", "SEMI_FINISHED", "SUPPLY"];
+        const VALID_TYPES = ["INGREDIENT", "SEMI_FINISHED", "SUPPLY", "PASTRY"];
         if (!VALID_TYPES.includes(type)) {
             return NextResponse.json(
                 { error: `Invalid type. Must be one of: ${VALID_TYPES.join(", ")}` },
                 { status: 400 }
             );
         }
+
+        // Auto-derive: only SEMI_FINISHED is in-house; everything else is from supplier
+        const defaultSource = type === "SEMI_FINISHED" ? "INTERNAL" : "EXTERNAL";
+        const resolvedDeliveryTarget = deliveryTarget === "CAFE" ? "CAFE" : "WAREHOUSE";
 
         const updatedItem = await prisma.inventoryItem.update({
             where: { id },
@@ -31,6 +35,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
                 averageCost: Number(averageCost) || 0,
                 fixedCogs: 0,
                 minStock: Number(minStock) || 0,
+                defaultSource,
+                deliveryTarget: resolvedDeliveryTarget,
             }
         });
 

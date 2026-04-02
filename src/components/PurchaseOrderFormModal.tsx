@@ -29,16 +29,17 @@ export default function PurchaseOrderFormModal({
   const [error, setError] = useState("");
   const [locationWarning, setLocationWarning] = useState("");
 
-  // Reset on open
+  // Reset on open — pre-select WAREHOUSE (Five Grams) as default location
   useEffect(() => {
     if (isOpen) {
+      const warehouseLoc = locations.find((l) => l.type === "WAREHOUSE");
       setSupplierId("");
-      setLocationId("");
+      setLocationId(warehouseLoc?.id ?? "");
       setItems([{ inventoryItemId: "", quantity: 1, unitPrice: 0, unit: "" }]);
       setError("");
       setLocationWarning("");
     }
-  }, [isOpen]);
+  }, [isOpen, locations]);
 
   if (!isOpen) return null;
 
