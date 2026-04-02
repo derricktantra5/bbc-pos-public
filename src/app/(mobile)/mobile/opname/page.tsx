@@ -1,124 +1,33 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { ArrowLeft, Save, ShieldAlert, CheckSquare, Square } from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { ArrowLeft, Save, ShieldAlert, CheckSquare, Square, BookmarkCheck, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
 
-// Kategori sesuai kertas stock opname BBC
-// Item names harus match persis dengan nama di DB inventory_items
 const CATEGORIES: { label: string; names: string[] }[] = [
-  {
-    label: "IMPORTANT",
-    names: ["Jungle Juice - Jeruk", "Brookfarm Fresh Milk", "Rich Milk", "Air Cleo"],
-  },
-  {
-    label: "COFFEE BEANS",
-    names: ["Midnight Express House Blend", "Aceh L Roaster"],
-  },
-  {
-    label: "PANDURASA",
-    names: [
-      "RICH - WTB",
-      "Alternative - Oat Milk",
-      "Dripp ButterScotch",
-      "DRIPP Hazelnut",
-      "DRIPP Pistachio",
-      "Torani - Irish Cream",
-      "MXR - Guava Fruit Puree",
-      "MXR - Lime Fruit Puree",
-      "TWN - Green Tea",
-      "TWN - Wildberry",
-      "TWN - Earl Grey",
-    ],
-  },
-  {
-    label: "MONIN",
-    names: [
-      "Monin - Frosted Mint",
-      "Monin - Lychee",
-      "Monin - Vanilla",
-      "Monin - Strawberry",
-      "Monin Strawberry Puree",
-      "Monin - Tiramisu",
-      "Davinci White Chocolate Sauce",
-      "Davinci Salted Caramel Sauce",
-    ],
-  },
-  {
-    label: "CHOCOLATE & TEA",
-    names: [
-      "Matcha Heizl",
-      "Dillco - Chocolate Java",
-      "Warung Teh Greentea",
-      "Black Tea - Dilltea",
-    ],
-  },
-  {
-    label: "OTHERS",
-    names: [
-      "Himalayan Salt",
-      "SKM - Carnation",
-      "Fructose",
-      "Lychee Can",
-      "Crumble La Kreiva",
-      "Gula Putih",
-      "Kinako",
-      "Biji Selasih",
-      "Rose Petals",
-      "Gula Aren Semut",
-      "MGI Peach Jam",
-      "Mango Syrup",
-      "KONJAC",
-    ],
-  },
-  {
-    label: "DISPOSABLE",
-    names: [
-      "Strawless Lid",
-      "Cup Plastik",
-      "Cup Kertas",
-      "Pisau Kayu",
-      "Garpu Kayu",
-      "Piring Pastry",
-    ],
-  },
-  {
-    label: "OPERASIONAL",
-    names: [
-      "Sedotan Kecil",
-      "Sedotan Besar",
-      "Tissue Livi",
-      "Plastik 10",
-      "Plastik 20",
-      "Plastik 25",
-      "Plastik Panjang (2 Cups)",
-      "Pastry Paper Bag",
-      "Kertas Bulat (Takeaway)",
-      "Kertas Tatakan Pastry",
-      "Cardboard Tray",
-      "Cable Ties",
-      "Thermal Paper Sticker Epson",
-      "Thermal Paper BCA",
-      "Thermal Paper Printer",
-      "Cling Wrap",
-    ],
-  },
+  { label: "IMPORTANT", names: ["Jungle Juice - Jeruk", "Brookfarm Fresh Milk", "Rich Milk", "Air Cleo"] },
+  { label: "COFFEE BEANS", names: ["Midnight Express House Blend", "Aceh L Roaster"] },
+  { label: "PANDURASA", names: ["RICH - WTB", "Alternative - Oat Milk", "Dripp ButterScotch", "DRIPP Hazelnut", "DRIPP Pistachio", "Torani - Irish Cream", "MXR - Guava Fruit Puree", "MXR - Lime Fruit Puree", "TWN - Green Tea", "TWN - Wildberry", "TWN - Earl Grey"] },
+  { label: "MONIN", names: ["Monin - Frosted Mint", "Monin - Lychee", "Monin - Vanilla", "Monin - Strawberry", "Monin Strawberry Puree", "Monin - Tiramisu", "Davinci White Chocolate Sauce", "Davinci Salted Caramel Sauce"] },
+  { label: "CHOCOLATE & TEA", names: ["Matcha Heizl", "Dillco - Chocolate Java", "Warung Teh Greentea", "Black Tea - Dilltea"] },
+  { label: "OTHERS", names: ["Himalayan Salt", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "KONJAC"] },
+  { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
+  { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
 ];
 
-// Unit sub-resep yang tidak perlu opname fisik
 const SKIP_UNITS = new Set(["ml", "gr", "shot", "serving"]);
 
 const CATEGORY_COLORS: Record<string, string> = {
-  "IMPORTANT":         "bg-red-700",
-  "COFFEE BEANS":      "bg-amber-900",
-  "PANDURASA":         "bg-bbc-primary",
-  "MONIN":             "bg-purple-700",
-  "CHOCOLATE & TEA":   "bg-emerald-800",
-  "OTHERS":            "bg-gray-600",
-  "DISPOSABLE":        "bg-blue-700",
-  "OPERASIONAL":       "bg-slate-700",
+  "IMPORTANT": "bg-red-700",
+  "COFFEE BEANS": "bg-amber-900",
+  "PANDURASA": "bg-bbc-primary",
+  "MONIN": "bg-purple-700",
+  "CHOCOLATE & TEA": "bg-emerald-800",
+  "OTHERS": "bg-gray-600",
+  "DISPOSABLE": "bg-blue-700",
+  "OPERASIONAL": "bg-slate-700",
   "Belum Dikategorikan": "bg-orange-600",
 };
 
@@ -131,6 +40,9 @@ export default function StockOpnamePage() {
   const [locationId, setLocationId] = useState("");
   const [opnameData, setOpnameData] = useState<Record<string, number | "">>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
+  const isInitialized = useRef(false);
 
   const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371;
@@ -166,41 +78,86 @@ export default function StockOpnamePage() {
   }, []);
 
   useEffect(() => {
-    if (!locationId) { setItems([]); setOpnameData({}); return; }
-    fetch("/api/inventory")
-      .then(r => r.json())
-      .then((allItems: any[]) => {
+    if (!locationId) { setItems([]); setOpnameData({}); setDraftSavedAt(null); isInitialized.current = false; return; }
+
+    Promise.all([
+      fetch("/api/inventory").then(r => r.json()),
+      fetch(`/api/inventory/opname/draft?locationId=${locationId}`).then(r => r.json()),
+    ])
+      .then(([allItems, draft]: [any[], any]) => {
         const seen = new Set<string>();
         const deduped = allItems
           .filter(i => { if (seen.has(i.id)) return false; seen.add(i.id); return true; })
           .filter(i => !SKIP_UNITS.has(i.unit));
         setItems(deduped);
+
         const init: Record<string, number | ""> = {};
         deduped.forEach(i => { init[i.id] = ""; });
-        setOpnameData(init);
+
+        if (draft?.data && typeof draft.data === "object") {
+          const restored: Record<string, number | ""> = { ...init };
+          Object.keys(draft.data as Record<string, unknown>).forEach(id => {
+            if (id in restored) restored[id] = (draft.data as Record<string, number | "">)[id];
+          });
+          setOpnameData(restored);
+          setDraftSavedAt(new Date(draft.savedAt));
+          showAlert("Draft opname sebelumnya dimuat.", { type: "info" });
+        } else {
+          setOpnameData(init);
+          setDraftSavedAt(null);
+        }
+        isInitialized.current = true;
       })
       .catch(console.error);
-  }, [locationId]);
+  }, [locationId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Group items by category
+  const saveDraft = useCallback(async () => {
+    if (!locationId || !isInitialized.current) return;
+    setIsSavingDraft(true);
+    try {
+      await fetch("/api/inventory/opname/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locationId, data: opnameData }),
+      });
+      setDraftSavedAt(new Date());
+    } catch { /* ignore */ } finally {
+      setIsSavingDraft(false);
+    }
+  }, [locationId, opnameData]);
+
+  const clearDraft = async () => {
+    if (!locationId) return;
+    await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
+    const init: Record<string, number | ""> = {};
+    items.forEach(i => { init[i.id] = ""; });
+    setOpnameData(init);
+    setDraftSavedAt(null);
+  };
+
   const categorized = (() => {
     const allCategoryNames = new Set(CATEGORIES.flatMap(c => c.names));
     const byName = Object.fromEntries(items.map(i => [i.name, i]));
-
     const groups: { label: string; items: any[] }[] = CATEGORIES.map(cat => ({
       label: cat.label,
       items: cat.names.map(n => byName[n]).filter(Boolean),
     })).filter(g => g.items.length > 0);
-
     const uncategorized = items.filter(i => !allCategoryNames.has(i.name));
-    if (uncategorized.length > 0) {
-      groups.push({ label: "Belum Dikategorikan", items: uncategorized });
-    }
+    if (uncategorized.length > 0) groups.push({ label: "Belum Dikategorikan", items: uncategorized });
     return groups;
   })();
 
   const handleInputChange = (itemId: string, val: string) => {
     setOpnameData(prev => ({ ...prev, [itemId]: val === "" ? "" : Number(val) }));
+  };
+
+  // Add fraction to sealed count (e.g. 2 + ½ = 2.5)
+  const addFraction = (itemId: string, fraction: number) => {
+    setOpnameData(prev => {
+      const cur = prev[itemId];
+      const base = cur === "" ? 0 : Math.floor(Number(cur));
+      return { ...prev, [itemId]: base + fraction };
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -220,6 +177,8 @@ export default function StockOpnamePage() {
       });
       if (!res.ok) { const b = await res.json(); throw new Error(b.error || "Gagal menyimpan opname"); }
 
+      // Clear draft after successful submit
+      await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
       showAlert("Opname berhasil! Memuat halaman transfer...", { type: "success" });
       setTimeout(() => {
         router.push(`/mobile/transfer?to=${locationId}&refillBuffer=true`);
@@ -243,14 +202,22 @@ export default function StockOpnamePage() {
           <h1 className="font-bold text-lg leading-none">Stock Opname</h1>
           <p className="text-xs opacity-80">Sinkronisasi Fisik &amp; Sistem</p>
         </div>
-        {filledCount > 0 && (
-          <span className="bg-white/20 text-white text-xs font-bold px-2 py-1 rounded-full">
-            {filledCount} diisi
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {filledCount > 0 && (
+            <span className="bg-white/20 text-white text-xs font-bold px-2 py-1 rounded-full">
+              {filledCount} diisi
+            </span>
+          )}
+          {draftSavedAt && (
+            <span className="flex items-center gap-1 bg-green-500/80 text-white text-[10px] font-bold px-2 py-1 rounded-full">
+              <BookmarkCheck className="w-3 h-3" />
+              {draftSavedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          )}
+        </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto bg-gray-50 pb-24">
+      <div className="flex-1 overflow-y-auto bg-gray-50 pb-32">
         <div className="p-4">
           <div className="bg-white p-4 rounded-xl border shadow-sm mb-4">
             <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">Pilih Lokasi Audit</label>
@@ -267,12 +234,11 @@ export default function StockOpnamePage() {
             <form id="opnameForm" onSubmit={handleSubmit} className="space-y-6">
               <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-800 rounded-lg text-sm font-medium border border-blue-200">
                 <ShieldAlert className="w-5 h-5 shrink-0" />
-                <p>Kosongkan barang yang tidak ingin diubah. Desimal untuk container setengah pakai (mis. 0.5).</p>
+                <p>Kosongkan barang yg tidak ingin diubah. Gunakan <b>¼ ½ ¾</b> untuk container yang sudah terbuka.</p>
               </div>
 
               {categorized.map(group => (
                 <div key={group.label}>
-                  {/* Category header */}
                   <div className={`flex items-center gap-2 px-3 py-2 rounded-lg mb-3 ${CATEGORY_COLORS[group.label] || "bg-gray-600"}`}>
                     <span className="text-white font-black text-xs tracking-widest uppercase">{group.label}</span>
                     <span className="ml-auto text-white/70 text-xs font-bold">{group.items.length} item</span>
@@ -288,9 +254,7 @@ export default function StockOpnamePage() {
                       return (
                         <div key={item.id}
                           className={`bg-white border rounded-xl overflow-hidden shadow-sm transition-colors ${
-                            isMatched ? "border-green-400" :
-                            isBelowBuffer ? "border-red-400" :
-                            "border-gray-200"
+                            isMatched ? "border-green-400" : isBelowBuffer ? "border-red-400" : "border-gray-200"
                           }`}>
                           <div className="p-3 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
                             <div className="flex items-center gap-2 min-w-0">
@@ -319,8 +283,8 @@ export default function StockOpnamePage() {
                               </button>
                             </div>
                             <div className="flex-none text-gray-300 text-xl font-bold">=</div>
-                            <div className="flex-1 flex flex-col items-center">
-                              <div className="text-[10px] text-bbc-primary uppercase tracking-wide font-bold mb-2">Fisik (Aktual)</div>
+                            <div className="flex-1 flex flex-col items-center gap-2">
+                              <div className="text-[10px] text-bbc-primary uppercase tracking-wide font-bold">Fisik (Aktual)</div>
                               <input type="number" min="0" step="0.01" placeholder="Qty"
                                 value={physQty === undefined ? "" : physQty}
                                 onChange={e => handleInputChange(item.id, e.target.value)}
@@ -329,6 +293,16 @@ export default function StockOpnamePage() {
                                   isBelowBuffer ? "border-red-400 bg-red-50 text-red-700" :
                                   "border-gray-200 bg-white text-bbc-primary"
                                 }`} />
+                              {/* Quick-select for opened containers */}
+                              <div className="flex gap-1 w-full">
+                                {[["¼", 0.25], ["½", 0.5], ["¾", 0.75]].map(([label, val]) => (
+                                  <button key={String(label)} type="button"
+                                    onClick={() => addFraction(item.id, val as number)}
+                                    className="flex-1 text-xs font-bold bg-gray-100 hover:bg-bbc-primary hover:text-white text-gray-600 py-1 rounded transition-colors">
+                                    +{label}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -347,7 +321,20 @@ export default function StockOpnamePage() {
       </div>
 
       {locationId && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md p-4 bg-white border-t shadow-lg">
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md p-3 bg-white border-t shadow-lg space-y-2">
+          <div className="flex gap-2">
+            <button type="button" onClick={saveDraft} disabled={isSavingDraft || filledCount === 0}
+              className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-bold flex justify-center items-center gap-2 hover:bg-gray-200 disabled:opacity-40 active:scale-95 transition-transform text-sm">
+              <BookmarkCheck className="w-4 h-4" />
+              {isSavingDraft ? "Menyimpan..." : "Simpan Sementara"}
+            </button>
+            {draftSavedAt && (
+              <button type="button" onClick={clearDraft}
+                className="p-3 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 transition-colors">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
           <button type="submit" form="opnameForm" disabled={isLoading}
             className="w-full bg-black text-white p-4 rounded-xl font-bold flex justify-center items-center shadow-lg hover:bg-gray-800 disabled:opacity-50 active:scale-95 transition-transform">
             {isLoading ? "Menyimpan..." : <><Save className="w-5 h-5 mr-2" /> Submit Opname</>}

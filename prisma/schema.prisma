@@ -147,11 +147,23 @@ model Location {
   opnames        StockOpname[]
   shifts         Shift[]
   transactions   Transaction[]
+  opnameDraft    OpnameDraft?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("locations")
+}
+
+model OpnameDraft {
+  id         String   @id @default(uuid())
+  locationId String   @unique @map("location_id")
+  data       Json     // Record<inventoryItemId, number | "">
+  savedAt    DateTime @default(now()) @map("saved_at") @updatedAt
+
+  location   Location @relation(fields: [locationId], references: [id])
+
+  @@map("opname_drafts")
 }
 
 model InventoryItem {
