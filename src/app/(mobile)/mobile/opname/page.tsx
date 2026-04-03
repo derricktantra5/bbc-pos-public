@@ -8,7 +8,7 @@ import { useAlert } from "@/components/ui/AlertContext";
 
 const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "IMPORTANT", names: ["Jungle Juice - Jeruk", "Brookfarm Fresh Milk", "Rich Milk", "Air Cleo"] },
-  { label: "COFFEE BEANS", names: ["Midnight Express House Blend", "Arabica 70% NA 30% FW L Coffee Roastery"] },
+  { label: "COFFEE BEANS", names: ["Midnight Express House Blend", "Arabica L Roaster"] },
   { label: "PANDURASA", names: ["RICH - WTB", "Alternative - Oat Milk", "Dripp ButterScotch", "DRIPP Hazelnut", "DRIPP Pistachio", "Torani - Irish Cream", "MXR - Guava Fruit Puree", "MXR - Lime Fruit Puree", "TWN - Green Tea", "TWN - Wildberry", "TWN - Earl Grey"] },
   { label: "MONIN", names: ["Monin - Frosted Mint", "Monin - Hazelnut", "Monin - Lychee", "Monin - Vanilla", "Monin - Strawberry", "Monin Strawberry Puree", "Monin - Tiramisu", "Davinci White Chocolate Sauce", "Davinci Salted Caramel Sauce"] },
   { label: "CHOCOLATE & TEA", names: ["Matcha Heizl", "Dillco - Chocolate Java", "Warung Teh Greentea", "Black Tea - Dilltea"] },
