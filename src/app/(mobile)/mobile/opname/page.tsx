@@ -20,7 +20,7 @@ const CATEGORIES: { label: string; names: string[] }[] = [
 
 // Skip non-countable units only (shot = espresso dose)
 // SEMI_FINISHED items (foam) ARE included — they persist in fridge overnight and need opname
-const SKIP_UNITS = new Set(["shot", "serving"]);
+const SKIP_UNITS = new Set(["shot"]);
 
 const CATEGORY_COLORS: Record<string, string> = {
   "IMPORTANT": "bg-red-700",
