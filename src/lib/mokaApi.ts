@@ -1,7 +1,9 @@
 /**
  * Moka POS API Client
- * Uses static Bearer access token from env (no OAuth flow needed).
+ * Uses static Bearer access token from env.
  * Env vars: MOKA_ACCESS_TOKEN, MOKA_BUSINESS_ID, MOKA_OUTLET_ID
+ *
+ * Real API docs: https://developer.gobiz.com/docs/api/mokapos-integration/
  */
 
 const MOKA_BASE_URL = process.env.MOKA_API_BASE_URL || "https://api.mokapos.com";
@@ -30,60 +32,81 @@ async function mokaGet(path: string, params?: Record<string, string>) {
     return res.json();
 }
 
+// ── Types matching real Moka API response ──
+
+export type MokaItemModifier = {
+    modifier_name: string;
+    modifier_option_name: string;
+    price: number;
+};
+
 export type MokaTransactionItem = {
-    item_id: string;
-    item_name: string;
+    id: number;
+    name: string;
+    variant_name: string;
+    category_name: string;
     quantity: number;
-    unit_price: number;
-    subtotal: number;
+    price: number;
+    total_price: number;
+    discount_amount: number;
+    gross_sales: number;
+    net_sales: number;
+    modifiers: MokaItemModifier[];
 };
 
 export type MokaTransaction = {
-    transaction_id: string;
-    timestamp: string;
-    amount: number;
-    payment_method: string;
+    id: string;
+    total_collected: number;
+    name: string;
+    payment_no: string;
+    payment_type: string;
+    payment_type_label: string;
+    subtotal: number;
+    discounts: number;
+    taxes: number;
+    transaction_date: string;
     items: MokaTransactionItem[];
-    total_amount: number;
 };
 
 /**
- * Fetch all transactions from Moka for a date range (auto-paginated).
+ * Fetch all paid transactions from Moka for a date range (auto-paginated).
+ * Uses per_page/page pagination (not limit/offset).
  */
 export async function fetchMokaTransactions(
     startDate: string,
     endDate: string
 ): Promise<MokaTransaction[]> {
     const outletId = process.env.MOKA_OUTLET_ID;
-    const businessId = process.env.MOKA_BUSINESS_ID;
-    if (!outletId || !businessId) {
-        throw new Error("MOKA_OUTLET_ID and MOKA_BUSINESS_ID must be set");
+    if (!outletId) {
+        throw new Error("MOKA_OUTLET_ID must be set");
     }
 
     const allTransactions: MokaTransaction[] = [];
-    let offset = 0;
-    const limit = 500;
+    let page = 1;
+    const perPage = 500;
     let hasMore = true;
 
     while (hasMore) {
-        const data = await mokaGet(
+        const response = await mokaGet(
             `/integrations/mokapos/outlets/${outletId}/v1/reporting/transactions`,
             {
                 start_date: startDate,
                 end_date: endDate,
-                limit: String(limit),
-                offset: String(offset),
+                per_page: String(perPage),
+                page: String(page),
+                order: "ASC",
             }
         );
 
-        const txns = data?.data?.transactions || [];
+        const txns = response?.data?.transactions || [];
         allTransactions.push(...txns);
 
-        hasMore = data?.data?.pagination?.has_more === true;
-        offset += limit;
+        // If we got fewer than perPage, no more pages
+        hasMore = txns.length >= perPage;
+        page++;
 
-        // Safety: max 10 pages (5000 transactions)
-        if (offset > 5000) break;
+        // Safety: max 20 pages
+        if (page > 20) break;
     }
 
     return allTransactions;
@@ -92,6 +115,7 @@ export async function fetchMokaTransactions(
 /**
  * Aggregate items sold across all transactions.
  * Returns map: itemName → totalQuantitySold
+ * Uses real Moka field: item.name (not item_name)
  */
 export function aggregateSoldItems(
     transactions: MokaTransaction[]
@@ -99,7 +123,7 @@ export function aggregateSoldItems(
     const map = new Map<string, number>();
     for (const txn of transactions) {
         for (const item of txn.items || []) {
-            const name = item.item_name?.trim();
+            const name = item.name?.trim();
             if (!name) continue;
             map.set(name, (map.get(name) || 0) + item.quantity);
         }
