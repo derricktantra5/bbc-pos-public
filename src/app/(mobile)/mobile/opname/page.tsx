@@ -14,7 +14,7 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "CHOCOLATE & TEA", names: ["Matcha Heizl", "Dillco - Chocolate Java", "Warung Teh Greentea", "Black Tea - Dilltea"] },
   { label: "OTHERS", names: ["Himalayan Salt", "Garam", "Hibiscus", "Pistachio Sauce", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "Konjac Jelly", "Chia Seed"] },
   { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
-  { label: "OPERASIONAL", names: ["Es Batu", "Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
+  { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
   { label: "FOAM", names: ["Irish Foam", "Kinako Foam", "Mango Foam", "Pistachio Foam", "Sea Salt Foam"] },
 ];
 
@@ -26,6 +26,7 @@ const SKIP_SEMI_FINISHED = new Set([
   "Arabica Espresso", "Houseblend Espresso",
   "Simple Syrup", "Sour Base",
   "Black Tea Base", "Green Tea Base",
+  "Es Batu",
 ]);
 
 const CATEGORY_COLORS: Record<string, string> = {
