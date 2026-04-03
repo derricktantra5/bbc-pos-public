@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { fetchMokaTransactions, aggregateSoldItems } from "@/lib/mokaApi";
+import { fetchMokaItemSales } from "@/lib/mokaApi";
 
 export async function POST(request: Request) {
     try {
@@ -32,22 +32,22 @@ export async function POST(request: Request) {
             );
         }
 
-        // 2. Fetch Moka transactions
-        const transactions = await fetchMokaTransactions(startDate, endDate);
-        if (transactions.length === 0) {
+        // 2. Fetch item sales from Moka (already aggregated by item)
+        const mokaResponse = await fetchMokaItemSales(startDate, endDate);
+        const itemSales = mokaResponse.data.item_sales;
+
+        if (!itemSales || itemSales.length === 0) {
             return NextResponse.json({
-                message: "Tidak ada transaksi Moka ditemukan.",
+                message: "Tidak ada penjualan Moka ditemukan.",
                 transactionCount: 0,
+                totalGross: 0,
                 syncedItems: [],
                 unmappedItems: [],
                 deductions: [],
             });
         }
 
-        // 3. Aggregate sold items
-        const soldItems = aggregateSoldItems(transactions);
-
-        // 4. Load all BBC POS products with recipes
+        // 3. Load all BBC POS products with recipes
         const products = await prisma.product.findMany({
             where: { deletedAt: null },
             include: {
@@ -69,15 +69,16 @@ export async function POST(request: Request) {
             },
         });
 
-        // Build name lookup (case-insensitive)
+        // Build name lookup (case-insensitive, trimmed)
         const productByName = new Map<string, (typeof products)[0]>();
         for (const p of products) {
             productByName.set(p.name.trim().toLowerCase(), p);
         }
 
-        // 5. Match and calculate deductions
-        const unmappedItems: { name: string; quantity: number }[] = [];
-        const syncedItems: { mokaName: string; bbcProduct: string; quantity: number }[] = [];
+        // 4. Match Moka items to BBC products and calculate deductions
+        const unmappedItems: { name: string; quantity: number; category: string; gross: number }[] = [];
+        const syncedItems: { mokaName: string; bbcProduct: string; quantity: number; category: string }[] = [];
+        const skippedSupplies: string[] = [];
 
         // Accumulate deductions: inventoryItemId → { totalRecipeQty, item info }
         const deductionMap: Record<
@@ -92,13 +93,27 @@ export async function POST(request: Request) {
             }
         > = {};
 
-        const skippedSupplies: string[] = [];
+        for (const mokaSale of itemSales) {
+            // Strip variant suffix: "Americano - House Blend" → try as-is first, then base name
+            const mokaName = mokaSale.name.trim();
+            const qtySold = mokaSale.item_sold - mokaSale.item_refunded; // net sold
+            if (qtySold <= 0) continue;
 
-        for (const [mokaName, qtySold] of Array.from(soldItems.entries())) {
-            const product = productByName.get(mokaName.trim().toLowerCase());
+            // Try exact match, then without variant suffix
+            let product = productByName.get(mokaName.toLowerCase());
+            if (!product) {
+                // Try stripping " - Variant" suffix (Moka format: "Latte - Arabica")
+                const baseName = mokaName.split(" - ")[0].trim();
+                product = productByName.get(baseName.toLowerCase());
+            }
 
             if (!product) {
-                unmappedItems.push({ name: mokaName, quantity: qtySold });
+                unmappedItems.push({
+                    name: mokaName,
+                    quantity: qtySold,
+                    category: mokaSale.category_name,
+                    gross: mokaSale.gross_sales,
+                });
                 continue;
             }
 
@@ -106,6 +121,7 @@ export async function POST(request: Request) {
                 mokaName,
                 bbcProduct: product.name,
                 quantity: qtySold,
+                category: mokaSale.category_name,
             });
 
             // Process recipe lines
@@ -136,7 +152,7 @@ export async function POST(request: Request) {
             }
         }
 
-        // 6. Find CAFE location
+        // 5. Find CAFE location
         const cafeLocation = await prisma.location.findFirst({
             where: { type: "CAFE" },
         });
@@ -148,12 +164,11 @@ export async function POST(request: Request) {
             );
         }
 
-        // 7. Apply deductions in a transaction
+        // 6. Apply deductions in a transaction
         const deductionResults: {
             item: string;
             type: string;
             recipeQty: number;
-            unit: string;
             stockDeducted: number;
             stockUnit: string;
             newBalance: number;
@@ -171,12 +186,10 @@ export async function POST(request: Request) {
                 });
 
                 if (!currentStock) {
-                    // No stock record — skip but log
                     deductionResults.push({
                         item: data.name,
                         type: data.type,
-                        recipeQty: data.totalRecipeQty,
-                        unit: "recipe",
+                        recipeQty: Math.round(data.totalRecipeQty * 100) / 100,
                         stockDeducted: 0,
                         stockUnit: data.purchaseUnit || "unit",
                         newBalance: 0,
@@ -205,7 +218,6 @@ export async function POST(request: Request) {
                     item: data.name,
                     type: data.type,
                     recipeQty: Math.round(data.totalRecipeQty * 100) / 100,
-                    unit: "recipe",
                     stockDeducted: Math.round(stockDeductQty * 1000) / 1000,
                     stockUnit: data.purchaseUnit || "unit",
                     newBalance: Math.round(updatedStock.quantity * 1000) / 1000,
@@ -215,7 +227,9 @@ export async function POST(request: Request) {
 
         return NextResponse.json({
             message: `Sync berhasil untuk ${startDate}`,
-            transactionCount: transactions.length,
+            transactionCount: mokaResponse.data.total_item_sold,
+            totalGross: mokaResponse.data.total_gross_sales,
+            totalNet: mokaResponse.data.total_net_sales,
             syncedItems,
             unmappedItems,
             deductions: deductionResults,
