@@ -33,18 +33,15 @@ export default async function BackofficeDashboard({
         }
     }
 
-    // 1. Grab Total Asset Value from Ledger (CASH + ASSET ledger groups)
-    const assetLines = await prisma.journalLine.aggregate({
-        _sum: { debit: true, credit: true },
-        where: { 
-            coa: { ledgerGroup: { in: ['CASH', 'ASSET'] } },
-            ...(toDate ? { journalEntry: { createdAt: { lte: toDate } } } : {})
-        }
+    // 1. Total Asset Value = real stock × averageCost × unitsPerPkg (synced with /finance/assets page)
+    const allStocks = await prisma.stock.findMany({
+        where: { inventoryItem: { type: { in: ['INGREDIENT', 'SEMI_FINISHED'] }, deletedAt: null } },
+        include: { inventoryItem: { select: { averageCost: true, unitsPerPkg: true } } },
     });
-    
-    const assetDebit = Number(assetLines._sum.debit || 0);
-    const assetCredit = Number(assetLines._sum.credit || 0);
-    const totalAssetValue = assetDebit - assetCredit;
+    const totalAssetValue = allStocks.reduce((sum, s) => {
+        const val = s.quantity * (s.inventoryItem.averageCost || 0) * (s.inventoryItem.unitsPerPkg || 1);
+        return sum + val;
+    }, 0);
 
     // 2. Low Stock Items — fetch with names, respect minStock/bufferLimit, exclude SEMI_FINISHED
     const lowStockRaw = await prisma.stock.findMany({
@@ -212,19 +209,19 @@ export default async function BackofficeDashboard({
                                 Rp {totalAssetValue.toLocaleString("id-ID")}
                             </p>
                             <p className="text-xs text-green-600 font-bold mt-2 flex items-center gap-1">
-                                <TrendingUp className="w-3 h-3" /> Ledger 1xxx Data
+                                <TrendingUp className="w-3 h-3" /> Stock Valuation
                             </p>
                         </div>
                     </summary>
                     <div className="px-6 pb-4 pt-0 border-t border-gray-100 space-y-1.5">
                         <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Breakdown</p>
                         <div className="flex justify-between text-sm">
-                            <span className="text-gray-500">ASSET (Fixed)</span>
+                            <span className="text-gray-500">Inventory On-Hand</span>
                             <span className="font-semibold text-gray-800">Rp {totalAssetValue > 0 ? totalAssetValue.toLocaleString("id-ID") : "0"}</span>
                         </div>
                         <div className="flex justify-between text-xs text-gray-400 pt-1 border-t border-gray-100">
-                            <span>From Journal Ledger</span>
-                            <span>ASSET + CASH groups</span>
+                            <span>qty × avgCost × unitsPerPkg</span>
+                            <span>All locations</span>
                         </div>
                     </div>
                 </details>
