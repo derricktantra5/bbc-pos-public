@@ -115,10 +115,13 @@ export default function StockTransferPage() {
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal request transfer"); }
 
-      showAlert("Transfer request berhasil!", { type: "success" });
-      setMode("list");
+      showAlert("Transfer request berhasil! Membuka halaman replenishment...", { type: "success" });
       setItems([{ inventoryItemId: "", quantity: 1 }]);
       fetchData();
+      // Redirect to replenishment page for PO creation after transfer
+      setTimeout(() => {
+        window.location.href = "/inventory/replenishment";
+      }, 1500);
     } catch (err: any) {
       setError(err.message);
     } finally {
