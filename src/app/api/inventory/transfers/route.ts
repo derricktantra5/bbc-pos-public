@@ -123,79 +123,20 @@ export async function POST(request: Request) {
       });
     }
 
-    // Auto-create PO per supplier for shortfall items
-    const autoPOs: { supplier: string; items: string[] }[] = [];
+    // Notify shortfalls via WA (POs created separately via replenishment page)
     if (shortfalls.length > 0) {
-      // Group shortfalls by supplierId (null = no supplier)
-      const bySupplier = new Map<string, Shortfall[]>();
-      for (const s of shortfalls) {
-        const key = s.supplierId ?? "__none__";
-        if (!bySupplier.has(key)) bySupplier.set(key, []);
-        bySupplier.get(key)!.push(s);
-      }
-
-      for (const [supplierId, sfItems] of Array.from(bySupplier.entries())) {
-        const totalAmount = sfItems.reduce((sum, s) => sum + s.shortage * s.unitPrice, 0);
-        const po = await prisma.purchaseOrder.create({
-          data: {
-            supplierId: supplierId === "__none__" ? null : supplierId,
-            locationId: fromLocationId, // deliver to warehouse
-            status: "PENDING",
-            totalAmount,
-            items: {
-              create: sfItems.map(s => ({
-                inventoryItemId: s.invId,
-                quantityOrdered: s.shortage,
-                unitPrice: s.unitPrice,
-                subtotal: s.shortage * s.unitPrice,
-                quantityReceived: 0,
-              })),
-            },
-          },
-          include: { supplier: true },
-        });
-
-        autoPOs.push({
-          supplier: po.supplier?.name ?? "Supplier tidak diketahui",
-          items: sfItems.map(s => `${s.name} (${s.shortage} ${s.unit})`),
-        });
-      }
-
-      // Send WA notification
       const fromLoc = await prisma.location.findUnique({ where: { id: fromLocationId } });
       const toLoc = await prisma.location.findUnique({ where: { id: toLocationId } });
 
-      // Compact numbered shortfall list — just show shortage, skip redundant "butuh/tersedia"
       const shortfallLines = shortfalls
         .map((s, i) => `${i + 1}. *${s.name}* — kurang *${s.shortage} ${s.unit}*`)
         .join("\n");
-
-      // PO lines: supplier name → item names only (qty already shown above)
-      const noSupplierItems = autoPOs
-        .filter(po => po.supplier === "Supplier tidak diketahui")
-        .flatMap(po => po.items.map(it => it.split(" (")[0])); // strip "(qty UNIT)"
-
-      const knownPOLines = autoPOs
-        .filter(po => po.supplier !== "Supplier tidak diketahui")
-        .map(po => {
-          const names = po.items.map(it => it.split(" (")[0]).join(", ");
-          return `📋 *${po.supplier}* — ${names}`;
-        });
-
-      if (noSupplierItems.length > 0) {
-        knownPOLines.push(
-          `📋 *(tanpa supplier)* — ${noSupplierItems.join(", ")}`
-        );
-      }
-
-      const poLines = knownPOLines.join("\n");
 
       const message =
         `⚠️ *STOK GUDANG KURANG*\n` +
         `📍 *${fromLoc?.name ?? fromLocationId} → ${toLoc?.name ?? toLocationId}*\n\n` +
         `*Kekurangan (${shortfalls.length} item):*\n${shortfallLines}\n\n` +
-        `*PO Pending (${autoPOs.length} dibuat):*\n${poLines}\n\n` +
-        `_Approve di halaman Purchase Orders._`;
+        `_Buat PO di halaman Replenishment._`;
 
       sendWhatsappMessage(message);
     }
@@ -203,7 +144,6 @@ export async function POST(request: Request) {
     return NextResponse.json({
       transfer,
       shortfalls: shortfalls.map(s => ({ name: s.name, requested: s.requested, available: s.available, shortage: s.shortage })),
-      autoPOs,
     }, { status: 201 });
 
   } catch (error: unknown) {
