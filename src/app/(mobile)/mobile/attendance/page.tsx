@@ -89,9 +89,11 @@ export default function AttendancePage() {
   const capturePhoto = () => {
     if (videoRef.current && canvasRef.current) {
       const ctx = canvasRef.current.getContext("2d");
-      canvasRef.current.width = videoRef.current.videoWidth;
-      canvasRef.current.height = videoRef.current.videoHeight;
-      ctx?.drawImage(videoRef.current, 0, 0);
+      const MAX_WIDTH = 480;
+      const scale = Math.min(1, MAX_WIDTH / videoRef.current.videoWidth);
+      canvasRef.current.width = videoRef.current.videoWidth * scale;
+      canvasRef.current.height = videoRef.current.videoHeight * scale;
+      ctx?.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
       setPhoto(canvasRef.current.toDataURL("image/jpeg", 0.7));
     }
   };
