@@ -1,54 +1,20 @@
 /**
  * Moka POS API Client
- * OAuth 2.0 Client Credentials flow with in-memory token cache.
+ * Uses static Bearer access token from env (no OAuth flow needed).
+ * Env vars: MOKA_ACCESS_TOKEN, MOKA_BUSINESS_ID, MOKA_OUTLET_ID
  */
 
 const MOKA_BASE_URL = process.env.MOKA_API_BASE_URL || "https://api.mokapos.com";
-const MOKA_TOKEN_URL = `${MOKA_BASE_URL}/oauth/token`;
 
-let cachedToken: { token: string; expiresAt: number } | null = null;
-
-/** Get (or refresh) OAuth access token */
-export async function getMokaToken(): Promise<string> {
-    // Return cached if still valid (with 5-min buffer)
-    if (cachedToken && Date.now() < cachedToken.expiresAt - 5 * 60 * 1000) {
-        return cachedToken.token;
-    }
-
-    const clientId = process.env.MOKA_CLIENT_ID;
-    const clientSecret = process.env.MOKA_CLIENT_SECRET;
-
-    if (!clientId || !clientSecret) {
-        throw new Error("MOKA_CLIENT_ID and MOKA_CLIENT_SECRET must be set");
-    }
-
-    const res = await fetch(MOKA_TOKEN_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-            grant_type: "client_credentials",
-            client_id: clientId,
-            client_secret: clientSecret,
-        }),
-    });
-
-    if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Moka OAuth failed (${res.status}): ${text}`);
-    }
-
-    const data = await res.json();
-    cachedToken = {
-        token: data.access_token,
-        expiresAt: Date.now() + (data.expires_in || 7200) * 1000,
-    };
-
-    return cachedToken.token;
+function getMokaToken(): string {
+    const token = process.env.MOKA_ACCESS_TOKEN;
+    if (!token) throw new Error("MOKA_ACCESS_TOKEN must be set in .env");
+    return token;
 }
 
 /** Generic Moka API GET request */
 async function mokaGet(path: string, params?: Record<string, string>) {
-    const token = await getMokaToken();
+    const token = getMokaToken();
     const url = new URL(`${MOKA_BASE_URL}${path}`);
     if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
