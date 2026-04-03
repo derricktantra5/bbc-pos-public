@@ -4,39 +4,97 @@ import { useEffect, useState } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import DateRangePicker, { DateRange } from "@/components/ui/DateRangePicker";
 import { startOfMonth, endOfMonth, format } from "date-fns";
-import { MapPin, Image as ImageIcon , Search, Download } from "lucide-react";
+import { MapPin, Image as ImageIcon, Search, Download, Pencil, Trash2, X, Save } from "lucide-react";
+import { useAlert } from "@/components/ui/AlertContext";
 
 export default function AttendanceReviewPage() {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState("");
-    const [dateRange, setDateRange] = useState<DateRange>({
-        from: startOfMonth(new Date()),
-        to: endOfMonth(new Date())
-    });
-    
-    const filteredData = records.filter((item: any) => 
-        Object.values(item).some(val => 
-            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
-        )
-    );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange>({
+    from: startOfMonth(new Date()),
+    to: endOfMonth(new Date()),
+  });
 
+  const { showAlert, showConfirm } = useAlert();
 
-  // Modal State
+  // Photo lightbox
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`/api/attendance?from=${format(dateRange.from || new Date(), 'yyyy-MM-dd')}&to=${format(dateRange.to || new Date(), 'yyyy-MM-dd')}`)
+  // Edit modal
+  const [editRecord, setEditRecord] = useState<any | null>(null);
+  const [editTimestamp, setEditTimestamp] = useState("");
+  const [editType, setEditType] = useState<"CLOCK_IN" | "CLOCK_OUT">("CLOCK_IN");
+  const [editShiftType, setEditShiftType] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const filteredData = records.filter((item: any) =>
+    [item.employee?.name, item.employee?.role, item.type, item.shiftType]
+      .some(val => val && String(val).toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  const fetchData = () => {
+    setLoading(true);
+    fetch(
+      `/api/attendance?from=${format(dateRange.from || new Date(), "yyyy-MM-dd")}&to=${format(dateRange.to || new Date(), "yyyy-MM-dd")}`
+    )
       .then(res => res.json())
-      .then(data => {
-        setRecords(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error(err);
-        setLoading(false);
+      .then(data => { setRecords(data); setLoading(false); })
+      .catch(err => { console.error(err); setLoading(false); });
+  };
+
+  useEffect(() => { fetchData(); }, [dateRange]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openEdit = (rec: any) => {
+    setEditRecord(rec);
+    // Convert UTC timestamp to local datetime-local input value
+    const local = new Date(rec.timestamp);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setEditTimestamp(
+      `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}T${pad(local.getHours())}:${pad(local.getMinutes())}`
+    );
+    setEditType(rec.type);
+    setEditShiftType(rec.shiftType || "");
+  };
+
+  const saveEdit = async () => {
+    if (!editRecord) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/attendance/${editRecord.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          timestamp: new Date(editTimestamp).toISOString(),
+          type: editType,
+          shiftType: editShiftType || null,
+        }),
       });
-  }, [dateRange]);
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal update"); }
+      showAlert("Absensi berhasil diubah.", { type: "success" });
+      setEditRecord(null);
+      fetchData();
+    } catch (e: any) {
+      showAlert(e.message, { type: "error" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (rec: any) => {
+    const confirmed = await showConfirm(
+      `Hapus absensi ${rec.employee?.name} — ${format(new Date(rec.timestamp), "dd MMM yyyy HH:mm")}?`
+    );
+    if (!confirmed) return;
+    try {
+      const res = await fetch(`/api/attendance/${rec.id}`, { method: "DELETE" });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal hapus"); }
+      showAlert("Absensi dihapus.", { type: "success" });
+      setRecords(prev => prev.filter(r => r.id !== rec.id));
+    } catch (e: any) {
+      showAlert(e.message, { type: "error" });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -50,28 +108,49 @@ export default function AttendanceReviewPage() {
         </div>
       </div>
 
-      <div className="bg-white bg-texture-light ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden mt-6">
+      {/* Search + Export bar */}
+      <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-xl shadow-sm border border-white/50">
+        <div className="relative w-full sm:w-96">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Cari karyawan, tipe shift..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+          />
+        </div>
+        <button
+          onClick={() => downloadCSV(filteredData, "attendance_export.csv")}
+          className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-medium w-full sm:w-auto justify-center"
+        >
+          <Download className="w-4 h-4" /> Export CSV
+        </button>
+      </div>
+
+      <div className="bg-white ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gray-50 bg-texture-light border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                <th className="px-6 py-4 font-bold text-gray-500 uppercase tracking-wider">Karyawan</th>
-                <th className="px-6 py-4 font-bold text-gray-500 uppercase tracking-wider">Tanggal & Waktu</th>
-                <th className="px-6 py-4 font-bold text-gray-500 uppercase tracking-wider">Tipe</th>
-                <th className="px-6 py-4 font-bold text-gray-500 uppercase tracking-wider">Lokasi / GPS</th>
-                <th className="px-6 py-4 font-bold text-gray-500 uppercase tracking-wider text-center">Bukti Selfie</th>
+              <tr className="bg-gray-50 border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-4">Karyawan</th>
+                <th className="px-6 py-4">Tanggal & Waktu</th>
+                <th className="px-6 py-4">Tipe</th>
+                <th className="px-6 py-4">Lokasi / GPS</th>
+                <th className="px-6 py-4 text-center">Selfie</th>
+                <th className="px-6 py-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 bg-white">
               {loading ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500">Memuat data...</td></tr>
-              ) : records.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500">Belum ada absen terekam hari ini.</td></tr>
-              ) : records.map((rec) => (
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">Memuat data...</td></tr>
+              ) : filteredData.length === 0 ? (
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">Tidak ada data absensi.</td></tr>
+              ) : filteredData.map((rec) => (
                 <tr key={rec.id} className="hover:bg-gray-50 transition-colors group">
                   <td className="px-6 py-4">
-                    <p className="font-bold text-gray-900">{rec.employee.name}</p>
-                    <p className="text-xs text-gray-500 font-medium mt-0.5">{rec.employee.role}</p>
+                    <p className="font-bold text-gray-900">{rec.employee?.name}</p>
+                    <p className="text-xs text-gray-500 font-medium mt-0.5">{rec.employee?.role}</p>
                   </td>
                   <td className="px-6 py-4">
                     <p className="text-sm font-bold text-gray-900">{format(new Date(rec.timestamp), "dd MMM yyyy")}</p>
@@ -84,34 +163,58 @@ export default function AttendanceReviewPage() {
                       }`}>
                         {rec.type.replace("_", " ")}
                       </span>
+                      {rec.shiftType && (
+                        <span className="text-[10px] text-gray-400">{rec.shiftType}</span>
+                      )}
                       {rec.isOutOfRange && (
-                        <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-orange-100 text-orange-700 whitespace-nowrap mt-1">
+                        <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-orange-100 text-orange-700 whitespace-nowrap">
                           ⚠️ Luar Radius
                         </span>
                       )}
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <a 
-                      href={`https://maps.google.com/?q=${rec.latitude},${rec.longitude}`} 
-                      target="_blank" 
-                      className="inline-flex items-center text-xs font-bold text-bbc-primary hover:text-bbc-primary/80 bg-bbc-primary/10 px-3 py-1.5 rounded-md transition border border-bbc-primary/20"
-                    >
-                      <MapPin className="w-3.5 h-3.5 mr-1.5" />
-                      Lihat di Peta
-                    </a>
+                    {rec.latitude && rec.longitude ? (
+                      <a
+                        href={`https://maps.google.com/?q=${rec.latitude},${rec.longitude}`}
+                        target="_blank"
+                        className="inline-flex items-center text-xs font-bold text-bbc-primary hover:text-bbc-primary/80 bg-bbc-primary/10 px-3 py-1.5 rounded-md transition border border-bbc-primary/20"
+                      >
+                        <MapPin className="w-3.5 h-3.5 mr-1.5" /> Lihat di Peta
+                      </a>
+                    ) : (
+                      <span className="text-xs text-gray-400">—</span>
+                    )}
                   </td>
-                  <td className="px-6 py-4 text-center flex justify-center">
+                  <td className="px-6 py-4 text-center">
                     {rec.photoUrl ? (
-                      <button 
+                      <button
                         onClick={() => setSelectedPhoto(rec.photoUrl)}
-                        className="p-2 border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-bbc-primary transition group-hover:bg-white"
+                        className="p-2 border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-bbc-primary transition"
                       >
                         <ImageIcon className="w-5 h-5" />
                       </button>
                     ) : (
-                      <span className="text-xs text-gray-400 font-medium">Tidak ada foto</span>
+                      <span className="text-xs text-gray-400">—</span>
                     )}
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => openEdit(rec)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                        title="Edit"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(rec)}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+                        title="Hapus"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -120,16 +223,76 @@ export default function AttendanceReviewPage() {
         </div>
       </div>
 
+      {/* Photo lightbox */}
       {selectedPhoto && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedPhoto(null)}>
-          <div className="bg-white rounded-xl shadow-2xl p-2 max-w-sm w-full relative" onClick={e => e.stopPropagation()}>
+          <div className="bg-white rounded-xl shadow-2xl p-2 max-w-sm w-full" onClick={e => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={selectedPhoto} alt="Selfie Absen" className="w-full rounded-lg" />
-            <button 
-              onClick={() => setSelectedPhoto(null)} 
-              className="mt-3 w-full bg-red-50 text-red-600 p-2 rounded-lg font-bold hover:bg-red-100"
-            >
+            <button onClick={() => setSelectedPhoto(null)} className="mt-3 w-full bg-red-50 text-red-600 p-2 rounded-lg font-bold hover:bg-red-100">
               Tutup Foto
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Edit modal */}
+      {editRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold text-gray-900">Edit Absensi</h2>
+              <button onClick={() => setEditRecord(null)} className="p-1 rounded hover:bg-gray-100">
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            <p className="text-sm text-gray-500">{editRecord.employee?.name}</p>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Waktu</label>
+                <input
+                  type="datetime-local"
+                  value={editTimestamp}
+                  onChange={e => setEditTimestamp(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Tipe</label>
+                <select
+                  value={editType}
+                  onChange={e => setEditType(e.target.value as "CLOCK_IN" | "CLOCK_OUT")}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+                >
+                  <option value="CLOCK_IN">CLOCK IN</option>
+                  <option value="CLOCK_OUT">CLOCK OUT</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Shift</label>
+                <input
+                  type="text"
+                  value={editShiftType}
+                  onChange={e => setEditShiftType(e.target.value)}
+                  placeholder="Nama shift (opsional)"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => setEditRecord(null)} className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm font-semibold hover:bg-gray-50">
+                Batal
+              </button>
+              <button
+                onClick={saveEdit}
+                disabled={saving}
+                className="flex-1 bg-bbc-primary text-white rounded-lg py-2 text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 hover:bg-bbc-primary/90"
+              >
+                <Save className="w-4 h-4" /> {saving ? "Menyimpan..." : "Simpan"}
+              </button>
+            </div>
           </div>
         </div>
       )}

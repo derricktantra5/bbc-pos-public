@@ -75,9 +75,11 @@ export default function AttendancePage() {
   const capturePhoto = () => {
     if (videoRef.current && canvasRef.current) {
       const ctx = canvasRef.current.getContext("2d");
-      canvasRef.current.width = videoRef.current.videoWidth;
-      canvasRef.current.height = videoRef.current.videoHeight;
-      ctx?.drawImage(videoRef.current, 0, 0);
+      const MAX_WIDTH = 480;
+      const scale = Math.min(1, MAX_WIDTH / videoRef.current.videoWidth);
+      canvasRef.current.width = videoRef.current.videoWidth * scale;
+      canvasRef.current.height = videoRef.current.videoHeight * scale;
+      ctx?.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
       setPhoto(canvasRef.current.toDataURL("image/jpeg", 0.7));
     }
   };
@@ -134,7 +136,10 @@ export default function AttendancePage() {
           photoUrl: photo,
         }),
       });
-      if (!res.ok) throw new Error("Gagal merekam absensi");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal merekam absensi");
+      }
       showAlert(`Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, { type: "success" });
       setTimeout(() => {
         setSelectedEmployeeId("");

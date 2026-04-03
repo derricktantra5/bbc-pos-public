@@ -15,10 +15,11 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "OTHERS", names: ["Himalayan Salt", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "Konjac Jelly"] },
   { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
   { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
+  { label: "FOAM (Semi-Finished)", names: ["Macchiato Foam", "Mango Foam", "Strawberry Foam", "Matcha Foam", "Chocolate Foam", "Butterscotch Foam", "Hazelnut Foam", "Caramel Foam"] },
 ];
 
-// Skip SEMI_FINISHED items (shot = espresso, serving = batch output) — not physically opname-able
-// "ml" and "gr" removed: all items now normalized to "gram" and ARE countable
+// Skip non-countable units only (shot = espresso dose)
+// SEMI_FINISHED items (foam) ARE included — they persist in fridge overnight and need opname
 const SKIP_UNITS = new Set(["shot", "serving"]);
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -30,6 +31,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   "OTHERS": "bg-gray-600",
   "DISPOSABLE": "bg-blue-700",
   "OPERASIONAL": "bg-slate-700",
+  "FOAM (Semi-Finished)": "bg-pink-600",
   "Belum Dikategorikan": "bg-orange-600",
 };
 

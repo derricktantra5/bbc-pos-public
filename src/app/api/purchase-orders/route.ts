@@ -30,7 +30,6 @@ export async function POST(request: Request) {
     const { locationId, supplierId, items, source } = body;
 
     // Server-side validation
-    if (!supplierId) return NextResponse.json({ error: "supplierId wajib diisi" }, { status: 400 });
     if (!locationId) return NextResponse.json({ error: "locationId wajib diisi" }, { status: 400 });
     if (!Array.isArray(items) || items.length === 0) return NextResponse.json({ error: "Minimal satu item" }, { status: 400 });
     if (items.some((i: any) => !i.inventoryItemId || i.quantity <= 0)) {
@@ -43,7 +42,7 @@ export async function POST(request: Request) {
     const po = await prisma.purchaseOrder.create({
       data: {
         locationId,
-        supplierId,
+        supplierId: supplierId || null,
         status: "PENDING",
         totalAmount,
         ...(source ? { source: String(source) } : {}),

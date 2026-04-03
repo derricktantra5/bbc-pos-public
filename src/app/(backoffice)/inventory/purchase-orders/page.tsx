@@ -231,6 +231,19 @@ export default function PurchaseOrdersPage() {
         inventoryItems={inventoryItems}
         suppliers={suppliers}
       />
+
+      {selectedPO && (
+        <ReceivePOModal
+          isOpen={receiveModalOpen}
+          onClose={() => { setReceiveModalOpen(false); setSelectedPO(null); }}
+          po={selectedPO}
+          onSuccess={() => {
+            setReceiveModalOpen(false);
+            setSelectedPO(null);
+            fetchData();
+          }}
+        />
+      )}
     </div>
   );
 }

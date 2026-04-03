@@ -8,7 +8,7 @@ export async function PATCH(
     try {
         const { id } = params;
         const body = await req.json();
-        const { name, positionType, dayType, startTime, endTime, isLongShift, lateToleranceMinutes, isActive } = body;
+        const { name, positionType, dayType, startTime, endTime, isLongShift, lateToleranceMinutes, isActive, wageMultiplier } = body;
 
         const template = await prisma.shiftTemplate.update({
             where: { id },
@@ -21,6 +21,7 @@ export async function PATCH(
                 ...(isLongShift !== undefined && { isLongShift: Boolean(isLongShift) }),
                 ...(lateToleranceMinutes !== undefined && { lateToleranceMinutes: Number(lateToleranceMinutes) }),
                 ...(isActive !== undefined && { isActive: Boolean(isActive) }),
+                ...(wageMultiplier !== undefined && { wageMultiplier: Number(wageMultiplier) }),
             },
         });
         return NextResponse.json(template);

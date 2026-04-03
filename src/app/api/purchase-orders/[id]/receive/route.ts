@@ -57,11 +57,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
                 if (itemData) {
                     const currentAvgCost = itemData.averageCost || 0;
+                    const unitsPerPkg = itemData.unitsPerPkg || 1;
                     const newTotalStock = currentStockTotal + quantityReceived;
                     let newAvgCost = currentAvgCost;
-                    
+
+                    // MAC per base unit (gram/ml): both sides in Rp, denominator in base units
+                    // quantityReceived & currentStockTotal are in purchaseUnit (BAG/BOTTLE)
+                    // unitPrice is Rp/purchaseUnit; averageCost is Rp/base-unit
                     if (newTotalStock > 0) {
-                        newAvgCost = ((currentStockTotal * currentAvgCost) + (quantityReceived * poItem.unitPrice)) / newTotalStock;
+                        newAvgCost = (
+                            (currentStockTotal * unitsPerPkg * currentAvgCost) +
+                            (quantityReceived * poItem.unitPrice)
+                        ) / (newTotalStock * unitsPerPkg);
                     }
 
                     await tx.inventoryItem.update({

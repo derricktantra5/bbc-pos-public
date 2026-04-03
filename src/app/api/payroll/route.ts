@@ -65,7 +65,7 @@ export async function POST(req: Request) {
             // 2. shift_earnings: isLongShift ? shiftRate*2 : shiftRate
             for (const att of attendances) {
                 const tmpl = (att as any).shiftTemplate;
-                const multiplier = tmpl?.isLongShift ? 2 : 1;
+                const multiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
                 shiftEarnings += shiftRate * multiplier;
 
                 // 3. meal_allowance: isLongShift && mealLongShiftX2 ? mealPerShift*2 : mealPerShift

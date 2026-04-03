@@ -100,31 +100,31 @@ export default function ReplenishmentPage() {
             const d: ReplenishmentData = await res.json();
             setData(d);
 
-            // Pre-fill transfer qtys
+            // Pre-fill transfer qtys — ceil to nearest whole unit (can't transfer fractions of BAG/BOTTLE)
             const tq: Record<string, number> = {};
             d.cafeItems.forEach(item => {
-                if (item.availableFromWarehouse > 0) tq[item.inventoryItemId] = item.availableFromWarehouse;
+                if (item.availableFromWarehouse > 0) tq[item.inventoryItemId] = Math.ceil(item.availableFromWarehouse);
             });
             setTransferQtys(tq);
 
-            // Pre-fill PO qtys = shortage + buffer (2× buffer target), check all valid items
+            // Pre-fill PO qtys = shortage + buffer (2× buffer target), check all items (with or without supplier)
             const pq: Record<string, number> = {};
             const pc = new Set<string>();
             d.cafeItems.forEach(item => {
                 if (item.needFromPO > 0) {
                     pq[item.inventoryItemId] = item.needFromPO + item.cafeBuffer;
-                    if (item.supplierId) pc.add(item.inventoryItemId);
+                    pc.add(item.inventoryItemId);
                 }
             });
             setPoQtys(pq);
             setPoChecked(pc);
 
-            // Pre-fill warehouse PO qtys, check all valid items
+            // Pre-fill warehouse PO qtys, check all items
             const wq: Record<string, number> = {};
             const wc = new Set<string>();
             d.warehouseShortages.forEach(item => {
                 wq[item.inventoryItemId] = item.shortage + item.warehouseBuffer;
-                if (item.supplierId) wc.add(item.inventoryItemId);
+                wc.add(item.inventoryItemId);
             });
             setWarehousePoQtys(wq);
             setWarehousePoChecked(wc);
@@ -212,9 +212,8 @@ export default function ReplenishmentPage() {
         const qtys = warehouseMode ? warehousePoQtys : poQtys;
         const checked = warehouseMode ? warehousePoChecked : poChecked;
 
-        // Filter groups to only include checked items with valid supplier
+        // Filter groups to only include checked items (no-supplier groups allowed — supplierId will be null)
         const groupsToCreate = Object.values(bySupplier)
-            .filter(g => g.supplierId)
             .map(g => ({
                 ...g,
                 items: g.items.filter(i => checked.has(i.inventoryItemId)),
@@ -390,9 +389,9 @@ export default function ReplenishmentPage() {
                                                 <td className="px-4 py-3 text-right text-orange-600 font-medium">{qtyDisplay(item.shortage)}</td>
                                                 <td className="px-4 py-3 text-right text-gray-700">{qtyDisplay(item.warehouseQty)}</td>
                                                 <td className="px-4 py-3">
-                                                    <input type="number" min="0" step="0.5"
-                                                        value={transferQtys[item.inventoryItemId] ?? item.availableFromWarehouse}
-                                                        onChange={e => setTransferQtys(prev => ({ ...prev, [item.inventoryItemId]: parseFloat(e.target.value) || 0 }))}
+                                                    <input type="number" min="1" step="1"
+                                                        value={transferQtys[item.inventoryItemId] ?? Math.ceil(item.availableFromWarehouse)}
+                                                        onChange={e => setTransferQtys(prev => ({ ...prev, [item.inventoryItemId]: Math.max(1, parseInt(e.target.value) || 1) }))}
                                                         className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
                                                     />
                                                 </td>
@@ -442,34 +441,30 @@ export default function ReplenishmentPage() {
                             </div>
 
                             {Object.entries(poBySupplier).map(([key, group]) => {
-                                const validIds = group.items.filter(i => group.supplierId).map(i => i.inventoryItemId);
-                                const checkedInGroup = validIds.filter(id => poChecked.has(id));
-                                const allGroupChecked = validIds.length > 0 && checkedInGroup.length === validIds.length;
+                                const allIds = group.items.map(i => i.inventoryItemId);
+                                const checkedInGroup = allIds.filter(id => poChecked.has(id));
+                                const allGroupChecked = allIds.length > 0 && checkedInGroup.length === allIds.length;
                                 const someGroupChecked = checkedInGroup.length > 0 && !allGroupChecked;
 
                                 return (
                                     <div key={key}>
                                         {/* Supplier group header */}
                                         <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center gap-3">
-                                            {group.supplierId ? (
-                                                <input
-                                                    type="checkbox"
-                                                    checked={allGroupChecked}
-                                                    ref={el => { if (el) el.indeterminate = someGroupChecked; }}
-                                                    onChange={() => toggleSupplierGroup(validIds, allGroupChecked, false)}
-                                                    className="w-4 h-4 accent-green-600 cursor-pointer"
-                                                    title="Pilih semua dari supplier ini"
-                                                />
-                                            ) : (
-                                                <span className="w-4 h-4" />
-                                            )}
+                                            <input
+                                                type="checkbox"
+                                                checked={allGroupChecked}
+                                                ref={el => { if (el) el.indeterminate = someGroupChecked; }}
+                                                onChange={() => toggleSupplierGroup(allIds, allGroupChecked, false)}
+                                                className="w-4 h-4 accent-green-600 cursor-pointer"
+                                                title="Pilih semua dari supplier ini"
+                                            />
                                             <Truck className="w-4 h-4 text-gray-400" />
                                             <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide flex-1">
-                                                {group.supplierName ?? "— Supplier belum diset —"}
+                                                {group.supplierName ?? "NO SUPPLIER / SHOPEE"}
                                             </span>
                                             {!group.supplierId && (
-                                                <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                    <AlertTriangle className="w-3 h-3" /> Tidak bisa dibuat PO
+                                                <span className="text-xs text-orange-500 bg-orange-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                    <AlertTriangle className="w-3 h-3" /> Tanpa supplier
                                                 </span>
                                             )}
                                         </div>
@@ -493,11 +488,11 @@ export default function ReplenishmentPage() {
                                                         const isChecked = poChecked.has(item.inventoryItemId);
                                                         const qty = poQtys[item.inventoryItemId] ?? (item.needFromPO + item.cafeBuffer);
                                                         const estHarga = qty * item.unitPrice;
-                                                        const disabled = !group.supplierId;
+                                                        const disabled = false;
 
                                                         return (
                                                             <tr key={item.inventoryItemId}
-                                                                onClick={() => !disabled && togglePoItem(item.inventoryItemId, isChecked)}
+                                                                onClick={() => togglePoItem(item.inventoryItemId, isChecked)}
                                                                 className={`transition-colors cursor-pointer ${
                                                                     disabled
                                                                         ? "opacity-40 bg-gray-50 cursor-not-allowed"
@@ -597,33 +592,29 @@ export default function ReplenishmentPage() {
                             </div>
 
                             {Object.entries(warehousePoBySupplier).map(([key, group]) => {
-                                const validIds = group.items.filter(() => group.supplierId).map(i => i.inventoryItemId);
-                                const checkedInGroup = validIds.filter(id => warehousePoChecked.has(id));
-                                const allGroupChecked = validIds.length > 0 && checkedInGroup.length === validIds.length;
+                                const allIds = group.items.map(i => i.inventoryItemId);
+                                const checkedInGroup = allIds.filter(id => warehousePoChecked.has(id));
+                                const allGroupChecked = allIds.length > 0 && checkedInGroup.length === allIds.length;
                                 const someGroupChecked = checkedInGroup.length > 0 && !allGroupChecked;
 
                                 return (
                                     <div key={key}>
                                         <div className="px-4 py-2 bg-gray-50 border-t border-gray-200 flex items-center gap-3">
-                                            {group.supplierId ? (
-                                                <input
-                                                    type="checkbox"
-                                                    checked={allGroupChecked}
-                                                    ref={el => { if (el) el.indeterminate = someGroupChecked; }}
-                                                    onChange={() => toggleSupplierGroup(validIds, allGroupChecked, true)}
-                                                    className="w-4 h-4 accent-orange-500 cursor-pointer"
-                                                    title="Pilih semua dari supplier ini"
-                                                />
-                                            ) : (
-                                                <span className="w-4 h-4" />
-                                            )}
+                                            <input
+                                                type="checkbox"
+                                                checked={allGroupChecked}
+                                                ref={el => { if (el) el.indeterminate = someGroupChecked; }}
+                                                onChange={() => toggleSupplierGroup(allIds, allGroupChecked, true)}
+                                                className="w-4 h-4 accent-orange-500 cursor-pointer"
+                                                title="Pilih semua dari supplier ini"
+                                            />
                                             <Truck className="w-4 h-4 text-gray-400" />
                                             <span className="text-xs font-semibold text-gray-600 uppercase tracking-wide flex-1">
-                                                {group.supplierName ?? "— Supplier belum diset —"}
+                                                {group.supplierName ?? "NO SUPPLIER / SHOPEE"}
                                             </span>
                                             {!group.supplierId && (
-                                                <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                    <AlertTriangle className="w-3 h-3" /> Tidak bisa dibuat PO
+                                                <span className="text-xs text-orange-500 bg-orange-50 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                                    <AlertTriangle className="w-3 h-3" /> Tanpa supplier
                                                 </span>
                                             )}
                                         </div>
@@ -647,11 +638,11 @@ export default function ReplenishmentPage() {
                                                         const isChecked = warehousePoChecked.has(item.inventoryItemId);
                                                         const qty = warehousePoQtys[item.inventoryItemId] ?? (item.shortage + item.warehouseBuffer);
                                                         const estHarga = qty * item.unitPrice;
-                                                        const disabled = !group.supplierId;
+                                                        const disabled = false;
 
                                                         return (
                                                             <tr key={item.inventoryItemId}
-                                                                onClick={() => !disabled && toggleWarehousePoItem(item.inventoryItemId, isChecked)}
+                                                                onClick={() => toggleWarehousePoItem(item.inventoryItemId, isChecked)}
                                                                 className={`transition-colors cursor-pointer ${
                                                                     disabled
                                                                         ? "opacity-40 bg-gray-50 cursor-not-allowed"

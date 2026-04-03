@@ -175,20 +175,39 @@ Cari member by nama atau nomor HP. Mendukung partial match.
 **Query params:** `q` atau `phone` (keduanya diterima)
 
 **Behavior:**
-- Query kosong → return top 7 by `cupCount` desc (most stamps first)
+- Query kosong → return top 7 by stamps desc (most stamps first) — data live dari `bigbrewcoffee_members`
 - Query isi → filter by `phone contains` OR `name contains`, max 7 results
+- **Data stamps selalu real-time** — diambil langsung dari DB `bigbrewcoffee_members`, bukan cache lokal
 - **Selalu return array** — tidak pernah return single object atau 404
 - Return `[]` jika tidak ada hasil
 
 **Response:**
 ```json
 [
-  { "id": "clxxx", "name": "Budi Santoso", "phone": "628123456789", "cupCount": 7 },
-  { "id": "clyyy", "name": "Siti Rahayu",  "phone": "628987654321", "cupCount": 3 }
+  { "id": "clxxx", "name": "Budi Santoso", "phone": "628123456789", "cupCount": 7, "walletBalance": 50000 },
+  { "id": "clyyy", "name": "Siti Rahayu",  "phone": "628987654321", "cupCount": 3, "walletBalance": 0 }
 ]
 ```
 
 > **Penting:** Nomor HP di DB disimpan format `62XXXXXXXXXX`. Jika input dari QR/user dalam format `08XXXXXXXXXX`, normalisasi dulu: `"0" + rest → "62" + rest`.
+
+#### `GET /api/members/membership?phone=<phone>`
+Ambil unclaimed rewards member secara real-time dari `bigbrewcoffee_members`.
+
+**Response:**
+```json
+{ "unclaimed": [{ "type": "TWENTY_FIVE", "stamp": 3, "label": "25% Off (3 stamps)" }], "total": 1 }
+```
+
+#### `POST /api/members/membership`
+Tambah stamp ke member setelah transaksi. Langsung update `bigbrewcoffee_members` — tidak perlu sync manual.
+
+**Body:**
+```json
+{ "phone": "628123456789", "drinks": 2 }
+```
+
+> Auto-claim reward jika milestone tercapai (stamp 3=25%, 7=50%, 10=free). Satu siklus per 10 stamp.
 
 ---
 
@@ -290,17 +309,30 @@ Buat PO baru.
 {
   "supplierId": "clxxx",
   "locationId": "clyyy",
+  "source": "replenishment",
   "items": [
     {
       "inventoryItemId": "clzzz",
-      "quantity": 5,
-      "unitPrice": 135420
+      "quantity": 10,
+      "unitPrice": 330000
     }
   ]
 }
 ```
-> - `quantity` = jumlah **unit beli** (5 BOTTLE)
-> - `unitPrice` = harga per **unit beli** = `averageCost × unitsPerPkg`
+> - `supplierId` — **opsional (boleh null)**. Jika item tidak punya supplier (beli manual/Shopee), kirim `null` atau omit field ini.
+> - `locationId` — **wajib**. ID gudang atau cafe tujuan pengiriman.
+> - `source` — opsional tag. Kirim `"replenishment"` jika PO dibuat dari flow replenishment, supaya muncul badge di PO list.
+> - `quantity` = jumlah **unit beli** (`purchaseUnit`). Contoh: `10` BAG, bukan 10.000 gram.
+> - `unitPrice` = harga per **unit beli** = `averageCost × unitsPerPkg`. Contoh: Rp 330/gram × 1000 gram/BAG = **Rp 330.000/BAG**.
+
+**⚠️ Kesalahan umum — unit PO:**
+```
+❌ SALAH: quantity=10000, unitPrice=330  ← ini gram dan Rp/gram
+✅ BENAR: quantity=10,   unitPrice=330000 ← ini BAG dan Rp/BAG
+
+Total sama (Rp 3.300.000) tapi yang salah akan menambah 10.000 BAG ke stok
+setelah receive, bukan 10 BAG!
+```
 
 #### `POST /api/purchase-orders/:id/receive`
 Terima barang dari PO. **Ini yang trigger update `averageCost` (Moving Average Cost) otomatis.**
@@ -385,7 +417,8 @@ Catat pengeluaran baru. Auto-create COA jika belum ada.
   ]
 }
 ```
-> `quantity` = dalam unit beli (`purchase_unit`). Contoh: `5` BOTTLE, bukan 5000 gram.
+> - `quantity` = dalam unit beli (`purchase_unit`). Contoh: `5` BOTTLE, bukan 5000 gram.
+> - **Minimal 1** — tidak boleh kirim qty < 1. Selalu integer atau desimal ≥ 1.
 
 **Response (201):**
 ```json
@@ -555,14 +588,24 @@ const stokCafe = item.stocks.find(s => s.location.type === "CAFE")?.quantity ?? 
 // contoh: stokCafe = 3 → artinya 3 BOTTLE
 
 // Buat PO — quantity dalam unit beli, unitPrice = harga per unit beli:
+// Contoh: Dillco Chocolate Java — BAG, unitsPerPkg=1000, averageCost=330 Rp/gram
+// unitPrice = 330 × 1000 = 330.000 Rp/BAG | quantity = 10 BAG (BUKAN 10.000 gram)
 await fetch(`${BASE}/api/purchase-orders`, {
   method: "POST",
   headers,
   body: JSON.stringify({
-    supplierId,
+    supplierId: supplierId ?? null,  // null jika tidak ada supplier (Shopee, dll)
     locationId,
-    items: [{ inventoryItemId, quantity: 5, unitPrice: hargaPerUnitBeli }]
+    source: "replenishment",         // opsional — tambahkan jika dari flow replenishment
+    items: [{ inventoryItemId, quantity: 10, unitPrice: 330000 }]
   })
+});
+
+// Tambah stamp setelah transaksi member (langsung ke bigbrewcoffee_members):
+await fetch(`${BASE}/api/members/membership`, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({ phone: "628123456789", drinks: 2 })
 });
 ```
 
@@ -588,6 +631,10 @@ Jika 401/307 redirect ke `/api/auth/signin` → token WA salah atau tidak ada.
 | `averageCost` = harga per botol/kg | `averageCost` = harga per **gram** (atau per pcs) |
 | Harga per unit beli = `averageCost` | Harga per unit beli = **`averageCost × unitsPerPkg`** |
 | `stocks.quantity` = jumlah gram | `stocks.quantity` = jumlah **unit beli** (BOTTLE, GALON, KG, dst) |
-| PO `unitPrice` diisi harga/gram | PO `unitPrice` = harga per **unit beli** |
+| PO `quantity=10000, unitPrice=330` (gram & Rp/gram) | PO `quantity=10, unitPrice=330000` (**BAG & Rp/BAG**) |
+| PO `unitPrice` diisi harga/gram | PO `unitPrice` = harga per **unit beli** = `averageCost × unitsPerPkg` |
+| PO gagal karena tidak ada supplier | `supplierId` **boleh null** — item tanpa supplier tetap bisa di-PO |
 | POST expense tanpa `ledgerGroup` | Wajib isi `ledgerGroup` |
 | Transfer `quantity` dalam gram | Transfer `quantity` dalam **unit beli** |
+| Transfer atau PO `quantity` < 1 | Qty minimum **1** — tidak ada transfer/PO setengah BOTTLE |
+| Tambah stamp via HTTP ke bigbrewcoffee.id | Gunakan `POST /api/members/membership` — langsung update DB, tidak perlu sync manual |

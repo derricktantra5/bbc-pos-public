@@ -144,7 +144,10 @@ export default function AttendancePage() {
           photoUrl: photo,
         }),
       });
-      if (!res.ok) throw new Error("Gagal merekam absensi");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal merekam absensi");
+      }
       showAlert(`Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, { type: "success" });
       setTimeout(() => {
         setSelectedEmployeeId("");

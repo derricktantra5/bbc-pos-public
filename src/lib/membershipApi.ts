@@ -1,5 +1,5 @@
-// Membership API base URL — set env var MEMBERSHIP_API_URL=https://bigbrewcoffee.id
-const BASE_URL = process.env.MEMBERSHIP_API_URL || "https://bigbrewcoffee.id";
+import memberDb from './memberDb';
+import { prisma } from './prisma';
 
 export type Reward = {
     type: string;
@@ -12,76 +12,122 @@ export type RewardResult = {
     total: number;
 };
 
-// Module-level session cookie cache
-let sessionCookie: string | null = null;
-
-async function authenticate(): Promise<string> {
-    const res = await fetch(`${BASE_URL}/api/admin/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: process.env.MEMBERSHIP_API_PASSWORD }),
-    });
-
-    if (!res.ok) {
-        throw new Error(`Membership auth failed: ${res.status}`);
-    }
-
-    const setCookie = res.headers.get("set-cookie");
-    if (!setCookie) {
-        throw new Error("No session cookie returned from membership API");
-    }
-
-    // Extract connect.sid value
-    const match = setCookie.match(/connect\.sid=([^;]+)/);
-    if (!match) {
-        throw new Error("Could not parse connect.sid from set-cookie header");
-    }
-
-    sessionCookie = `connect.sid=${match[1]}`;
-    return sessionCookie;
+function parseJsonArray(raw: string | null | undefined): any[] {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw;
+    try { return JSON.parse(raw); } catch { return []; }
 }
 
-async function getSessionCookie(): Promise<string> {
-    if (sessionCookie) return sessionCookie;
-    return authenticate();
-}
+function computeUnclaimed(stamps: number, claimedRewards: string[]): Reward[] {
+    const unclaimed: Reward[] = [];
+    const currentCycle = Math.floor(stamps / 10) + 1;
+    const progress = stamps % 10;
 
-async function authenticatedFetch(url: string, options: RequestInit = {}): Promise<Response> {
-    const cookie = await getSessionCookie();
-    const res = await fetch(url, {
-        ...options,
-        headers: {
-            ...options.headers,
-            Cookie: cookie,
-        },
-    });
+    for (let cycle = 1; cycle <= currentCycle; cycle++) {
+        const baseStamp = (cycle - 1) * 10;
 
-    // Re-auth on 401 and retry once
-    if (res.status === 401) {
-        sessionCookie = null;
-        const newCookie = await authenticate();
-        return fetch(url, {
-            ...options,
-            headers: {
-                ...options.headers,
-                Cookie: newCookie,
-            },
-        });
+        // 25% at stamp 3
+        if (cycle < currentCycle || progress >= 3) {
+            const stamp = baseStamp + 3;
+            const id = `TWENTY_FIVE_${stamp}`;
+            if (!claimedRewards.includes(id) && stamps >= stamp) {
+                unclaimed.push({ type: 'TWENTY_FIVE', stamp, label: `25% Off (${stamp} stamps)` });
+            }
+        }
+
+        // 50% at stamp 7
+        if (cycle < currentCycle || progress >= 7) {
+            const stamp = baseStamp + 7;
+            const id = `FIFTY_${stamp}`;
+            if (!claimedRewards.includes(id) && stamps >= stamp) {
+                unclaimed.push({ type: 'FIFTY', stamp, label: `50% Off (${stamp} stamps)` });
+            }
+        }
+
+        // Free at stamp 10
+        if (cycle < currentCycle || progress >= 10 || (progress === 0 && stamps >= 10)) {
+            const stamp = cycle * 10;
+            const id = `FREE_${stamp}`;
+            if (!claimedRewards.includes(id) && stamps >= stamp) {
+                unclaimed.push({ type: 'FREE', stamp, label: `Free Drink (${stamp} stamps)` });
+            }
+        }
     }
 
-    return res;
+    return unclaimed;
+}
+
+export async function getMembershipRewards(phone: string): Promise<RewardResult> {
+    try {
+        const [rows] = await memberDb.execute<any[]>(
+            'SELECT stamps, claimedRewards FROM members WHERE phone = ?',
+            [phone]
+        );
+        if (!rows.length) return { unclaimed: [], total: 0 };
+
+        const row = rows[0];
+        const stamps = row.stamps || 0;
+        const claimedRewards = parseJsonArray(row.claimedRewards) as string[];
+        const unclaimed = computeUnclaimed(stamps, claimedRewards);
+        return { unclaimed, total: unclaimed.length };
+    } catch (error) {
+        console.error('[MembershipAPI] getMembershipRewards error:', error);
+        return { unclaimed: [], total: 0 };
+    }
 }
 
 export async function addStampsToMembership(phone: string, drinks: number): Promise<boolean> {
     try {
-        const res = await authenticatedFetch(`${BASE_URL}/api/admin/member/add-stamps`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone, drinks }),
+        const [rows] = await memberDb.execute<any[]>(
+            'SELECT stamps, claimedRewards, purchaseHistory, rewardHistory FROM members WHERE phone = ?',
+            [phone]
+        );
+        if (!rows.length) return false;
+
+        const row = rows[0];
+        const oldStamps = row.stamps || 0;
+        const newStamps = oldStamps + drinks;
+        const claimedRewards = parseJsonArray(row.claimedRewards) as string[];
+        const purchaseHistory = parseJsonArray(row.purchaseHistory);
+        const rewardHistory = parseJsonArray(row.rewardHistory);
+
+        // Record purchase
+        purchaseHistory.push({
+            drinks,
+            stampsAdded: drinks,
+            timestamp: new Date().toISOString(),
+            totalStampsAfter: newStamps,
         });
-        return res.ok;
+
+        // Auto-claim newly earned rewards
+        const currentCycle = Math.floor(newStamps / 10) + 1;
+        for (let cycle = 1; cycle <= currentCycle; cycle++) {
+            const baseStamp = (cycle - 1) * 10;
+            const milestones: [number, string, string][] = [
+                [baseStamp + 3, 'TWENTY_FIVE', '25% Off'],
+                [baseStamp + 7, 'FIFTY', '50% Off'],
+                [cycle * 10, 'FREE', 'Free Drink'],
+            ];
+            for (const [stamp, type, label] of milestones) {
+                const id = `${type}_${stamp}`;
+                if (newStamps >= stamp && !claimedRewards.includes(id)) {
+                    claimedRewards.push(id);
+                    rewardHistory.push({ type, stamp, label: `${label} (${stamp} stamps)`, timestamp: new Date().toISOString() });
+                }
+            }
+        }
+
+        await memberDb.execute(
+            'UPDATE members SET stamps = ?, claimedRewards = ?, purchaseHistory = ?, rewardHistory = ? WHERE phone = ?',
+            [newStamps, JSON.stringify(claimedRewards), JSON.stringify(purchaseHistory), JSON.stringify(rewardHistory), phone]
+        );
+
+        // Keep local cupCount in sync
+        await prisma.member.updateMany({ where: { phone }, data: { cupCount: newStamps } });
+
+        return true;
     } catch (error) {
-        console.error("[MembershipAPI] addStamps error:", error);
+        console.error('[MembershipAPI] addStampsToMembership error:', error);
         return false;
     }
 }
@@ -91,31 +137,34 @@ export async function redeemMemberReward(
     rewards: Array<{ type: string; stamp: number }>
 ): Promise<boolean> {
     try {
-        const res = await authenticatedFetch(`${BASE_URL}/api/admin/member/redeem`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone, rewards }),
-        });
-        return res.ok;
-    } catch (error) {
-        console.error("[MembershipAPI] redeemMemberReward error:", error);
-        return false;
-    }
-}
+        const [rows] = await memberDb.execute<any[]>(
+            'SELECT claimedRewards, rewardHistory FROM members WHERE phone = ?',
+            [phone]
+        );
+        if (!rows.length) return false;
 
-export async function getMembershipRewards(phone: string): Promise<RewardResult> {
-    try {
-        const res = await fetch(`${BASE_URL}/api/member/rewards/${encodeURIComponent(phone)}`);
-        if (!res.ok) {
-            return { unclaimed: [], total: 0 };
+        const row = rows[0];
+        const claimedRewards = parseJsonArray(row.claimedRewards) as string[];
+        const rewardHistory = parseJsonArray(row.rewardHistory);
+
+        for (const reward of rewards) {
+            const id = `${reward.type}_${reward.stamp}`;
+            if (!claimedRewards.includes(id)) {
+                claimedRewards.push(id);
+                const label = reward.type === 'FREE' ? `Free Drink (${reward.stamp} stamps)` :
+                    reward.type === 'FIFTY' ? `50% Off (${reward.stamp} stamps)` :
+                    `25% Off (${reward.stamp} stamps)`;
+                rewardHistory.push({ type: reward.type, stamp: reward.stamp, label, timestamp: new Date().toISOString() });
+            }
         }
-        const data = await res.json();
-        return {
-            unclaimed: Array.isArray(data.unclaimed) ? data.unclaimed : [],
-            total: data.total ?? 0,
-        };
+
+        await memberDb.execute(
+            'UPDATE members SET claimedRewards = ?, rewardHistory = ? WHERE phone = ?',
+            [JSON.stringify(claimedRewards), JSON.stringify(rewardHistory), phone]
+        );
+        return true;
     } catch (error) {
-        console.error("[MembershipAPI] getRewards error:", error);
-        return { unclaimed: [], total: 0 };
+        console.error('[MembershipAPI] redeemMemberReward error:', error);
+        return false;
     }
 }

@@ -68,6 +68,14 @@ export async function POST(request: Request) {
             }
         }
 
+        // 2a. Fallback: resolve shiftTemplate by name if still unlinked
+        if (!resolvedShiftTemplateId && shiftType) {
+            const tmplByName = await prisma.shiftTemplate.findFirst({
+                where: { name: shiftType, isActive: true },
+            });
+            if (tmplByName) resolvedShiftTemplateId = tmplByName.id;
+        }
+
         // 2. Resolve shift template (from body or scheduled shift)
         let shiftTemplate = null;
         if (resolvedShiftTemplateId) {

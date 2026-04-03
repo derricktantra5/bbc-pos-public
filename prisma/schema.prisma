@@ -476,7 +476,7 @@ model Attendance {
   type             String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
   shiftType        String?  @map("shift_type")   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
   timestamp        DateTime @default(now())
-  photoUrl         String?  @map("photo_url") @db.Text
+  photoUrl         String?  @map("photo_url") @db.MediumText
   latitude         Float?
   longitude        Float?
   isLate           Boolean  @default(false) @map("is_late")
@@ -726,6 +726,7 @@ model ShiftTemplate {
   startTime            String   @map("start_time") // "08:30"
   endTime              String   @map("end_time") // "16:45"
   isLongShift          Boolean  @default(false) @map("is_long_shift")
+  wageMultiplier       Float    @default(1.0) @map("wage_multiplier")
   lateToleranceMinutes Int      @default(0) @map("late_tolerance_minutes")
   isActive             Boolean  @default(true) @map("is_active")
   attendances          Attendance[]

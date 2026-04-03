@@ -24,7 +24,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { name, positionType, dayType, startTime, endTime, isLongShift, lateToleranceMinutes } = body;
+        const { name, positionType, dayType, startTime, endTime, isLongShift, lateToleranceMinutes, wageMultiplier } = body;
 
         if (!name?.trim() || !startTime || !endTime) {
             return NextResponse.json({ error: "name, startTime, endTime are required" }, { status: 400 });
@@ -39,6 +39,7 @@ export async function POST(req: Request) {
                 endTime,
                 isLongShift: Boolean(isLongShift),
                 lateToleranceMinutes: Number(lateToleranceMinutes) || 0,
+                wageMultiplier: wageMultiplier !== undefined ? Number(wageMultiplier) : 1.0,
             },
         });
         return NextResponse.json(template, { status: 201 });

@@ -45,11 +45,16 @@ export async function POST() {
         let updated = 0;
 
         for (const ext of externalMembers) {
-            const phone = String(ext.phone || ext.phoneNumber || "").trim();
+            const rawPhone = String(ext.phone || ext.phoneNumber || "").trim();
             const name = String(ext.name || ext.fullName || "Unknown").trim();
             const cupCount = Number(ext.stamps || ext.cupCount || ext.drinks || 0);
 
-            if (!phone) continue;
+            if (!rawPhone) continue;
+
+            // Normalize to 62xxx format (DB standard)
+            let phone = rawPhone;
+            if (phone.startsWith("+62")) phone = "62" + phone.slice(3);
+            else if (phone.startsWith("0")) phone = "62" + phone.slice(1);
 
             synced++;
             const existing = await prisma.member.findFirst({ where: { phone } });

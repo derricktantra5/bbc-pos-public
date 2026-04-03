@@ -42,6 +42,7 @@ const navGroups = [
             { label: "Batch Recipes", href: "/inventory/batch-recipes", icon: Layers },
             { label: "Suppliers", href: "/suppliers", icon: Store },
             { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Truck },
+            { label: "Moka Sync", href: "/moka-sync", icon: RefreshCw },
         ]
     },
     {

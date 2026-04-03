@@ -12,6 +12,7 @@ type ShiftTemplate = {
     startTime: string;
     endTime: string;
     isLongShift: boolean;
+    wageMultiplier: number;
     lateToleranceMinutes: number;
     isActive: boolean;
     createdAt: string;
@@ -55,6 +56,7 @@ const emptyForm = {
     startTime: "08:00",
     endTime: "16:00",
     isLongShift: false,
+    wageMultiplier: 1.0,
     lateToleranceMinutes: 0,
 };
 
@@ -150,6 +152,7 @@ export default function ShiftTypesPage() {
             startTime: t.startTime,
             endTime: t.endTime,
             isLongShift: t.isLongShift,
+            wageMultiplier: t.wageMultiplier ?? 1.0,
             lateToleranceMinutes: t.lateToleranceMinutes,
         });
         setEditingId(t.id);
@@ -306,6 +309,20 @@ export default function ShiftTypesPage() {
                                 </label>
                             </div>
                             <div>
+                                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                                    Wage Multiplier <span className="text-gray-400 font-normal">(½ shift = 0.5 · normal = 1 · long = 2)</span>
+                                </label>
+                                <input
+                                    type="number"
+                                    min={0.1}
+                                    max={3}
+                                    step={0.5}
+                                    value={form.wageMultiplier}
+                                    onChange={e => setForm({ ...form, wageMultiplier: Number(e.target.value) })}
+                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary"
+                                />
+                            </div>
+                            <div>
                                 <label className="block text-xs font-semibold text-gray-600 mb-1">Toleransi Terlambat (menit)</label>
                                 <input
                                     type="number"
@@ -348,6 +365,7 @@ export default function ShiftTypesPage() {
                                     <th className="text-left px-4 py-3 font-semibold text-gray-600">Jam Mulai</th>
                                     <th className="text-left px-4 py-3 font-semibold text-gray-600">Jam Selesai</th>
                                     <th className="text-center px-4 py-3 font-semibold text-gray-600">Long</th>
+                                    <th className="text-center px-4 py-3 font-semibold text-gray-600">Rate</th>
                                     <th className="text-center px-4 py-3 font-semibold text-gray-600">Toleransi</th>
                                     <th className="text-center px-4 py-3 font-semibold text-gray-600">Aktif</th>
                                     <th className="px-4 py-3" />
@@ -371,6 +389,13 @@ export default function ShiftTypesPage() {
                                         <td className="px-4 py-3 font-mono text-gray-800">{t.endTime}</td>
                                         <td className="px-4 py-3 text-center">
                                             {t.isLongShift ? <span className="text-xs font-bold bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">2x</span> : <span className="text-gray-300">—</span>}
+                                        </td>
+                                        <td className="px-4 py-3 text-center">
+                                            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                                                (t.wageMultiplier ?? 1) < 1 ? "bg-blue-100 text-blue-700" :
+                                                (t.wageMultiplier ?? 1) > 1 ? "bg-orange-100 text-orange-700" :
+                                                "bg-gray-100 text-gray-600"
+                                            }`}>{t.wageMultiplier ?? 1}x</span>
                                         </td>
                                         <td className="px-4 py-3 text-center text-gray-700">{t.lateToleranceMinutes} mnt</td>
                                         <td className="px-4 py-3 text-center">
