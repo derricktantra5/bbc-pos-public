@@ -15,12 +15,18 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "OTHERS", names: ["Himalayan Salt", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "Konjac Jelly"] },
   { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
   { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
-  { label: "FOAM (Semi-Finished)", names: ["Macchiato Foam", "Mango Foam", "Strawberry Foam", "Matcha Foam", "Chocolate Foam", "Butterscotch Foam", "Hazelnut Foam", "Caramel Foam"] },
+  { label: "FOAM", names: ["Irish Foam", "Kinako Foam", "Mango Foam", "Pistachio Foam", "Sea Salt Foam"] },
 ];
 
-// Skip non-countable units only (shot = espresso dose)
-// SEMI_FINISHED items (foam) ARE included — they persist in fridge overnight and need opname
-const SKIP_UNITS = new Set(["shot"]);
+// Skip non-countable units (shot = espresso dose, serving = old format)
+// Also skip SEMI_FINISHED items that are NOT foam (Simple Syrup, Sour Base, tea bases, espresso)
+// — those go directly to opex and don't need physical counting
+const SKIP_UNITS = new Set(["shot", "serving"]);
+const SKIP_SEMI_FINISHED = new Set([
+  "Arabica Espresso", "Houseblend Espresso",
+  "Simple Syrup", "Sour Base",
+  "Black Tea Base", "Green Tea Base",
+]);
 
 const CATEGORY_COLORS: Record<string, string> = {
   "IMPORTANT": "bg-red-700",
@@ -31,7 +37,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   "OTHERS": "bg-gray-600",
   "DISPOSABLE": "bg-blue-700",
   "OPERASIONAL": "bg-slate-700",
-  "FOAM (Semi-Finished)": "bg-pink-600",
+  "FOAM": "bg-pink-600",
   "Belum Dikategorikan": "bg-orange-600",
 };
 
@@ -92,7 +98,8 @@ export default function StockOpnamePage() {
         const seen = new Set<string>();
         const deduped = allItems
           .filter(i => { if (seen.has(i.id)) return false; seen.add(i.id); return true; })
-          .filter(i => !SKIP_UNITS.has(i.unit));
+          .filter(i => !SKIP_UNITS.has(i.unit))
+          .filter(i => !SKIP_SEMI_FINISHED.has(i.name));
         setItems(deduped);
 
         const init: Record<string, number | ""> = {};
