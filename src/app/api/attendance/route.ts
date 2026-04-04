@@ -86,18 +86,21 @@ export async function POST(request: Request) {
             });
         }
 
-        // 3. Calculate late minutes
+        // 3. Calculate late minutes (Jakarta timezone aware)
         if (shiftTemplate) {
-            const scheduledDateBase = scheduledShift
-                ? new Date(scheduledShift.scheduledDate)
-                : todayStart;
+            // Build scheduled start time in Jakarta (UTC+7)
+            const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+            const nowJakarta = new Date(now.getTime() + JAKARTA_OFFSET_MS);
+            const todayJakartaStr = nowJakarta.toISOString().split("T")[0]; // YYYY-MM-DD in Jakarta
 
             const startMinutes = timeStrToMinutes(shiftTemplate.startTime);
-            const scheduledDateTime = new Date(scheduledDateBase);
-            scheduledDateTime.setHours(
-                Math.floor(startMinutes / 60),
-                startMinutes % 60,
-                0, 0
+            const startHour = Math.floor(startMinutes / 60);
+            const startMin = startMinutes % 60;
+
+            // Create the scheduled start time as UTC equivalent of Jakarta time
+            // e.g., shift at 16:30 Jakarta = 09:30 UTC
+            const scheduledDateTime = new Date(
+                `${todayJakartaStr}T${String(startHour).padStart(2, "0")}:${String(startMin).padStart(2, "0")}:00+07:00`
             );
 
             const diffMs = now.getTime() - scheduledDateTime.getTime();
