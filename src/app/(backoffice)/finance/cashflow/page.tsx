@@ -20,8 +20,14 @@ export default function CashflowPage() {
         setError("");
         try {
             const params = new URLSearchParams();
-            if (dateRange.from) params.set("from", dateRange.from.toISOString());
-            if (dateRange.to) params.set("to", dateRange.to.toISOString());
+            if (dateRange.from) {
+                const d = dateRange.from;
+                params.set("from", `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+            }
+            if (dateRange.to) {
+                const d = dateRange.to;
+                params.set("to", `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+            }
             const res = await fetch(`/api/finance/cashflow?${params.toString()}`);
             if (!res.ok) throw new Error("Failed to fetch cashflow statement");
             const json = await res.json();

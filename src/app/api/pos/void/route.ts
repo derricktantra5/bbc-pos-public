@@ -75,7 +75,6 @@ export async function POST(req: Request) {
                                 data: { quantity: { increment: qtyToReturn } }
                             });
 
-                            // Write StockLedger entry for the rollback
                             await tx.stockLedger.create({
                                 data: {
                                     inventoryItemId: recipe.inventoryItemId,
@@ -88,6 +87,44 @@ export async function POST(req: Request) {
                                 }
                             });
                         }
+                    }
+
+                    // Restore modifier stock deductions
+                    if (item.modifiers) {
+                        try {
+                            const mods = typeof item.modifiers === "string" ? JSON.parse(item.modifiers) : item.modifiers;
+                            const options = mods?.options || [];
+                            for (const opt of options) {
+                                if (!opt.inventoryItemId) continue;
+                                const modQty = (opt.inventoryQty || 1) * item.quantity;
+
+                                const modStock = await tx.stock.findFirst({
+                                    where: {
+                                        locationId: transaction.locationId!,
+                                        inventoryItemId: opt.inventoryItemId
+                                    }
+                                });
+
+                                if (modStock) {
+                                    const updatedModStock = await tx.stock.update({
+                                        where: { id: modStock.id },
+                                        data: { quantity: { increment: modQty } }
+                                    });
+
+                                    await tx.stockLedger.create({
+                                        data: {
+                                            inventoryItemId: opt.inventoryItemId,
+                                            locationId: transaction.locationId!,
+                                            transactionType: "VOID_RETURN",
+                                            referenceId: transaction.id,
+                                            quantityChange: modQty,
+                                            balance: updatedModStock.quantity,
+                                            costAtTime: 0
+                                        }
+                                    });
+                                }
+                            }
+                        } catch { /* modifiers field not parseable — skip */ }
                     }
                 }
             }
