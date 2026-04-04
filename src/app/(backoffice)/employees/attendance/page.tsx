@@ -164,7 +164,12 @@ export default function AttendanceReviewPage() {
                         {rec.type.replace("_", " ")}
                       </span>
                       {rec.shiftType && (
-                        <span className="text-[10px] text-gray-400">{rec.shiftType}</span>
+                        <span className="text-[10px] text-gray-400">
+                          {rec.shiftType}
+                          {rec.shiftTemplate && (
+                            <span className="ml-1 text-gray-300">({rec.shiftTemplate.startTime}–{rec.shiftTemplate.endTime})</span>
+                          )}
+                        </span>
                       )}
                       {rec.isOutOfRange && (
                         <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-orange-100 text-orange-700 whitespace-nowrap">
