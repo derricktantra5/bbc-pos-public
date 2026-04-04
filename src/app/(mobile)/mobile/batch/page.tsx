@@ -169,18 +169,36 @@ export default function BatchProductionPage() {
             {semiFinishedItems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
           <div className="flex items-center gap-2">
-            <input type="number" min="0.1" step="0.1" required placeholder="Jumlah (Qty)"
-              value={outputQuantity}
-              onChange={e => handleOutputQuantityChange(e.target.value)}
+            <input type="number" min="1" step="1" required placeholder="×"
+              value={outputQuantity !== "" && currentRecipe ? Math.round(Number(outputQuantity) / currentRecipe.baseOutputQuantity) : outputQuantity}
+              onChange={e => {
+                const batches = Number(e.target.value) || 0;
+                if (currentRecipe) {
+                  handleOutputQuantityChange(String(batches * currentRecipe.baseOutputQuantity));
+                } else {
+                  handleOutputQuantityChange(e.target.value);
+                }
+              }}
               onKeyDown={e => { if (e.key === '-' || e.key === 'e') e.preventDefault(); }}
               className="flex-1 border border-green-300 rounded-xl p-3 bg-white font-black text-xl text-center outline-none focus:border-green-500" />
             <span className="text-sm font-bold text-green-700 bg-green-100 px-3 py-3 rounded-xl whitespace-nowrap">
-              {outputItemId ? semiFinishedItems.find(i => i.id === outputItemId)?.unit : "Unit"}
+              batch
             </span>
           </div>
-          {currentRecipe && (
+          {/* Quick batch buttons */}
+          <div className="grid grid-cols-6 gap-2">
+            {[1, 3, 5, 10, 15, 20].map(n => (
+              <button key={n} type="button"
+                onClick={() => currentRecipe ? handleOutputQuantityChange(String(n * currentRecipe.baseOutputQuantity)) : handleOutputQuantityChange(String(n))}
+                className={`py-2 rounded-lg text-sm font-bold transition-all active:scale-95 ${
+                  outputQuantity !== "" && currentRecipe && Math.round(Number(outputQuantity) / currentRecipe.baseOutputQuantity) === n
+                    ? "bg-green-600 text-white shadow" : "bg-white text-green-700 border border-green-200"
+                }`}>×{n}</button>
+            ))}
+          </div>
+          {currentRecipe && outputQuantity !== "" && (
             <div className="flex items-center gap-2 text-green-700 text-xs font-bold bg-green-100 p-2 rounded-lg">
-              <Calculator className="w-4 h-4" /> Resep formula aktif — bahan otomatis menyesuaikan skala
+              <Calculator className="w-4 h-4" /> {Math.round(Number(outputQuantity) / currentRecipe.baseOutputQuantity)} batch = {outputQuantity}g
             </div>
           )}
         </div>
