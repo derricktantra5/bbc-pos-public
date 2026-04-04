@@ -28,9 +28,12 @@ export async function GET(request: Request) {
             endDate = endOfMonth(today);
         }
 
+        // Adjust for Jakarta timezone (UTC+7): shift query window by -7 hours
+        // so that "April 3" means 2026-04-02T17:00:00Z to 2026-04-03T16:59:59Z
+        const jakartaOffset = 7 * 60 * 60 * 1000;
         const dateFilter = {
-            gte: startOfDay(startDate),
-            lte: endOfDay(endDate),
+            gte: new Date(startOfDay(startDate).getTime() - jakartaOffset),
+            lte: new Date(endOfDay(endDate).getTime() - jakartaOffset),
         };
 
         // Fetch all non-voided transactions and their items for the period
