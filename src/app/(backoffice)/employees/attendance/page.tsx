@@ -266,9 +266,14 @@ export default function AttendanceReviewPage() {
                         )}
                       </div>
                     ) : rec.type === "CLOCK_IN" && rec.hoursWorked != null ? (
-                      <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
-                        {rec.hoursWorked}h / 8h
-                      </span>
+                      <div>
+                        <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
+                          {rec.hoursWorked}h / 8h
+                        </span>
+                        <span className="block mt-1 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700 w-fit">
+                          CUSTOM ({rec.hoursWorked} jam)
+                        </span>
+                      </div>
                     ) : rec.type === "CLOCK_IN" ? (
                       <span className="text-[10px] text-green-600 font-bold">Tepat</span>
                     ) : (
