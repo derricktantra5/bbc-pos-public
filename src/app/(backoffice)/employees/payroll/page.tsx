@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight, Download, FileImage } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import { format, startOfMonth, endOfMonth, subMonths, addMonths } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -169,42 +169,160 @@ export default function PayrollPage() {
         }
     };
 
-    const printBulkSlips = (payrolls: any[]) => {
-        const win = window.open("", "_blank");
-        if (!win) return;
+    const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
-        const slips = payrolls.map(pr => `
-            <div style="page-break-after: always; padding: 40px;">
-                <div style="text-align:center;margin-bottom:30px;border-bottom:2px solid #eee;padding-bottom:15px;">
-                    <div style="font-size:22px;font-weight:bold;">BBC Cafe - Slip Gaji</div>
-                    <div style="color:#666;font-size:13px;">Periode: ${format(new Date(pr.periodStart), "dd MMM yyyy")} - ${format(new Date(pr.periodEnd), "dd MMM yyyy")}</div>
+    const buildSlipHtml = (pr: any) => {
+        const rows = [
+            { label: "Gaji Shift", value: pr.shiftEarnings || 0, show: true },
+            { label: "Uang Makan", value: pr.mealAllowance || 0, show: (pr.mealAllowance || 0) > 0 },
+            { label: "Transport", value: pr.transportAllowance || 0, show: (pr.transportAllowance || 0) > 0 },
+            { label: "Bonus Omset", value: pr.revenueBonusAmount || 0, show: (pr.revenueBonusAmount || 0) > 0, green: true },
+            { label: "Bonus Kerajinan", value: pr.punctualityBonusAmount || 0, show: (pr.punctualityBonusAmount || 0) > 0, green: true },
+        ].filter(r => r.show);
+        const deductions = [
+            { label: "Denda Telat", value: pr.totalLateDeduction || 0, show: true },
+            { label: "Kasbon", value: pr.totalCashAdvanceDeduction || 0, show: true },
+        ];
+        const earningRows = rows.map(r => `<tr><td style="padding:3px 0;color:#555;font-size:11px;">${r.label}</td><td style="padding:3px 0;text-align:right;font-weight:600;font-size:11px;${r.green ? 'color:#16a34a;' : ''}">${rp(r.value)}</td></tr>`).join("");
+        const deductRows = deductions.map(r => `<tr><td style="padding:3px 0;color:#555;font-size:11px;">${r.label}</td><td style="padding:3px 0;text-align:right;font-weight:600;color:#dc2626;font-size:11px;">- ${rp(r.value)}</td></tr>`).join("");
+
+        return `<div style="width:320px;background:#fff;border-radius:12px;overflow:hidden;font-family:-apple-system,sans-serif;border:1px solid #e5e7eb;">
+            <div style="background:#142751;color:#fff;padding:14px 16px;text-align:center;">
+                <div style="font-size:14px;font-weight:800;letter-spacing:1px;">BIG BREW COFFEE</div>
+                <div style="font-size:9px;opacity:0.7;margin-top:2px;">SLIP GAJI · ${format(new Date(pr.periodStart), "dd MMM")} - ${format(new Date(pr.periodEnd), "dd MMM yyyy")}</div>
+            </div>
+            <div style="padding:12px 16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <div>
+                        <div style="font-weight:700;font-size:14px;color:#111;">${pr.employee?.name}</div>
+                        <div style="font-size:10px;color:#888;">${pr.employee?.position || '-'} · ${pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Bulanan"}</div>
+                    </div>
+                    <div style="background:#f0fdf4;color:#16a34a;font-size:9px;font-weight:700;padding:4px 8px;border-radius:20px;">PAID</div>
                 </div>
-                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Nama:</span><span style="font-weight:bold;">${pr.employee?.name}</span></div>
-                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Posisi:</span><span style="font-weight:bold;">${pr.employee?.position || pr.employee?.role || '-'}</span></div>
-                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Tipe:</span><span style="font-weight:bold;">${pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Per Bulan"}</span></div>
-                <hr style="border:none;border-top:1px dashed #ccc;margin:15px 0;">
-                <strong>Penerimaan:</strong>
-                <div style="display:flex;justify-content:space-between;margin:8px 0;"><span style="color:#666;">Gaji Shift:</span><span style="font-weight:bold;">Rp ${(pr.shiftEarnings || 0).toLocaleString("id-ID")}</span></div>
-                ${(pr.mealAllowance || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Uang Makan:</span><span style="font-weight:bold;">Rp ${(pr.mealAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                ${(pr.transportAllowance || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Transport:</span><span style="font-weight:bold;">Rp ${(pr.transportAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                ${(pr.revenueBonusAmount || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Bonus Omset:</span><span style="font-weight:bold;color:green;">Rp ${(pr.revenueBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                ${(pr.punctualityBonusAmount || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Bonus Kerajinan:</span><span style="font-weight:bold;color:green;">Rp ${(pr.punctualityBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                <hr style="border:none;border-top:1px dashed #ccc;margin:15px 0;">
-                <strong>Potongan:</strong>
-                <div style="display:flex;justify-content:space-between;margin:8px 0;"><span style="color:#666;">Denda Telat:</span><span style="font-weight:bold;color:red;">- Rp ${(pr.totalLateDeduction || 0).toLocaleString("id-ID")}</span></div>
-                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Kasbon:</span><span style="font-weight:bold;color:red;">- Rp ${(pr.totalCashAdvanceDeduction || 0).toLocaleString("id-ID")}</span></div>
-                <div style="display:flex;justify-content:space-between;margin-top:15px;border-top:2px solid #333;padding-top:10px;font-size:18px;font-weight:bold;">
-                    <span>Gaji Bersih:</span><span>Rp ${(pr.netSalary || 0).toLocaleString("id-ID")}</span>
+                <div style="background:#f9fafb;border-radius:8px;padding:10px 12px;margin-bottom:8px;">
+                    <div style="font-size:9px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Penerimaan</div>
+                    <table style="width:100%;border-collapse:collapse;">${earningRows}</table>
                 </div>
-                <div style="margin-top:50px;display:flex;justify-content:space-between;text-align:center;">
-                    <div><p style="margin-bottom:50px;">Penerima,</p><p style="text-decoration:underline;">${pr.employee?.name}</p></div>
-                    <div><p style="margin-bottom:50px;">Mengetahui,</p><p style="text-decoration:underline;">Admin / Manager</p></div>
+                <div style="background:#fef2f2;border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+                    <div style="font-size:9px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Potongan</div>
+                    <table style="width:100%;border-collapse:collapse;">${deductRows}</table>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #142751;padding-top:10px;">
+                    <span style="font-size:12px;font-weight:700;color:#142751;">GAJI BERSIH</span>
+                    <span style="font-size:16px;font-weight:900;color:#142751;">${rp(pr.netSalary || 0)}</span>
                 </div>
             </div>
-        `).join("");
+        </div>`;
+    };
 
-        win.document.write(`<html><head><title>Slip Gaji - ${format(monthDate, "MMMM yyyy", { locale: localeId })}</title><style>body{font-family:sans-serif;color:#333;margin:0;}@media print{div{page-break-inside:avoid;}}</style></head><body>${slips}<script>window.print();</script></body></html>`);
-        win.document.close();
+    const buildSummaryHtml = () => {
+        const data = previews.filter(p => selected.has(p.employeeId) || paidIds.has(p.employeeId));
+        const total = data.reduce((s, p) => s + p.netSalary, 0);
+        const rows = data.map((p, i) => `<tr style="border-bottom:1px solid #f3f4f6;">
+            <td style="padding:6px 8px;font-size:11px;color:#888;">${i + 1}</td>
+            <td style="padding:6px 8px;font-size:11px;font-weight:600;">${p.employeeName}</td>
+            <td style="padding:6px 8px;font-size:10px;color:#888;text-align:center;">${p.position}</td>
+            <td style="padding:6px 8px;font-size:10px;text-align:center;">${p.shiftsWorked}</td>
+            <td style="padding:6px 8px;font-size:11px;text-align:right;">${rp(p.totalEarnings)}</td>
+            <td style="padding:6px 8px;font-size:11px;text-align:right;color:#dc2626;">${rp(p.totalLateDeduction + p.totalCashAdvanceDeduction)}</td>
+            <td style="padding:6px 8px;font-size:12px;font-weight:700;text-align:right;">${rp(p.netSalary)}</td>
+        </tr>`).join("");
+
+        return `<div style="width:500px;background:#fff;border-radius:12px;overflow:hidden;font-family:-apple-system,sans-serif;border:1px solid #e5e7eb;">
+            <div style="background:#142751;color:#fff;padding:14px 16px;text-align:center;">
+                <div style="font-size:14px;font-weight:800;letter-spacing:1px;">BIG BREW COFFEE</div>
+                <div style="font-size:10px;opacity:0.7;margin-top:2px;">RINGKASAN GAJI · ${periodStart} s/d ${periodEnd}</div>
+            </div>
+            <div style="padding:12px;">
+                <table style="width:100%;border-collapse:collapse;">
+                    <thead><tr style="background:#f9fafb;">
+                        <th style="padding:6px 8px;font-size:9px;text-align:left;color:#888;">#</th>
+                        <th style="padding:6px 8px;font-size:9px;text-align:left;color:#888;">NAMA</th>
+                        <th style="padding:6px 8px;font-size:9px;text-align:center;color:#888;">POSISI</th>
+                        <th style="padding:6px 8px;font-size:9px;text-align:center;color:#888;">SHIFT</th>
+                        <th style="padding:6px 8px;font-size:9px;text-align:right;color:#888;">TOTAL</th>
+                        <th style="padding:6px 8px;font-size:9px;text-align:right;color:#888;">POT.</th>
+                        <th style="padding:6px 8px;font-size:9px;text-align:right;color:#888;">NETT</th>
+                    </tr></thead>
+                    <tbody>${rows}</tbody>
+                    <tfoot><tr style="border-top:2px solid #142751;">
+                        <td colspan="6" style="padding:8px;font-size:12px;font-weight:700;color:#142751;">TOTAL BAYAR</td>
+                        <td style="padding:8px;font-size:14px;font-weight:900;text-align:right;color:#142751;">${rp(total)}</td>
+                    </tr></tfoot>
+                </table>
+            </div>
+        </div>`;
+    };
+
+    const downloadAsImages = async (payrolls: any[]) => {
+        const html2canvas = (await import("html2canvas-pro")).default;
+        const JSZip = (await import("jszip")).default;
+        const zip = new JSZip();
+
+        showAlert("Generating images...", { type: "success" });
+
+        // Generate individual slips
+        for (const pr of payrolls) {
+            const container = document.createElement("div");
+            container.style.position = "absolute";
+            container.style.left = "-9999px";
+            container.innerHTML = buildSlipHtml(pr);
+            document.body.appendChild(container);
+
+            const canvas = await html2canvas(container.firstElementChild as HTMLElement, { scale: 2, backgroundColor: "#ffffff" });
+            const blob = await new Promise<Blob>((resolve) => canvas.toBlob(b => resolve(b!), "image/png"));
+            zip.file(`slip-${pr.employee?.name?.replace(/\s/g, "_")}.png`, blob);
+
+            document.body.removeChild(container);
+        }
+
+        // Generate summary
+        const sumContainer = document.createElement("div");
+        sumContainer.style.position = "absolute";
+        sumContainer.style.left = "-9999px";
+        sumContainer.innerHTML = buildSummaryHtml();
+        document.body.appendChild(sumContainer);
+
+        const sumCanvas = await html2canvas(sumContainer.firstElementChild as HTMLElement, { scale: 2, backgroundColor: "#ffffff" });
+        const sumBlob = await new Promise<Blob>((resolve) => sumCanvas.toBlob(b => resolve(b!), "image/png"));
+        zip.file("ringkasan-gaji.png", sumBlob);
+        document.body.removeChild(sumContainer);
+
+        // Download zip
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `slip-gaji-${format(monthDate, "yyyy-MM")}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        showAlert("Slip gaji berhasil di-download sebagai ZIP!", { type: "success" });
+    };
+
+    const exportSummaryImage = async () => {
+        const html2canvas = (await import("html2canvas-pro")).default;
+
+        const container = document.createElement("div");
+        container.style.position = "absolute";
+        container.style.left = "-9999px";
+        container.innerHTML = buildSummaryHtml();
+        document.body.appendChild(container);
+
+        const canvas = await html2canvas(container.firstElementChild as HTMLElement, { scale: 2, backgroundColor: "#ffffff" });
+        document.body.removeChild(container);
+
+        const url = canvas.toDataURL("image/png");
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `ringkasan-gaji-${format(monthDate, "yyyy-MM")}.png`;
+        a.click();
+
+        showAlert("Ringkasan gaji di-download sebagai foto!", { type: "success" });
+    };
+
+    const printBulkSlips = (payrolls: any[]) => {
+        downloadAsImages(payrolls);
     };
 
     return (
@@ -368,20 +486,30 @@ export default function PayrollPage() {
             )}
 
             {/* Bottom Summary Bar */}
-            {!loading && selectedPreviews.length > 0 && (
-                <div className="sticky bottom-0 bg-white border-t-2 border-bbc-primary rounded-t-2xl shadow-lg p-4 flex items-center justify-between">
+            {!loading && previews.length > 0 && (
+                <div className="sticky bottom-0 bg-white border-t-2 border-bbc-primary rounded-t-2xl shadow-lg p-4 flex items-center justify-between gap-3">
                     <div>
                         <p className="text-sm text-gray-500">{selectedPreviews.length} karyawan dipilih</p>
                         <p className="text-xl font-black text-gray-900">{fRp(totalNet)}</p>
                     </div>
-                    <button
-                        onClick={handleBulkPay}
-                        disabled={paying}
-                        className="flex items-center gap-2 px-6 py-3 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 active:scale-95 transition-all disabled:opacity-50"
-                    >
-                        {paying ? <Loader2 className="w-5 h-5 animate-spin" /> : <Printer className="w-5 h-5" />}
-                        {paying ? "Memproses..." : "Bayar & Cetak Slip"}
-                    </button>
+                    <div className="flex gap-2">
+                        <button
+                            onClick={exportSummaryImage}
+                            className="flex items-center gap-2 px-4 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold text-sm hover:bg-gray-200 active:scale-95 transition-all"
+                        >
+                            <FileImage className="w-4 h-4" /> Ringkasan
+                        </button>
+                        {selectedPreviews.length > 0 && (
+                            <button
+                                onClick={handleBulkPay}
+                                disabled={paying}
+                                className="flex items-center gap-2 px-5 py-3 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 active:scale-95 transition-all disabled:opacity-50"
+                            >
+                                {paying ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+                                {paying ? "Memproses..." : "Bayar & Download Slip"}
+                            </button>
+                        )}
+                    </div>
                 </div>
             )}
         </div>
