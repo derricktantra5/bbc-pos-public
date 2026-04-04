@@ -34,10 +34,11 @@ export default function AttendancePage() {
   // Filter shift templates based on employee position and current day
   const filteredShifts = (() => {
     const now = new Date();
-    const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
-    const isSunday = dayOfWeek === 0;
-    const isFriSatSun = dayOfWeek === 0 || dayOfWeek === 5 || dayOfWeek === 6;
-    const isWeekday = !isSunday; // Mon-Sat = WEEKDAY in system
+    const day = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+    const isSunday = day === 0;
+    const isMonThu = day >= 1 && day <= 4;
+    const isFriSatSun = day === 0 || day === 5 || day === 6;
+    const isMonSat = day >= 1 && day <= 6;
 
     const empRole = selectedEmployee?.role?.toUpperCase() || "";
     const isPartTime = empRole === "PARTTIME" || empRole === "PART_TIME" || empRole === "PART-TIME";
@@ -49,14 +50,27 @@ export default function AttendancePage() {
       if (t.positionType === "PARTTIME" && isFullTime) return false;
 
       // Day filter
-      if (t.dayType === "WEEKDAY" && !isWeekday) return false;
-      if (t.dayType === "WEEKEND" && !isSunday) {
-        // WEEKEND in system = Sunday. But Malam (PT) is Fri-Sun.
-        // Special: if shift name contains "Malam" and it's Fri/Sat, allow it
-        if (t.name.includes("Malam") && isFriSatSun) return true;
-        return false;
-      }
       if (t.dayType === "SUNDAY" && !isSunday) return false;
+
+      if (t.dayType === "WEEKDAY") {
+        if (t.positionType === "FULLTIME") {
+          // Fulltime WEEKDAY = Mon-Sat
+          if (!isMonSat) return false;
+        } else {
+          // Part-time WEEKDAY = Mon-Thu only (Sore PT, Middle)
+          if (!isMonThu) return false;
+        }
+      }
+
+      if (t.dayType === "WEEKEND") {
+        if (t.positionType === "PARTTIME") {
+          // Part-time WEEKEND = Fri-Sun (Malam PT)
+          if (!isFriSatSun) return false;
+        } else {
+          // Fulltime WEEKEND = Sunday only
+          if (!isSunday) return false;
+        }
+      }
 
       return true;
     });

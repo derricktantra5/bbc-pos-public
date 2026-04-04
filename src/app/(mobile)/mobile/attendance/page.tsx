@@ -38,18 +38,32 @@ export default function AttendancePage() {
 
   // Filter shift templates by employee position + current day
   const availableShifts = shiftTemplates.filter(t => {
-    const isPartTime = selectedEmployee ? !isFulltime(selectedEmployee) : false;
+    const isPT = selectedEmployee ? !isFulltime(selectedEmployee) : false;
     const isFT = selectedEmployee ? isFulltime(selectedEmployee) : false;
+    const day = new Date().getDay();
+    const isMonThu = day >= 1 && day <= 4;
+    const isMonSat = day >= 1 && day <= 6;
 
-    if (t.positionType === "FULLTIME" && isPartTime) return false;
+    if (t.positionType === "FULLTIME" && isPT) return false;
     if (t.positionType === "PARTTIME" && isFT) return false;
 
-    if (t.dayType === "WEEKDAY" && !isWeekday()) return false;
-    if (t.dayType === "WEEKEND" && !isSunday()) {
-      if (t.name.includes("Malam") && isFriSatSun()) return true;
-      return false;
-    }
     if (t.dayType === "SUNDAY" && !isSunday()) return false;
+
+    if (t.dayType === "WEEKDAY") {
+      if (t.positionType === "FULLTIME") {
+        if (!isMonSat) return false; // FT WEEKDAY = Mon-Sat
+      } else {
+        if (!isMonThu) return false; // PT WEEKDAY = Mon-Thu (Sore PT, Middle)
+      }
+    }
+
+    if (t.dayType === "WEEKEND") {
+      if (t.positionType === "PARTTIME") {
+        if (!isFriSatSun()) return false; // PT WEEKEND = Fri-Sun (Malam PT)
+      } else {
+        if (!isSunday()) return false; // FT WEEKEND = Sunday
+      }
+    }
 
     return true;
   });
