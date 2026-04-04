@@ -57,7 +57,9 @@ export async function GET(request: Request) {
         });
 
         // 1. Overview Metrics
-        const totalRevenue = transactions.reduce((sum, t) => sum + t.totalGross, 0);
+        const totalGross = transactions.reduce((sum, t) => sum + t.totalGross, 0);
+        const totalDiscount = transactions.reduce((sum, t) => sum + (t.discountAmount || 0), 0);
+        const netSales = totalGross - totalDiscount;
         const totalTransactions = transactions.length;
 
         // Items Breakdown
@@ -112,10 +114,12 @@ export async function GET(request: Request) {
                 end: endDate.toISOString()
             },
             overview: {
-                totalRevenue,
-                totalCollected: totalRevenue, // alias used by the UI
+                totalGross,
+                netSales,
+                totalDiscount,
                 totalTransactions,
-                totalCups
+                totalCups,
+                avgPerTransaction: totalTransactions > 0 ? Math.round(netSales / totalTransactions) : 0,
             },
             topProducts,
             categorySummary: categoryList,

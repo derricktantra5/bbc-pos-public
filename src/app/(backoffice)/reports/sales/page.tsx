@@ -89,33 +89,34 @@ export default function SalesReportPage() {
             ) : data && (
                 <div className="space-y-6">
                     {/* Top Level KPIs */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
-                            <div className="p-4 bg-green-50 text-green-600 rounded-full">
-                                <ArrowUpRight className="w-8 h-8" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Total Collected (Net + Tax)</p>
-                                <p className="text-2xl font-black text-gray-900">{formatRp(data.overview.totalCollected)}</p>
-                            </div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                        {/* NET SALES — Main KPI */}
+                        <div className="col-span-2 bg-gradient-to-br from-bbc-primary to-bbc-primary/80 p-6 rounded-2xl shadow-md text-white">
+                            <p className="text-sm font-semibold uppercase tracking-wide opacity-80">Net Sales</p>
+                            <p className="text-3xl font-black mt-1">{formatRp(data.overview.netSales)}</p>
+                            {data.overview.totalDiscount > 0 && (
+                                <p className="text-xs mt-2 opacity-70">Diskon: {formatRp(data.overview.totalDiscount)}</p>
+                            )}
                         </div>
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
-                            <div className="p-4 bg-bbc-primary/10 text-bbc-primary rounded-full">
-                                <ShoppingBag className="w-8 h-8" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Total Transactions</p>
-                                <p className="text-2xl font-black text-gray-900">{data.overview.totalTransactions.toLocaleString("id-ID")}</p>
-                            </div>
+                        {/* Gross Sales */}
+                        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Gross Sales</p>
+                            <p className="text-xl font-black text-gray-900 mt-1">{formatRp(data.overview.totalGross)}</p>
                         </div>
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
-                            <div className="p-4 bg-amber-50 text-amber-600 rounded-full">
-                                <Coffee className="w-8 h-8" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Cups Sold</p>
-                                <p className="text-2xl font-black text-gray-900">{data.overview.totalCups.toLocaleString("id-ID")}</p>
-                            </div>
+                        {/* Transactions */}
+                        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Transactions</p>
+                            <p className="text-xl font-black text-gray-900 mt-1">{data.overview.totalTransactions.toLocaleString("id-ID")}</p>
+                        </div>
+                        {/* Avg per Transaction */}
+                        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Avg / Transaction</p>
+                            <p className="text-xl font-black text-gray-900 mt-1">{formatRp(data.overview.avgPerTransaction)}</p>
+                        </div>
+                        {/* Cups Sold */}
+                        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Cups Sold</p>
+                            <p className="text-xl font-black text-gray-900 mt-1">{data.overview.totalCups.toLocaleString("id-ID")}</p>
                         </div>
                     </div>
 
