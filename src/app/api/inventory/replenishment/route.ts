@@ -53,12 +53,13 @@ export async function GET(request: Request) {
             if (cafeBuffer <= 0) continue;
             if (cs.quantity >= cafeBuffer) continue; // strictly under buffer only
 
-            const shortage = cafeBuffer - cs.quantity;
+            const shortageRaw = cafeBuffer - cs.quantity;
+            const shortage = Math.ceil(shortageRaw);
             const ws = warehouseStockMap.get(item.id);
             const warehouseQty = ws?.quantity ?? 0;
             const warehouseBuffer = ws?.bufferLimit ?? 0;
 
-            const availableFromWarehouse = Math.min(warehouseQty, shortage);
+            const availableFromWarehouse = Math.min(Math.floor(warehouseQty), shortage);
             const needFromPO = Math.max(0, shortage - availableFromWarehouse);
             const unitPrice = Math.round((item.averageCost ?? 0) * (item.unitsPerPkg ?? 1));
 
@@ -90,7 +91,7 @@ export async function GET(request: Request) {
             if (ws.bufferLimit <= 0) continue;
             if (ws.quantity >= ws.bufferLimit) continue; // strictly under buffer only
 
-            const shortage = ws.bufferLimit - ws.quantity;
+            const shortage = Math.ceil(ws.bufferLimit - ws.quantity);
             const unitPrice = Math.round((item.averageCost ?? 0) * (item.unitsPerPkg ?? 1));
 
             // Get supplier info (need to re-fetch with supplier since warehouseStocks doesn't include it)
