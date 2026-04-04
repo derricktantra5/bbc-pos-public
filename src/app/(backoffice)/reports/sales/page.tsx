@@ -58,10 +58,10 @@ export default function SalesReportPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <DateRangePicker 
-                        value={dateRange} 
-                        onChange={setDateRange} 
-                        align="right" 
+                    <DateRangePicker
+                        value={dateRange}
+                        onChange={setDateRange}
+                        align="right"
                     />
                     <button onClick={fetchData} className="p-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors" title="Refresh Data">
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
