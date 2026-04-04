@@ -70,8 +70,8 @@ export default function AttendanceReviewPage() {
     setEditIsLate(rec.isLate || false);
     setEditLateMinutes(rec.lateMinutes || 0);
     setEditLatePenalty(rec.latePenalty || 0);
-    setEditCustomStart("");
-    setEditCustomEnd("");
+    setEditCustomStart(rec.customStartTime || "");
+    setEditCustomEnd(rec.customEndTime || "");
     setEditHoursWorked(rec.hoursWorked ?? null);
   };
 
@@ -131,6 +131,8 @@ export default function AttendanceReviewPage() {
           lateMinutes: editLateMinutes,
           latePenalty: editLatePenalty,
           hoursWorked: editHoursWorked,
+          customStartTime: editCustomStart || null,
+          customEndTime: editCustomEnd || null,
         }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal update"); }
@@ -256,28 +258,36 @@ export default function AttendanceReviewPage() {
                     )}
                   </td>
                   <td className="px-6 py-4">
-                    {rec.isLate ? (
-                      <div>
-                        <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700">
-                          {rec.lateMinutes} mnt
-                        </span>
-                        {rec.latePenalty > 0 && (
-                          <p className="text-[10px] text-red-500 font-bold mt-1">-Rp {rec.latePenalty.toLocaleString("id-ID")}</p>
+                    {rec.type !== "CLOCK_IN" ? (
+                      <span className="text-gray-300">—</span>
+                    ) : (
+                      <div className="space-y-1">
+                        {/* Late badge */}
+                        {rec.isLate ? (
+                          <div>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">
+                              Telat {rec.lateMinutes} mnt
+                            </span>
+                            {rec.latePenalty > 0 && (
+                              <p className="text-[10px] text-red-500 font-bold">-Rp {rec.latePenalty.toLocaleString("id-ID")}</p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-green-600 font-bold">Tepat</span>
+                        )}
+                        {/* Early leave badge */}
+                        {rec.hoursWorked != null && (
+                          <span className="block px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 w-fit">
+                            {rec.hoursWorked}h / 8h
+                          </span>
+                        )}
+                        {/* Custom override badge */}
+                        {(rec.customStartTime || rec.customEndTime) && (
+                          <span className="block px-2 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700 w-fit">
+                            CUSTOM{rec.customStartTime ? ` masuk ${rec.customStartTime}` : ""}{rec.customEndTime ? ` pulang ${rec.customEndTime}` : ""}
+                          </span>
                         )}
                       </div>
-                    ) : rec.type === "CLOCK_IN" && rec.hoursWorked != null ? (
-                      <div>
-                        <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
-                          {rec.hoursWorked}h / 8h
-                        </span>
-                        <span className="block mt-1 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700 w-fit">
-                          CUSTOM ({rec.hoursWorked} jam)
-                        </span>
-                      </div>
-                    ) : rec.type === "CLOCK_IN" ? (
-                      <span className="text-[10px] text-green-600 font-bold">Tepat</span>
-                    ) : (
-                      <span className="text-gray-300">—</span>
                     )}
                   </td>
                   <td className="px-6 py-4 text-center">
@@ -381,80 +391,57 @@ export default function AttendanceReviewPage() {
                 </select>
               </div>
 
-              {/* Custom shift start time — recalculate late */}
-              <div className="bg-amber-50 p-3 rounded-lg space-y-2 border border-amber-200">
-                <label className="block text-xs font-semibold text-amber-700">Custom Jam Masuk (override)</label>
-                <p className="text-[10px] text-amber-600">Isi jika karyawan izin masuk jam berbeda. Telat dihitung dari jam ini.</p>
-                <input
-                  type="time"
-                  value={editCustomStart}
-                  onChange={e => recalcLate(e.target.value)}
-                  className="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                  placeholder="HH:MM"
-                />
-              </div>
+              {/* Custom override section */}
+              <div className="bg-gray-50 p-3 rounded-xl space-y-3 border border-gray-200">
+                <p className="text-xs font-bold text-gray-600 uppercase tracking-wide">Custom Override</p>
 
-              {/* Custom clock out — early leave proration */}
-              <div className="bg-blue-50 p-3 rounded-lg space-y-2 border border-blue-200">
-                <label className="block text-xs font-semibold text-blue-700">Custom Pulang (izin pulang cepat)</label>
-                <p className="text-[10px] text-blue-600">Isi jika karyawan pulang lebih awal. Gaji di-prorate: shift/8 × jam kerja.</p>
-                <div className="flex gap-2 items-center">
-                  <input
-                    type="time"
-                    value={editCustomEnd}
-                    onChange={e => recalcHours(e.target.value)}
-                    className="flex-1 border border-blue-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-                  />
-                  {editHoursWorked != null && (
-                    <span className={`text-sm font-bold px-2 py-1 rounded-lg ${editHoursWorked < 8 ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700"}`}>
-                      {editHoursWorked}h / 8h
-                    </span>
-                  )}
-                  {editHoursWorked != null && (
-                    <button type="button" onClick={() => { setEditCustomEnd(""); setEditHoursWorked(null); }}
-                      className="text-xs text-gray-400 hover:text-red-500">Reset</button>
-                  )}
+                {/* Custom Jam Masuk */}
+                <div>
+                  <label className="block text-[10px] font-semibold text-amber-700 mb-1">Jam Masuk (override telat)</label>
+                  <div className="flex gap-2 items-center">
+                    <input type="time" value={editCustomStart} onChange={e => recalcLate(e.target.value)}
+                      className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-400" />
+                    {editCustomStart && (
+                      <button type="button" onClick={() => { setEditCustomStart(""); setEditIsLate(false); setEditLateMinutes(0); setEditLatePenalty(0); }}
+                        className="text-[10px] text-gray-400 hover:text-red-500">Reset</button>
+                    )}
+                  </div>
                 </div>
-                {editHoursWorked != null && editHoursWorked < 8 && (
-                  <p className="text-[10px] text-blue-600 font-bold">
-                    Gaji: {Math.round(editHoursWorked / 8 * 100)}% dari shift rate
-                  </p>
+
+                {/* Custom Jam Pulang */}
+                <div>
+                  <label className="block text-[10px] font-semibold text-blue-700 mb-1">Jam Pulang (izin pulang cepat)</label>
+                  <div className="flex gap-2 items-center">
+                    <input type="time" value={editCustomEnd} onChange={e => recalcHours(e.target.value)}
+                      className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400" />
+                    {editCustomEnd && (
+                      <button type="button" onClick={() => { setEditCustomEnd(""); setEditHoursWorked(null); }}
+                        className="text-[10px] text-gray-400 hover:text-red-500">Reset</button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Result summary */}
+                {(editCustomStart || editCustomEnd) && (
+                  <div className="bg-white p-2 rounded-lg border border-gray-100 space-y-1">
+                    {editCustomStart && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-gray-500">Telat</span>
+                        <span className={`font-bold ${editIsLate ? "text-red-600" : "text-green-600"}`}>
+                          {editIsLate ? `${editLateMinutes} mnt → Rp ${editLatePenalty.toLocaleString("id-ID")}` : "Tidak telat"}
+                        </span>
+                      </div>
+                    )}
+                    {editHoursWorked != null && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-gray-500">Jam kerja</span>
+                        <span className={`font-bold ${editHoursWorked < 8 ? "text-blue-600" : "text-green-600"}`}>
+                          {editHoursWorked}h / 8h ({Math.round(editHoursWorked / 8 * 100)}%)
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 )}
-              </div>
-
-              {/* Late result */}
-              <div className="bg-gray-50 p-3 rounded-lg space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={editIsLate}
-                      onChange={e => {
-                        setEditIsLate(e.target.checked);
-                        if (!e.target.checked) { setEditLateMinutes(0); setEditLatePenalty(0); }
-                      }}
-                      className="w-4 h-4 accent-red-500"
-                    />
-                    <span className="font-semibold text-gray-700">Telat</span>
-                  </label>
-                  {editCustomStart && (
-                    <span className="text-[10px] text-gray-400">
-                      Clock in {editTimestamp?.split("T")[1]?.slice(0,5)} vs custom {editCustomStart}
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Menit Telat</label>
-                    <input type="number" min={0} value={editLateMinutes} onChange={e => setEditLateMinutes(Number(e.target.value))}
-                      className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Denda (Rp)</label>
-                    <input type="number" min={0} step={1000} value={editLatePenalty} onChange={e => setEditLatePenalty(Number(e.target.value))}
-                      className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
-                  </div>
-                </div>
               </div>
             </div>
 
