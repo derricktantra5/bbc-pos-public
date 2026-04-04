@@ -75,13 +75,14 @@ export async function POST(request: Request) {
                         if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta || (delta > 0 ? delta * 1.2 : 0);
                         if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta || (delta > 0 ? delta * 1.2 : 0);
                         
-                        // Queue modifier stock deductions
+                        // Queue modifier stock deductions (with avgCost for COGS)
                         if (opt.inventoryItemId) {
                             const modInvQty = opt.inventoryQty || 1;
                             const modTotalQty = modInvQty * item.quantity;
                             stockDeductions.push({
                                 inventoryItemId: opt.inventoryItemId,
-                                quantity: modTotalQty
+                                quantity: modTotalQty,
+                                avgCost: opt.inventoryAvgCost || 0
                             });
                         }
 

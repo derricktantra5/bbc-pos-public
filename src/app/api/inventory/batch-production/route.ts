@@ -39,9 +39,22 @@ export async function POST(request: Request) {
         }
 
         // Deduct stock
-        await tx.stock.update({
+        const updatedInputStock = await tx.stock.update({
           where: { id: inputStock.id },
           data: { quantity: inputStock.quantity - input.inputQuantity },
+        });
+
+        // StockLedger for input deduction
+        await tx.stockLedger.create({
+          data: {
+            inventoryItemId: input.inputItemId,
+            locationId,
+            transactionType: "BATCH_INPUT",
+            referenceId: outputItemId,
+            quantityChange: -input.inputQuantity,
+            balance: updatedInputStock.quantity,
+            costAtTime: inputInvItem.averageCost || 0,
+          },
         });
 
         // Add to total cost (quantity * average cost of raw material)
@@ -89,11 +102,13 @@ export async function POST(request: Request) {
         },
       });
 
+      let outputBalance = outputQuantity;
       if (outputStock) {
-        await tx.stock.update({
+        const updatedOutput = await tx.stock.update({
           where: { id: outputStock.id },
           data: { quantity: outputStock.quantity + outputQuantity },
         });
+        outputBalance = updatedOutput.quantity;
       } else {
         await tx.stock.create({
           data: {
@@ -104,6 +119,19 @@ export async function POST(request: Request) {
           },
         });
       }
+
+      // StockLedger for output addition
+      await tx.stockLedger.create({
+        data: {
+          inventoryItemId: outputItemId,
+          locationId,
+          transactionType: "BATCH_OUTPUT",
+          referenceId: outputItemId,
+          quantityChange: outputQuantity,
+          balance: outputBalance,
+          costAtTime: newAverageCost,
+        },
+      });
 
       const deducredItemIds = inputs.map((i: any) => i.inputItemId);
       return { success: true, message: "Batch production successful", newAverageCost, deducredItemIds };

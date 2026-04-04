@@ -139,7 +139,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                     });
                 }
                 
-                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "AS-01" } });
+                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "INV-01" } });
                 let cashCoa = await tx.chartOfAccount.findFirst({ where: { name: { contains: "Cash" } } });
                 
                 if (invCoa && (apCoa || cashCoa)) {

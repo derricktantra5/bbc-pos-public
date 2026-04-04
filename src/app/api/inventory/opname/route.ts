@@ -80,6 +80,9 @@ export async function POST(request: Request) {
 
         // Create StockLedger entry for every opname (audit trail)
         if (difference !== 0) {
+          const invItem = await tx.inventoryItem.findUnique({ where: { id: inventoryItemId } });
+          const costAtTime = invItem?.averageCost || 0;
+
           await tx.stockLedger.create({
             data: {
               inventoryItemId,
@@ -88,16 +91,14 @@ export async function POST(request: Request) {
               referenceId: opname.id,
               quantityChange: difference,
               balance: physicalQty,
-              costAtTime: 0, // will be updated below
+              costAtTime,
             }
           });
 
-          // For shortages: create Waste Expense + Journal Entry
-          if (difference < 0 && invCoa && wasteCoa) {
-            const invItem = await tx.inventoryItem.findUnique({ where: { id: inventoryItemId } });
-            const wasteCost = Math.abs(difference) * (invItem?.averageCost || 0);
+          const adjustmentCost = Math.abs(difference) * costAtTime;
 
-            if (wasteCost > 0) {
+          // For shortages: create Waste Expense + Journal Entry
+          if (difference < 0 && invCoa && wasteCoa && adjustmentCost > 0) {
               // Expense record
               await tx.expense.create({
                 data: {
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
                   ledgerGroup: "OPERATIONAL",
                   accountName: "Stock Shrinkage / Waste",
                   coaId: wasteCoa.id,
-                  amount: wasteCost,
+                  amount: adjustmentCost,
                   description: `Opname loss: ${invItem?.name || inventoryItemId}, qty ${Math.abs(difference)} ${invItem?.unit || ""}`
                 }
               });
@@ -117,13 +118,28 @@ export async function POST(request: Request) {
                   description: `Opname Loss - ${invItem?.name || inventoryItemId}`,
                   lines: {
                     create: [
-                      { coaId: wasteCoa.id, debit: wasteCost, credit: 0 },
-                      { coaId: invCoa.id, debit: 0, credit: wasteCost }
+                      { coaId: wasteCoa.id, debit: adjustmentCost, credit: 0 },
+                      { coaId: invCoa.id, debit: 0, credit: adjustmentCost }
                     ]
                   }
                 }
               });
-            }
+          }
+
+          // For gains: create Journal Entry (Debit Inventory / Credit Adjustment Income)
+          if (difference > 0 && invCoa && adjustmentCost > 0) {
+              await tx.journalEntry.create({
+                data: {
+                  referenceId: opname.id,
+                  description: `Opname Gain - ${invItem?.name || inventoryItemId}`,
+                  lines: {
+                    create: [
+                      { coaId: invCoa.id, debit: adjustmentCost, credit: 0 },
+                      { coaId: wasteCoa?.id || invCoa.id, debit: 0, credit: adjustmentCost }
+                    ]
+                  }
+                }
+              });
           }
         }
 

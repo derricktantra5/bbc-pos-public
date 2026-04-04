@@ -262,6 +262,50 @@ export async function POST(request: Request) {
                     newBalance: Math.round(updatedStock.quantity * 1000) / 1000,
                 });
             }
+
+            // 7. Create journal entries for revenue + COGS
+            const totalGross = summaryResponse.data.total_gross_sales;
+            const totalDiscount = summaryResponse.data.total_discounts;
+            const netReceived = totalGross - totalDiscount;
+
+            // Calculate total COGS from deductions (recipeQty × averageCost)
+            let totalCogs = 0;
+            for (const data of Object.values(deductionMap)) {
+                totalCogs += data.totalRecipeQty * data.averageCost;
+            }
+
+            // Get or create COAs
+            const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } });
+            const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } });
+            const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } });
+            const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
+            const discCoa = await tx.chartOfAccount.findUnique({ where: { code: "DISC-01" } });
+
+            if (cashCoa && revCoa && cogsCoa && invCoa) {
+                const journalLines: { coaId: string; debit: number; credit: number }[] = [];
+
+                // Debit Cash (net received)
+                journalLines.push({ coaId: cashCoa.id, debit: netReceived, credit: 0 });
+                // Credit Revenue (gross)
+                journalLines.push({ coaId: revCoa.id, debit: 0, credit: totalGross });
+                // Debit Discount (if any)
+                if (totalDiscount > 0 && discCoa) {
+                    journalLines.push({ coaId: discCoa.id, debit: totalDiscount, credit: 0 });
+                }
+                // Debit COGS
+                if (totalCogs > 0) {
+                    journalLines.push({ coaId: cogsCoa.id, debit: totalCogs, credit: 0 });
+                    journalLines.push({ coaId: invCoa.id, debit: 0, credit: totalCogs });
+                }
+
+                await tx.journalEntry.create({
+                    data: {
+                        referenceId: `moka-sync-${startDate}`,
+                        description: `Moka POS Sales ${startDate} (${detailedTransactions.length} txns)`,
+                        lines: { create: journalLines },
+                    },
+                });
+            }
         });
 
         return NextResponse.json({
