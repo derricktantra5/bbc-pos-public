@@ -117,6 +117,9 @@ export default function DateRangePicker({ value, onChange, placeholder = "Pilih 
     if (newRange.from) {
       setCurrentMonth(startOfMonth(newRange.from));
     }
+    // Apply immediately — no need to press "Terapkan"
+    onChange(newRange);
+    setIsOpen(false);
   };
 
   const handleDayClick = (date: Date) => {
@@ -212,13 +215,14 @@ export default function DateRangePicker({ value, onChange, placeholder = "Pilih 
 
   const shiftPeriod = (direction: "prev" | "next") => {
     if (!value.from || !value.to) return;
-    const days = Math.round((value.to.getTime() - value.from.getTime()) / 86400000) + 1;
+    // Calculate span using startOfDay to avoid endOfDay 23:59:59 rounding issue
+    const days = Math.round((startOfDay(value.to).getTime() - startOfDay(value.from).getTime()) / 86400000) + 1;
     const newFrom = direction === "prev" ? subDays(value.from, days) : addDays(value.from, days);
     const newTo = direction === "prev" ? subDays(value.to, days) : addDays(value.to, days);
     if (direction === "next" && isAfter(newFrom, new Date())) return;
     onChange({
-      from: newFrom,
-      to: direction === "next" && isAfter(newTo, new Date()) ? endOfDay(new Date()) : newTo,
+      from: startOfDay(newFrom),
+      to: direction === "next" && isAfter(newTo, new Date()) ? endOfDay(new Date()) : endOfDay(newTo),
     });
   };
 
