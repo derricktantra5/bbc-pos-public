@@ -91,28 +91,41 @@ export default function AttendanceReviewPage() {
     setEditHoursWorked(hours);
   };
 
-  // Recalculate late when custom start time changes
+  // Recalculate late + hours worked when custom start time changes
   const recalcLate = (customStart: string) => {
     setEditCustomStart(customStart);
     if (!customStart || !editTimestamp) return;
 
-    // Parse clock-in time from editTimestamp
     const clockIn = new Date(editTimestamp);
     const [h, m] = customStart.split(":").map(Number);
     const shiftStart = new Date(clockIn);
     shiftStart.setHours(h, m, 0, 0);
 
+    // Late calculation: clock-in vs custom start
     const diffMin = Math.floor((clockIn.getTime() - shiftStart.getTime()) / 60000);
     const tolerance = shiftTemplates.find((t: any) => t.id === editShiftTemplateId)?.lateToleranceMinutes || 10;
     const late = Math.max(0, diffMin - tolerance);
 
     setEditIsLate(late > 0);
     setEditLateMinutes(late);
-    // Auto-calculate penalty based on rules
     if (late >= 60) setEditLatePenalty(50000);
     else if (late >= 30) setEditLatePenalty(30000);
     else if (late >= 10) setEditLatePenalty(10000);
     else setEditLatePenalty(0);
+
+    // Hours worked: custom start to shift end (prorate gaji)
+    const tmpl = shiftTemplates.find((t: any) => t.id === editShiftTemplateId);
+    if (tmpl) {
+      const [eh, em] = tmpl.endTime.split(":").map(Number);
+      const shiftEnd = new Date(clockIn);
+      shiftEnd.setHours(eh, em, 0, 0);
+      // Handle overnight shift
+      if (shiftEnd <= shiftStart) shiftEnd.setDate(shiftEnd.getDate() + 1);
+
+      const actualStart = clockIn > shiftStart ? clockIn : shiftStart;
+      const hours = Math.round(((shiftEnd.getTime() - actualStart.getTime()) / 3600000) * 10) / 10;
+      setEditHoursWorked(Math.min(hours, 8));
+    }
   };
 
   const saveEdit = async () => {
