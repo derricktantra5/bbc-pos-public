@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
     try {
         const body = await request.json();
-        const { timestamp, type, shiftType, shiftTemplateId, isLate, lateMinutes, latePenalty } = body;
+        const { timestamp, type, shiftType, shiftTemplateId, isLate, lateMinutes, latePenalty, hoursWorked } = body;
 
         // Build update data — only include fields that were sent
         const updateData: Record<string, any> = {};
@@ -15,6 +15,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
         if (isLate !== undefined) updateData.isLate = Boolean(isLate);
         if (lateMinutes !== undefined) updateData.lateMinutes = Number(lateMinutes);
         if (latePenalty !== undefined) updateData.latePenalty = Number(latePenalty);
+        if (hoursWorked !== undefined) updateData.hoursWorked = hoursWorked === null ? null : Number(hoursWorked);
 
         const updated = await prisma.attendance.update({
             where: { id: params.id },

@@ -31,6 +31,8 @@ export default function AttendanceReviewPage() {
   const [editLateMinutes, setEditLateMinutes] = useState(0);
   const [editLatePenalty, setEditLatePenalty] = useState(0);
   const [editCustomStart, setEditCustomStart] = useState(""); // HH:MM override
+  const [editCustomEnd, setEditCustomEnd] = useState(""); // HH:MM early leave
+  const [editHoursWorked, setEditHoursWorked] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [shiftTemplates, setShiftTemplates] = useState<any[]>([]);
 
@@ -69,6 +71,24 @@ export default function AttendanceReviewPage() {
     setEditLateMinutes(rec.lateMinutes || 0);
     setEditLatePenalty(rec.latePenalty || 0);
     setEditCustomStart("");
+    setEditCustomEnd("");
+    setEditHoursWorked(rec.hoursWorked ?? null);
+  };
+
+  // Calculate hours worked from clock-in to custom clock-out
+  const recalcHours = (customEnd: string) => {
+    setEditCustomEnd(customEnd);
+    if (!customEnd || !editTimestamp) { setEditHoursWorked(null); return; }
+
+    const clockIn = new Date(editTimestamp);
+    const [h, m] = customEnd.split(":").map(Number);
+    const clockOut = new Date(clockIn);
+    clockOut.setHours(h, m, 0, 0);
+    // Handle overnight: if clockOut < clockIn, add 24h
+    if (clockOut <= clockIn) clockOut.setDate(clockOut.getDate() + 1);
+
+    const hours = Math.round(((clockOut.getTime() - clockIn.getTime()) / 3600000) * 10) / 10;
+    setEditHoursWorked(hours);
   };
 
   // Recalculate late when custom start time changes
@@ -110,6 +130,7 @@ export default function AttendanceReviewPage() {
           isLate: editIsLate,
           lateMinutes: editLateMinutes,
           latePenalty: editLatePenalty,
+          hoursWorked: editHoursWorked,
         }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal update"); }
@@ -244,6 +265,10 @@ export default function AttendanceReviewPage() {
                           <p className="text-[10px] text-red-500 font-bold mt-1">-Rp {rec.latePenalty.toLocaleString("id-ID")}</p>
                         )}
                       </div>
+                    ) : rec.type === "CLOCK_IN" && rec.hoursWorked != null ? (
+                      <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
+                        {rec.hoursWorked}h / 8h
+                      </span>
                     ) : rec.type === "CLOCK_IN" ? (
                       <span className="text-[10px] text-green-600 font-bold">Tepat</span>
                     ) : (
@@ -362,6 +387,34 @@ export default function AttendanceReviewPage() {
                   className="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
                   placeholder="HH:MM"
                 />
+              </div>
+
+              {/* Custom clock out — early leave proration */}
+              <div className="bg-blue-50 p-3 rounded-lg space-y-2 border border-blue-200">
+                <label className="block text-xs font-semibold text-blue-700">Custom Pulang (izin pulang cepat)</label>
+                <p className="text-[10px] text-blue-600">Isi jika karyawan pulang lebih awal. Gaji di-prorate: shift/8 × jam kerja.</p>
+                <div className="flex gap-2 items-center">
+                  <input
+                    type="time"
+                    value={editCustomEnd}
+                    onChange={e => recalcHours(e.target.value)}
+                    className="flex-1 border border-blue-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  />
+                  {editHoursWorked != null && (
+                    <span className={`text-sm font-bold px-2 py-1 rounded-lg ${editHoursWorked < 8 ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700"}`}>
+                      {editHoursWorked}h / 8h
+                    </span>
+                  )}
+                  {editHoursWorked != null && (
+                    <button type="button" onClick={() => { setEditCustomEnd(""); setEditHoursWorked(null); }}
+                      className="text-xs text-gray-400 hover:text-red-500">Reset</button>
+                  )}
+                </div>
+                {editHoursWorked != null && editHoursWorked < 8 && (
+                  <p className="text-[10px] text-blue-600 font-bold">
+                    Gaji: {Math.round(editHoursWorked / 8 * 100)}% dari shift rate
+                  </p>
+                )}
               </div>
 
               {/* Late result */}

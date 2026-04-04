@@ -78,13 +78,18 @@ export async function calculatePayroll(
 
     for (const att of attendances) {
         const tmpl = (att as any).shiftTemplate;
-        const multiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
+        const baseMultiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
         const mealMultiplier = (tmpl?.isLongShift && allowance.mealLongShiftX2) ? 2 : 1;
+
+        // Prorate if hoursWorked is set (early leave): shiftRate/8 × hoursWorked
+        const hoursWorked = (att as any).hoursWorked;
+        const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
+        const multiplier = baseMultiplier * hoursFraction;
 
         if (wageType === "PER_SHIFT") {
             shiftEarnings += shiftRate * multiplier;
         }
-        mealAllowance += allowance.mealPerShift * mealMultiplier;
+        mealAllowance += allowance.mealPerShift * mealMultiplier * hoursFraction;
 
         attendanceDetails.push({
             date: att.timestamp.toISOString(),

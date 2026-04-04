@@ -65,12 +65,14 @@ export async function POST(req: Request) {
             // 2. shift_earnings: isLongShift ? shiftRate*2 : shiftRate
             for (const att of attendances) {
                 const tmpl = (att as any).shiftTemplate;
-                const multiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
+                const baseMultiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
+                const hoursWorked = (att as any).hoursWorked;
+                const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
+                const multiplier = baseMultiplier * hoursFraction;
                 shiftEarnings += shiftRate * multiplier;
 
-                // 3. meal_allowance: isLongShift && mealLongShiftX2 ? mealPerShift*2 : mealPerShift
                 const mealMultiplier = (tmpl?.isLongShift && allowance.mealLongShiftX2) ? 2 : 1;
-                mealAllowance += allowance.mealPerShift * mealMultiplier;
+                mealAllowance += allowance.mealPerShift * mealMultiplier * hoursFraction;
             }
             baseSalary = shiftEarnings; // For PER_SHIFT, baseSalary = total shift earnings
         } else {
@@ -78,7 +80,9 @@ export async function POST(req: Request) {
             for (const att of attendances) {
                 const tmpl = (att as any).shiftTemplate;
                 const mealMultiplier = (tmpl?.isLongShift && allowance.mealLongShiftX2) ? 2 : 1;
-                mealAllowance += allowance.mealPerShift * mealMultiplier;
+                const hoursWorked = (att as any).hoursWorked;
+                const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
+                mealAllowance += allowance.mealPerShift * mealMultiplier * hoursFraction;
             }
             shiftEarnings = baseSalary;
         }

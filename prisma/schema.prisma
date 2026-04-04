@@ -485,6 +485,7 @@ model Attendance {
   scheduledShiftId String?  @map("scheduled_shift_id")
   lateMinutes      Int      @default(0) @map("late_minutes")
   latePenalty      Float    @default(0) @map("late_penalty")
+  hoursWorked      Float?   @map("hours_worked") // NULL = full shift (8h), otherwise prorated
 
   employee       Employee        @relation(fields: [employeeId], references: [id])
   shiftTemplate  ShiftTemplate?  @relation(fields: [shiftTemplateId], references: [id])
