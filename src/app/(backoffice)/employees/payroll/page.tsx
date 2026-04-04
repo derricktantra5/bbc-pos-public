@@ -13,6 +13,7 @@ type PayrollPreview = {
     employeeName: string;
     position: string;
     wageType: string;
+    shiftRate: number;
     shiftsWorked: number;
     shiftEarnings: number;
     mealAllowance: number;
@@ -102,6 +103,9 @@ export default function PayrollPage() {
             return next;
         });
     };
+
+    const expandAll = () => setExpanded(new Set(previews.map(p => p.employeeId)));
+    const collapseAll = () => setExpanded(new Set());
 
     const toggleExpanded = (id: string) => {
         setExpanded(prev => {
@@ -231,6 +235,10 @@ export default function PayrollPage() {
             <div className="flex justify-between items-center">
                 <p className="text-xs text-gray-400">Periode: {periodStart} s/d {periodEnd}</p>
                 <div className="flex gap-2">
+                    <button onClick={expanded.size === previews.length ? collapseAll : expandAll} className="text-xs text-bbc-primary font-bold hover:underline">
+                        {expanded.size === previews.length ? "Tutup Semua Detail" : "Buka Semua Detail"}
+                    </button>
+                    <span className="text-gray-300">|</span>
                     <button onClick={selectAll} className="text-xs text-bbc-primary font-bold hover:underline">Pilih Semua</button>
                     <span className="text-gray-300">|</span>
                     <button onClick={deselectAll} className="text-xs text-gray-500 font-bold hover:underline">Hapus Pilihan</button>
@@ -308,19 +316,52 @@ export default function PayrollPage() {
                         </table>
                     </div>
 
-                    {/* Expanded attendance details */}
+                    {/* Expanded attendance details as table */}
                     {previews.filter(p => expanded.has(p.employeeId)).map(p => (
-                        <div key={`detail-${p.employeeId}`} className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                            <p className="text-xs font-bold text-gray-500 mb-2 uppercase">{p.employeeName} — Detail Absensi ({p.shiftsWorked} shift)</p>
-                            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                                {p.attendanceDetails.map((att, i) => (
-                                    <div key={i} className={`text-xs p-2 rounded-lg border ${att.latePenalty > 0 ? "bg-red-50 border-red-200" : "bg-white border-gray-100"}`}>
-                                        <p className="font-bold text-gray-700">{format(new Date(att.date), "dd MMM")}</p>
-                                        <p className="text-gray-400">{att.shiftName} ({att.multiplier}x)</p>
-                                        {att.latePenalty > 0 && <p className="text-red-500 font-bold">-{fRp(att.latePenalty)} ({att.lateMinutes}m)</p>}
-                                    </div>
-                                ))}
+                        <div key={`detail-${p.employeeId}`} className="border-t-2 border-bbc-primary/20">
+                            <div className="px-6 py-3 bg-gray-50 border-b border-gray-100">
+                                <p className="text-xs font-bold text-bbc-primary uppercase">{p.employeeName} — {p.shiftsWorked} shift · {p.lateCount > 0 ? `${p.lateCount} telat` : "Tidak telat"}</p>
                             </div>
+                            <table className="w-full text-xs">
+                                <thead className="bg-gray-50">
+                                    <tr>
+                                        <th className="text-left px-6 py-2 font-semibold text-gray-500">No</th>
+                                        <th className="text-left px-3 py-2 font-semibold text-gray-500">Tanggal</th>
+                                        <th className="text-left px-3 py-2 font-semibold text-gray-500">Hari</th>
+                                        <th className="text-left px-3 py-2 font-semibold text-gray-500">Shift</th>
+                                        <th className="text-center px-3 py-2 font-semibold text-gray-500">Rate</th>
+                                        <th className="text-right px-3 py-2 font-semibold text-gray-500">Gaji Shift</th>
+                                        <th className="text-right px-3 py-2 font-semibold text-gray-500">Makan</th>
+                                        <th className="text-right px-3 py-2 font-semibold text-gray-500">Telat</th>
+                                        <th className="text-right px-6 py-2 font-semibold text-gray-500">Denda</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-50">
+                                    {p.attendanceDetails.map((att, i) => {
+                                        const shiftPay = (p.shiftRate || 0) * att.multiplier;
+                                        const mealPay = 25000 * (att.multiplier >= 2 ? 2 : 1);
+                                        return (
+                                            <tr key={i} className={att.latePenalty > 0 ? "bg-red-50/50" : ""}>
+                                                <td className="px-6 py-2 text-gray-400">{i + 1}</td>
+                                                <td className="px-3 py-2 font-medium text-gray-700">{format(new Date(att.date), "dd MMM yyyy")}</td>
+                                                <td className="px-3 py-2 text-gray-500">{format(new Date(att.date), "EEEE", { locale: localeId })}</td>
+                                                <td className="px-3 py-2 font-medium text-gray-700">{att.shiftName}</td>
+                                                <td className="px-3 py-2 text-center">
+                                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                                        att.multiplier > 1 ? "bg-orange-100 text-orange-700" :
+                                                        att.multiplier < 1 ? "bg-blue-100 text-blue-700" :
+                                                        "bg-gray-100 text-gray-600"
+                                                    }`}>{att.multiplier}x</span>
+                                                </td>
+                                                <td className="px-3 py-2 text-right font-mono text-gray-700">{p.wageType === "PER_SHIFT" ? fRp(shiftPay) : "—"}</td>
+                                                <td className="px-3 py-2 text-right font-mono text-gray-700">{fRp(mealPay)}</td>
+                                                <td className="px-3 py-2 text-right text-gray-500">{att.lateMinutes > 0 ? `${att.lateMinutes} mnt` : "—"}</td>
+                                                <td className="px-6 py-2 text-right font-mono font-bold text-red-500">{att.latePenalty > 0 ? `-${fRp(att.latePenalty)}` : "—"}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
                     ))}
                 </div>
