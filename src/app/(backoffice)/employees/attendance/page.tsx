@@ -26,7 +26,12 @@ export default function AttendanceReviewPage() {
   const [editTimestamp, setEditTimestamp] = useState("");
   const [editType, setEditType] = useState<"CLOCK_IN" | "CLOCK_OUT">("CLOCK_IN");
   const [editShiftType, setEditShiftType] = useState("");
+  const [editShiftTemplateId, setEditShiftTemplateId] = useState("");
+  const [editIsLate, setEditIsLate] = useState(false);
+  const [editLateMinutes, setEditLateMinutes] = useState(0);
+  const [editLatePenalty, setEditLatePenalty] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [shiftTemplates, setShiftTemplates] = useState<any[]>([]);
 
   const filteredData = records.filter((item: any) =>
     [item.employee?.name, item.employee?.role, item.type, item.shiftType]
@@ -45,9 +50,12 @@ export default function AttendanceReviewPage() {
 
   useEffect(() => { fetchData(); }, [dateRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    fetch("/api/shift-templates").then(r => r.json()).then(d => setShiftTemplates(d.filter((t: any) => t.isActive))).catch(() => {});
+  }, []);
+
   const openEdit = (rec: any) => {
     setEditRecord(rec);
-    // Convert UTC timestamp to local datetime-local input value
     const local = new Date(rec.timestamp);
     const pad = (n: number) => String(n).padStart(2, "0");
     setEditTimestamp(
@@ -55,6 +63,10 @@ export default function AttendanceReviewPage() {
     );
     setEditType(rec.type);
     setEditShiftType(rec.shiftType || "");
+    setEditShiftTemplateId(rec.shiftTemplateId || "");
+    setEditIsLate(rec.isLate || false);
+    setEditLateMinutes(rec.lateMinutes || 0);
+    setEditLatePenalty(rec.latePenalty || 0);
   };
 
   const saveEdit = async () => {
@@ -68,6 +80,10 @@ export default function AttendanceReviewPage() {
           timestamp: new Date(editTimestamp).toISOString(),
           type: editType,
           shiftType: editShiftType || null,
+          shiftTemplateId: editShiftTemplateId || null,
+          isLate: editIsLate,
+          lateMinutes: editLateMinutes,
+          latePenalty: editLatePenalty,
         }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal update"); }
@@ -137,15 +153,16 @@ export default function AttendanceReviewPage() {
                 <th className="px-6 py-4">Tanggal & Waktu</th>
                 <th className="px-6 py-4">Tipe</th>
                 <th className="px-6 py-4">Lokasi / GPS</th>
+                <th className="px-6 py-4">Telat</th>
                 <th className="px-6 py-4 text-center">Selfie</th>
                 <th className="px-6 py-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 bg-white">
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">Memuat data...</td></tr>
+                <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">Memuat data...</td></tr>
               ) : filteredData.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-gray-500">Tidak ada data absensi.</td></tr>
+                <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">Tidak ada data absensi.</td></tr>
               ) : filteredData.map((rec) => (
                 <tr key={rec.id} className="hover:bg-gray-50 transition-colors group">
                   <td className="px-6 py-4">
@@ -189,6 +206,22 @@ export default function AttendanceReviewPage() {
                       </a>
                     ) : (
                       <span className="text-xs text-gray-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-4">
+                    {rec.isLate ? (
+                      <div>
+                        <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700">
+                          {rec.lateMinutes} mnt
+                        </span>
+                        {rec.latePenalty > 0 && (
+                          <p className="text-[10px] text-red-500 font-bold mt-1">-Rp {rec.latePenalty.toLocaleString("id-ID")}</p>
+                        )}
+                      </div>
+                    ) : rec.type === "CLOCK_IN" ? (
+                      <span className="text-[10px] text-green-600 font-bold">Tepat</span>
+                    ) : (
+                      <span className="text-gray-300">—</span>
                     )}
                   </td>
                   <td className="px-6 py-4 text-center">
@@ -275,14 +308,51 @@ export default function AttendanceReviewPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1">Shift</label>
-                <input
-                  type="text"
-                  value={editShiftType}
-                  onChange={e => setEditShiftType(e.target.value)}
-                  placeholder="Nama shift (opsional)"
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Shift Template</label>
+                <select
+                  value={editShiftTemplateId}
+                  onChange={e => {
+                    setEditShiftTemplateId(e.target.value);
+                    const tmpl = shiftTemplates.find((t: any) => t.id === e.target.value);
+                    if (tmpl) setEditShiftType(tmpl.name);
+                  }}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/50"
-                />
+                >
+                  <option value="">— Pilih shift —</option>
+                  {shiftTemplates.map((t: any) => (
+                    <option key={t.id} value={t.id}>{t.name} ({t.startTime}–{t.endTime})</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Late override */}
+              <div className="bg-gray-50 p-3 rounded-lg space-y-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={editIsLate}
+                    onChange={e => {
+                      setEditIsLate(e.target.checked);
+                      if (!e.target.checked) { setEditLateMinutes(0); setEditLatePenalty(0); }
+                    }}
+                    className="w-4 h-4 accent-red-500"
+                  />
+                  <span className="font-semibold text-gray-700">Telat</span>
+                </label>
+                {editIsLate && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Menit Telat</label>
+                      <input type="number" min={0} value={editLateMinutes} onChange={e => setEditLateMinutes(Number(e.target.value))}
+                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Denda (Rp)</label>
+                      <input type="number" min={0} step={1000} value={editLatePenalty} onChange={e => setEditLatePenalty(Number(e.target.value))}
+                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
