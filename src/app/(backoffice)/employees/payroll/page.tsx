@@ -1,399 +1,346 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
-import { format } from "date-fns";
-import { id as localeId } from "date-fns/locale";
-import { Plus, Printer, FileText, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
-import DateRangePicker from "@/components/ui/DateRangePicker";
+import { format, startOfMonth, endOfMonth, subMonths, addMonths } from "date-fns";
+import { id as localeId } from "date-fns/locale";
+
+type AttendanceDetail = { date: string; shiftName: string; multiplier: number; latePenalty: number; lateMinutes: number };
+
+type PayrollPreview = {
+    employeeId: string;
+    employeeName: string;
+    position: string;
+    wageType: string;
+    shiftsWorked: number;
+    shiftEarnings: number;
+    mealAllowance: number;
+    transportAllowance: number;
+    revenueBonusAmount: number;
+    punctualityBonusAmount: number;
+    tunjangan: number;
+    totalEarnings: number;
+    totalLateDeduction: number;
+    lateCount: number;
+    unpaidKasbonBalance: number;
+    totalCashAdvanceDeduction: number;
+    netSalary: number;
+    attendanceDetails: AttendanceDetail[];
+};
+
+const fRp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+const fRpShort = (n: number) => {
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+    if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
+    return String(Math.round(n));
+};
+
+const POS_COLORS: Record<string, string> = {
+    HEADBAR: "bg-purple-100 text-purple-700",
+    FULLTIME: "bg-blue-100 text-blue-700",
+    PARTTIME: "bg-amber-100 text-amber-700",
+};
 
 export default function PayrollPage() {
-    const [payrolls, setPayrolls] = useState<any[]>([]);
-    const [employees, setEmployees] = useState<any[]>([]);
+    const { showAlert, showConfirm } = useAlert();
+    const [previews, setPreviews] = useState<PayrollPreview[]>([]);
     const [loading, setLoading] = useState(true);
-    const [searchQuery, setSearchQuery] = useState("");
+    const [paying, setPaying] = useState(false);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const [monthDate, setMonthDate] = useState(new Date());
+    const [paidIds, setPaidIds] = useState<Set<string>>(new Set());
 
-    // Month navigator
-    const today = new Date();
-    const [viewMonth, setViewMonth] = useState(today.getMonth()); // 0-indexed
-    const [viewYear, setViewYear] = useState(today.getFullYear());
+    const periodStart = format(startOfMonth(monthDate), "yyyy-MM-dd");
+    const periodEnd = format(new Date() < endOfMonth(monthDate) ? new Date() : endOfMonth(monthDate), "yyyy-MM-dd");
 
-    const firstDayOfView = new Date(viewYear, viewMonth, 1);
-    const lastDayOfView = new Date(viewYear, viewMonth + 1, 0);
-
-    // Form state
-    const [isOpen, setIsOpen] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
-    const { showAlert } = useAlert();
-
-    const [form, setForm] = useState({
-        employeeId: "",
-        periodStart: format(firstDayOfView, "yyyy-MM-dd"),
-        periodEnd: format(lastDayOfView, "yyyy-MM-dd"),
-        customKasbonDeduction: "" as string | number,
-    });
-
-    // Selected employee preview info
-    const selectedEmployee = useMemo(
-        () => employees.find(e => e.id === form.employeeId),
-        [employees, form.employeeId]
-    );
-
-    const fetchData = async () => {
+    const fetchPreview = async () => {
         setLoading(true);
         try {
-            const [prRes, empRes] = await Promise.all([
-                fetch("/api/payroll").then(r => r.json()),
-                fetch("/api/employees").then(r => r.json())
-            ]);
-            setPayrolls(Array.isArray(prRes) ? prRes : []);
-            setEmployees(Array.isArray(empRes) ? empRes : []);
-        } catch { /* ignore */ } finally { setLoading(false); }
-    };
-
-    useEffect(() => { fetchData(); }, []);
-
-    // Sync form period when view month changes
-    useEffect(() => {
-        const fd = new Date(viewYear, viewMonth, 1);
-        const ld = new Date(viewYear, viewMonth + 1, 0);
-        setForm(prev => ({
-            ...prev,
-            periodStart: format(fd, "yyyy-MM-dd"),
-            periodEnd: format(ld, "yyyy-MM-dd"),
-        }));
-    }, [viewMonth, viewYear]);
-
-    const filteredData = useMemo(() => {
-        return payrolls.filter(pr => {
-            const ps = new Date(pr.periodStart);
-            const matchesMonth = ps.getMonth() === viewMonth && ps.getFullYear() === viewYear;
-            const matchesSearch = !searchQuery || [
-                pr.employee?.name,
-                format(new Date(pr.periodStart), "MMM yyyy", { locale: localeId }),
-            ].some(v => v?.toLowerCase().includes(searchQuery.toLowerCase()));
-            return matchesMonth && matchesSearch;
-        });
-    }, [payrolls, viewMonth, viewYear, searchQuery]);
-
-    const monthlyNetTotal = filteredData.reduce((s, pr) => s + (pr.netSalary || 0), 0);
-
-    const prevMonth = () => {
-        if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1); }
-        else setViewMonth(m => m - 1);
-    };
-    const nextMonth = () => {
-        if (viewMonth === 11) { setViewMonth(0); setViewYear(y => y + 1); }
-        else setViewMonth(m => m + 1);
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setIsSaving(true);
-        try {
-            const payload: Record<string, unknown> = {
-                employeeId: form.employeeId,
-                periodStart: form.periodStart,
-                periodEnd: form.periodEnd,
-            };
-            if (form.customKasbonDeduction !== "") {
-                payload.customKasbonDeduction = Number(form.customKasbonDeduction);
-            }
-            const res = await fetch("/api/payroll", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-                setIsOpen(false);
-                setForm(prev => ({ ...prev, employeeId: "", customKasbonDeduction: "" }));
-                fetchData();
-            } else {
-                const err = await res.json();
-                showAlert(`Gagal: ${err.error}`, { type: "error", title: "Payroll Error" });
-            }
-        } catch (error) {
-            console.error(error);
+            const res = await fetch(`/api/payroll/preview?periodStart=${periodStart}&periodEnd=${periodEnd}`);
+            if (!res.ok) throw new Error("Failed to fetch preview");
+            const data = await res.json();
+            setPreviews(data);
+            // Auto-select all with netSalary > 0
+            setSelected(new Set(data.filter((p: PayrollPreview) => p.netSalary > 0).map((p: PayrollPreview) => p.employeeId)));
+        } catch (e: any) {
+            showAlert(e.message, { type: "error" });
         } finally {
-            setIsSaving(false);
+            setLoading(false);
         }
     };
 
-    const handlePrint = (pr: any) => {
+    // Check which employees already have payroll for this period
+    const fetchExistingPayrolls = async () => {
+        try {
+            const res = await fetch("/api/payroll");
+            if (!res.ok) return;
+            const payrolls = await res.json();
+            const ids = new Set<string>();
+            for (const p of payrolls) {
+                const pStart = format(new Date(p.periodStart), "yyyy-MM-dd");
+                const pEnd = format(new Date(p.periodEnd), "yyyy-MM-dd");
+                if (pStart === periodStart && pEnd === periodEnd) {
+                    ids.add(p.employeeId);
+                }
+            }
+            setPaidIds(ids);
+        } catch { /* ignore */ }
+    };
+
+    useEffect(() => {
+        fetchPreview();
+        fetchExistingPayrolls();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [periodStart, periodEnd]);
+
+    const toggleSelect = (id: string) => {
+        setSelected(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            return next;
+        });
+    };
+
+    const toggleExpanded = (id: string) => {
+        setExpanded(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id); else next.add(id);
+            return next;
+        });
+    };
+
+    const selectAll = () => {
+        const unpaidIds = previews.filter(p => !paidIds.has(p.employeeId) && p.netSalary > 0).map(p => p.employeeId);
+        setSelected(new Set(unpaidIds));
+    };
+    const deselectAll = () => setSelected(new Set());
+
+    const selectedPreviews = previews.filter(p => selected.has(p.employeeId) && !paidIds.has(p.employeeId));
+    const totalNet = selectedPreviews.reduce((sum, p) => sum + p.netSalary, 0);
+
+    const handleBulkPay = async () => {
+        if (selectedPreviews.length === 0) {
+            showAlert("Pilih minimal 1 karyawan.", { type: "warning" });
+            return;
+        }
+
+        const confirmed = await showConfirm(
+            `Bayar gaji ${selectedPreviews.length} karyawan senilai ${fRp(totalNet)}?\nPeriode: ${periodStart} s/d ${periodEnd}`,
+            { title: "Konfirmasi Pembayaran Gaji" }
+        );
+        if (!confirmed) return;
+
+        setPaying(true);
+        try {
+            const res = await fetch("/api/payroll/bulk", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    periodStart,
+                    periodEnd,
+                    employeeIds: selectedPreviews.map(p => p.employeeId),
+                }),
+            });
+
+            if (!res.ok) {
+                const d = await res.json();
+                throw new Error(d.error || "Gagal bayar gaji");
+            }
+
+            const payrolls = await res.json();
+            showAlert(`${payrolls.length} slip gaji berhasil dibuat!`, { type: "success" });
+
+            // Print all slips
+            printBulkSlips(payrolls);
+
+            // Refresh
+            fetchPreview();
+            fetchExistingPayrolls();
+        } catch (e: any) {
+            showAlert(e.message, { type: "error" });
+        } finally {
+            setPaying(false);
+        }
+    };
+
+    const printBulkSlips = (payrolls: any[]) => {
         const win = window.open("", "_blank");
         if (!win) return;
 
-        const html = `
-            <html>
-            <head>
-                <title>Slip Gaji - ${pr.employee?.name}</title>
-                <style>
-                    body { font-family: sans-serif; padding: 40px; color: #333; }
-                    .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #eee; padding-bottom: 20px; }
-                    .title { font-size: 24px; font-weight: bold; margin-bottom: 5px; }
-                    .subtitle { color: #666; font-size: 14px; }
-                    .row { display: flex; justify-content: space-between; margin-bottom: 12px; }
-                    .label { color: #666; }
-                    .val { font-weight: bold; }
-                    .divider { border-top: 1px dashed #ccc; margin: 20px 0; }
-                    .total { font-size: 18px; font-weight: bold; color: #000; display: flex; justify-content: space-between; margin-top: 20px; border-top: 2px solid #333; padding-top: 10px; }
-                </style>
-            </head>
-            <body>
-                <div class="header">
-                    <div class="title">BBC Cafe - Slip Gaji</div>
-                    <div class="subtitle">Periode: ${format(new Date(pr.periodStart), "dd MMM yyyy")} - ${format(new Date(pr.periodEnd), "dd MMM yyyy")}</div>
+        const slips = payrolls.map(pr => `
+            <div style="page-break-after: always; padding: 40px;">
+                <div style="text-align:center;margin-bottom:30px;border-bottom:2px solid #eee;padding-bottom:15px;">
+                    <div style="font-size:22px;font-weight:bold;">BBC Cafe - Slip Gaji</div>
+                    <div style="color:#666;font-size:13px;">Periode: ${format(new Date(pr.periodStart), "dd MMM yyyy")} - ${format(new Date(pr.periodEnd), "dd MMM yyyy")}</div>
                 </div>
-                <div class="row"><span class="label">Nama Karyawan:</span> <span class="val">${pr.employee?.name}</span></div>
-                <div class="row"><span class="label">Posisi/Jabatan:</span> <span class="val">${pr.employee?.position || pr.employee?.role || '-'}</span></div>
-                <div class="row"><span class="label">Tipe Gaji:</span> <span class="val">${pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Per Bulan"}</span></div>
-                <div class="divider"></div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Nama:</span><span style="font-weight:bold;">${pr.employee?.name}</span></div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Posisi:</span><span style="font-weight:bold;">${pr.employee?.position || pr.employee?.role || '-'}</span></div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Tipe:</span><span style="font-weight:bold;">${pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Per Bulan"}</span></div>
+                <hr style="border:none;border-top:1px dashed #ccc;margin:15px 0;">
                 <strong>Penerimaan:</strong>
-                <div class="row" style="margin-top:10px;"><span class="label">Gaji Shift:</span> <span class="val">Rp ${(pr.shiftEarnings || pr.baseSalary || 0).toLocaleString("id-ID")}</span></div>
-                ${(pr.mealAllowance || 0) > 0 ? `<div class="row"><span class="label">Uang Makan:</span> <span class="val">Rp ${(pr.mealAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                ${(pr.transportAllowance || 0) > 0 ? `<div class="row"><span class="label">Tunjangan Transport:</span> <span class="val">Rp ${(pr.transportAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                ${(pr.revenueBonusAmount || 0) > 0 ? `<div class="row"><span class="label">Bonus Omset:</span> <span class="val" style="color:green">Rp ${(pr.revenueBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                ${(pr.punctualityBonusAmount || 0) > 0 ? `<div class="row"><span class="label">Bonus Kerajinan:</span> <span class="val" style="color:green">Rp ${(pr.punctualityBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
-                <div class="divider"></div>
+                <div style="display:flex;justify-content:space-between;margin:8px 0;"><span style="color:#666;">Gaji Shift:</span><span style="font-weight:bold;">Rp ${(pr.shiftEarnings || 0).toLocaleString("id-ID")}</span></div>
+                ${(pr.mealAllowance || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Uang Makan:</span><span style="font-weight:bold;">Rp ${(pr.mealAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                ${(pr.transportAllowance || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Transport:</span><span style="font-weight:bold;">Rp ${(pr.transportAllowance || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                ${(pr.revenueBonusAmount || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Bonus Omset:</span><span style="font-weight:bold;color:green;">Rp ${(pr.revenueBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                ${(pr.punctualityBonusAmount || 0) > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Bonus Kerajinan:</span><span style="font-weight:bold;color:green;">Rp ${(pr.punctualityBonusAmount || 0).toLocaleString("id-ID")}</span></div>` : ''}
+                <hr style="border:none;border-top:1px dashed #ccc;margin:15px 0;">
                 <strong>Potongan:</strong>
-                <div class="row" style="margin-top:10px;"><span class="label">Denda Keterlambatan:</span> <span class="val" style="color:red">- Rp ${(pr.totalLateDeduction || 0).toLocaleString("id-ID")}</span></div>
-                <div class="row"><span class="label">Potongan Kasbon:</span> <span class="val" style="color:red">- Rp ${(pr.totalCashAdvanceDeduction || 0).toLocaleString("id-ID")}</span></div>
-                <div class="total">
-                    <span>Gaji Bersih (Net):</span>
-                    <span>Rp ${(pr.netSalary || 0).toLocaleString("id-ID")}</span>
+                <div style="display:flex;justify-content:space-between;margin:8px 0;"><span style="color:#666;">Denda Telat:</span><span style="font-weight:bold;color:red;">- Rp ${(pr.totalLateDeduction || 0).toLocaleString("id-ID")}</span></div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="color:#666;">Kasbon:</span><span style="font-weight:bold;color:red;">- Rp ${(pr.totalCashAdvanceDeduction || 0).toLocaleString("id-ID")}</span></div>
+                <div style="display:flex;justify-content:space-between;margin-top:15px;border-top:2px solid #333;padding-top:10px;font-size:18px;font-weight:bold;">
+                    <span>Gaji Bersih:</span><span>Rp ${(pr.netSalary || 0).toLocaleString("id-ID")}</span>
                 </div>
-                <div style="margin-top: 60px; display: flex; justify-content: space-between; text-align: center;">
-                    <div><p style="margin-bottom: 60px;">Penerima,</p><p style="text-decoration: underline;">${pr.employee?.name}</p></div>
-                    <div><p style="margin-bottom: 60px;">Mengetahui,</p><p style="text-decoration: underline;">Admin / Manager</p></div>
+                <div style="margin-top:50px;display:flex;justify-content:space-between;text-align:center;">
+                    <div><p style="margin-bottom:50px;">Penerima,</p><p style="text-decoration:underline;">${pr.employee?.name}</p></div>
+                    <div><p style="margin-bottom:50px;">Mengetahui,</p><p style="text-decoration:underline;">Admin / Manager</p></div>
                 </div>
-            </body>
-            <script>window.print();</script>
-            </html>
-        `;
-        win.document.write(html);
+            </div>
+        `).join("");
+
+        win.document.write(`<html><head><title>Slip Gaji - ${format(monthDate, "MMMM yyyy", { locale: localeId })}</title><style>body{font-family:sans-serif;color:#333;margin:0;}@media print{div{page-break-inside:avoid;}}</style></head><body>${slips}<script>window.print();</script></body></html>`);
         win.document.close();
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
             {/* Header */}
-            <div className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                <div className="flex items-center gap-4">
+            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="flex items-center gap-3">
                     <div className="p-3 bg-bbc-primary/10 text-bbc-primary rounded-xl">
-                        <FileText className="w-8 h-8" />
+                        <Wallet className="w-7 h-7" />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Payroll Generator</h1>
-                        <p className="text-gray-600 mt-1">Hitung & cetak slip gaji otomatis</p>
+                        <h1 className="text-2xl font-bold font-open-sauce text-gray-800">Payroll Dashboard</h1>
+                        <p className="text-gray-500 text-sm">Live preview gaji · Bayar & cetak slip sekaligus</p>
                     </div>
                 </div>
-                <button onClick={() => setIsOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 active:scale-95 transition-all">
-                    <Plus className="w-5 h-5" /> Generate Gaji
-                </button>
-            </div>
 
-            {/* Month Navigator */}
-            <div className="flex items-center justify-between bg-white px-6 py-4 rounded-xl border border-gray-200 shadow-sm">
-                <button onClick={prevMonth} className="p-2 rounded-lg hover:bg-gray-100 transition-colors">
-                    <ChevronLeft className="w-5 h-5 text-gray-600" />
-                </button>
-                <div className="text-center">
-                    <p className="text-xl font-bold text-gray-800">
-                        {format(new Date(viewYear, viewMonth, 1), "MMMM yyyy", { locale: localeId })}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                        {filteredData.length} slip · Total Bersih: Rp {monthlyNetTotal.toLocaleString("id-ID")}
-                    </p>
+                {/* Month Navigator */}
+                <div className="flex items-center gap-2">
+                    <button onClick={() => setMonthDate(subMonths(monthDate, 1))} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg"><ChevronLeft className="w-4 h-4" /></button>
+                    <span className="text-sm font-bold text-gray-700 min-w-[140px] text-center">
+                        {format(monthDate, "MMMM yyyy", { locale: localeId })}
+                    </span>
+                    <button onClick={() => setMonthDate(addMonths(monthDate, 1))} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg"><ChevronRight className="w-4 h-4" /></button>
                 </div>
-                <button onClick={nextMonth} className="p-2 rounded-lg hover:bg-gray-100 transition-colors">
-                    <ChevronRight className="w-5 h-5 text-gray-600" />
-                </button>
             </div>
 
-            {/* Search */}
-            <div className="relative w-full max-w-xs">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                    type="text"
-                    placeholder="Cari karyawan..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20 focus:border-bbc-primary bg-white"
-                />
+            {/* Period Info + Select All */}
+            <div className="flex justify-between items-center">
+                <p className="text-xs text-gray-400">Periode: {periodStart} s/d {periodEnd}</p>
+                <div className="flex gap-2">
+                    <button onClick={selectAll} className="text-xs text-bbc-primary font-bold hover:underline">Pilih Semua</button>
+                    <span className="text-gray-300">|</span>
+                    <button onClick={deselectAll} className="text-xs text-gray-500 font-bold hover:underline">Hapus Pilihan</button>
+                </div>
             </div>
 
-            {/* Table */}
-            <div className="bg-white ring-1 ring-gray-200 shadow-sm rounded-xl overflow-hidden">
-                {loading ? (
-                    <div className="p-12 text-center text-gray-500">Memuat data...</div>
-                ) : filteredData.length === 0 ? (
-                    <div className="p-12 flex flex-col items-center justify-center text-gray-400">
-                        <FileText className="w-12 h-12 mb-4 opacity-50" />
-                        <p className="font-medium text-lg">Tidak ada data untuk bulan ini</p>
-                        <p className="text-sm mt-1">Generate gaji untuk {format(new Date(viewYear, viewMonth, 1), "MMMM yyyy", { locale: localeId })}</p>
-                    </div>
-                ) : (
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="bg-gray-50 border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                <th className="px-4 py-4 whitespace-nowrap">Tanggal</th>
-                                <th className="px-4 py-4">Karyawan</th>
-                                <th className="px-4 py-4 text-right whitespace-nowrap">Gaji Shift</th>
-                                <th className="px-4 py-4 text-right whitespace-nowrap">Makan</th>
-                                <th className="px-4 py-4 text-right whitespace-nowrap">Transport</th>
-                                <th className="px-4 py-4 text-right whitespace-nowrap">Bonus Omset</th>
-                                <th className="px-4 py-4 text-right whitespace-nowrap">Bonus Kerajinan</th>
-                                <th className="px-4 py-4 text-right text-red-600 whitespace-nowrap">Pot. Telat</th>
-                                <th className="px-4 py-4 text-right text-orange-600 whitespace-nowrap">Kasbon</th>
-                                <th className="px-4 py-4 text-right text-bbc-primary whitespace-nowrap">Nett</th>
-                                <th className="px-4 py-4 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100 bg-white">
-                            {filteredData.map((pr) => (
-                                <tr key={pr.id} className="hover:bg-gray-50 transition-colors group">
-                                    <td className="px-4 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
-                                        {format(new Date(pr.date || pr.createdAt), "dd MMM yyyy")}
-                                        <div className="text-xs text-gray-400 font-normal">{pr.employee?.name}</div>
-                                    </td>
-                                    <td className="px-4 py-4">
-                                        <span className={`text-xs font-bold px-2 py-1 rounded-full ${pr.employee?.wageType === "PER_SHIFT" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"}`}>
-                                            {pr.employee?.wageType === "PER_SHIFT" ? "Per Shift" : "Per Bulan"}
-                                        </span>
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm font-semibold text-gray-700 whitespace-nowrap">
-                                        Rp {(pr.shiftEarnings || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm text-gray-600 whitespace-nowrap">
-                                        Rp {(pr.mealAllowance || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm text-gray-600 whitespace-nowrap">
-                                        Rp {(pr.transportAllowance || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm text-green-700 whitespace-nowrap">
-                                        Rp {(pr.revenueBonusAmount || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm text-green-700 whitespace-nowrap">
-                                        Rp {(pr.punctualityBonusAmount || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm font-semibold text-red-500 whitespace-nowrap">
-                                        - Rp {(pr.totalLateDeduction || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right text-sm text-orange-600 whitespace-nowrap">
-                                        - Rp {(pr.totalCashAdvanceDeduction || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4 text-right font-bold text-bbc-primary whitespace-nowrap">
-                                        Rp {(pr.netSalary || 0).toLocaleString("id-ID")}
-                                    </td>
-                                    <td className="px-4 py-4">
-                                        <div className="flex items-center justify-center gap-2">
-                                            <button onClick={() => handlePrint(pr)} title="Cetak Slip" className="flex items-center gap-1 px-3 py-1.5 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-lg text-sm font-medium transition-colors">
-                                                <Printer className="w-4 h-4" /> Slip
-                                            </button>
-                                        </div>
-                                    </td>
+            {/* Preview Table */}
+            {loading ? (
+                <div className="bg-white rounded-xl p-12 text-center shadow-sm border border-gray-200">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-gray-300" />
+                    <p className="text-gray-400 mt-3 text-sm">Menghitung gaji semua karyawan...</p>
+                </div>
+            ) : previews.length === 0 ? (
+                <div className="bg-white rounded-xl p-12 text-center text-gray-400 shadow-sm border border-gray-200">Tidak ada karyawan aktif.</div>
+            ) : (
+                <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th className="w-10 px-3 py-3"></th>
+                                    <th className="text-left px-3 py-3 font-semibold text-gray-600">Karyawan</th>
+                                    <th className="text-center px-2 py-3 font-semibold text-gray-600">Shift</th>
+                                    <th className="text-right px-2 py-3 font-semibold text-gray-600">Gaji</th>
+                                    <th className="text-right px-2 py-3 font-semibold text-gray-600">Makan</th>
+                                    <th className="text-right px-2 py-3 font-semibold text-gray-600">Transport</th>
+                                    <th className="text-right px-2 py-3 font-semibold text-gray-600">Bonus</th>
+                                    <th className="text-right px-2 py-3 font-semibold text-gray-600 text-red-500">Telat</th>
+                                    <th className="text-right px-2 py-3 font-semibold text-gray-600 text-red-500">Kasbon</th>
+                                    <th className="text-right px-3 py-3 font-semibold text-gray-800">Nett</th>
+                                    <th className="w-8"></th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-            </div>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {previews.map(p => {
+                                    const isPaid = paidIds.has(p.employeeId);
+                                    const isSelected = selected.has(p.employeeId);
+                                    const isExpanded = expanded.has(p.employeeId);
+                                    const bonus = p.revenueBonusAmount + p.punctualityBonusAmount + p.tunjangan;
 
-            {/* Generate Modal */}
-            {isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
-                        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-                            <h2 className="text-xl font-bold text-bbc-primary">Generate Gaji Baru</h2>
-                            <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-gray-600">✕</button>
-                        </div>
-                        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                            <div className="bg-bbc-primary/10 text-blue-800 p-3 rounded-xl text-sm">
-                                Otomatis: hitung shift/bulan, denda telat, & lunasi kasbon tertunggak.
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Karyawan</label>
-                                <select
-                                    required
-                                    className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50"
-                                    value={form.employeeId}
-                                    onChange={e => setForm({ ...form, employeeId: e.target.value, customKasbonDeduction: "" })}
-                                >
-                                    <option value="">Pilih Karyawan...</option>
-                                    {employees.map(emp => (
-                                        <option key={emp.id} value={emp.id}>
-                                            {emp.name} ({emp.wageType === "PER_SHIFT" ? `Per Shift` : "Per Bulan"})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {selectedEmployee && (
-                                <div className="bg-gray-50 p-3 rounded-xl border border-gray-200 text-sm space-y-1">
-                                    {selectedEmployee.wageType === "PER_SHIFT" ? (
-                                        <div className="flex justify-between"><span className="text-gray-500">Rate per Shift</span><span className="font-bold">Rp {(selectedEmployee.shiftRate || 0).toLocaleString("id-ID")}</span></div>
-                                    ) : (
-                                        <div className="flex justify-between"><span className="text-gray-500">Gaji Pokok</span><span className="font-bold">Rp {(selectedEmployee.baseSalary || 0).toLocaleString("id-ID")}</span></div>
-                                    )}
-                                    {(selectedEmployee.tunjangan || 0) > 0 && (
-                                        <div className="flex justify-between"><span className="text-gray-500">Tunjangan</span><span className="font-bold">Rp {(selectedEmployee.tunjangan || 0).toLocaleString("id-ID")}</span></div>
-                                    )}
-                                    <div className="flex justify-between text-orange-600 border-t border-gray-200 pt-1">
-                                        <span>Kasbon Belum Lunas</span>
-                                        <span className="font-bold">Rp {(selectedEmployee.kasbonBal || 0).toLocaleString("id-ID")}</span>
-                                    </div>
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Periode Payroll</label>
-                                <DateRangePicker
-                                    value={{
-                                        from: form.periodStart ? new Date(form.periodStart) : undefined,
-                                        to: form.periodEnd ? new Date(form.periodEnd) : undefined,
-                                    }}
-                                    onChange={(range) => {
-                                        setForm({
-                                            ...form,
-                                            periodStart: range.from ? format(range.from, "yyyy-MM-dd") : "",
-                                            periodEnd: range.to ? format(range.to, "yyyy-MM-dd") : "",
-                                        });
-                                    }}
-                                    align="left"
-                                    className="w-full block"
-                                />
-                            </div>
-
-                            {selectedEmployee && (selectedEmployee.kasbonBal || 0) > 0 && (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                                        Potongan Kasbon Bulan Ini (Rp)
-                                        <span className="text-gray-400 font-normal ml-1">— kosongkan untuk potong semua (Rp {(selectedEmployee.kasbonBal || 0).toLocaleString("id-ID")})</span>
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max={selectedEmployee.kasbonBal || 0}
-                                        value={form.customKasbonDeduction}
-                                        onChange={e => setForm({ ...form, customKasbonDeduction: e.target.value })}
-                                        placeholder={`Maks Rp ${(selectedEmployee.kasbonBal || 0).toLocaleString("id-ID")}`}
-                                        className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-bbc-primary focus:outline-none bg-gray-50 font-mono"
-                                    />
-                                </div>
-                            )}
-
-                            <div className="flex gap-3 pt-4 border-t border-gray-100">
-                                <button type="button" onClick={() => setIsOpen(false)} className="flex-1 py-3 px-4 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-white/60 transition-colors">
-                                    Batal
-                                </button>
-                                <button type="submit" disabled={isSaving} className="flex-1 py-3 px-4 bg-bbc-primary text-white rounded-xl font-bold hover:bg-opacity-90 disabled:opacity-50 transition-colors shadow-lg shadow-bbc-primary/30">
-                                    {isSaving ? "Memproses..." : "Generate Gaji"}
-                                </button>
-                            </div>
-                        </form>
+                                    return (
+                                        <tr key={p.employeeId} className={`transition-colors ${isPaid ? "bg-green-50/50 opacity-60" : isSelected ? "bg-blue-50/30" : "hover:bg-gray-50"}`}>
+                                            <td className="px-3 py-3">
+                                                {isPaid ? (
+                                                    <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded">PAID</span>
+                                                ) : (
+                                                    <button onClick={() => toggleSelect(p.employeeId)}>
+                                                        {isSelected ? <CheckSquare className="w-5 h-5 text-bbc-primary" /> : <Square className="w-5 h-5 text-gray-300" />}
+                                                    </button>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-3">
+                                                <p className="font-bold text-gray-900">{p.employeeName}</p>
+                                                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${POS_COLORS[p.position] || "bg-gray-100 text-gray-600"}`}>
+                                                    {p.position} · {p.wageType === "PER_SHIFT" ? "Per Shift" : "Bulanan"}
+                                                </span>
+                                            </td>
+                                            <td className="text-center px-2 py-3 font-bold text-gray-700">{p.shiftsWorked}</td>
+                                            <td className="text-right px-2 py-3 font-mono text-gray-700">{fRpShort(p.shiftEarnings)}</td>
+                                            <td className="text-right px-2 py-3 font-mono text-gray-700">{fRpShort(p.mealAllowance)}</td>
+                                            <td className="text-right px-2 py-3 font-mono text-gray-700">{fRpShort(p.transportAllowance)}</td>
+                                            <td className="text-right px-2 py-3 font-mono text-green-600">{bonus > 0 ? `+${fRpShort(bonus)}` : "—"}</td>
+                                            <td className="text-right px-2 py-3 font-mono text-red-500">{p.totalLateDeduction > 0 ? `-${fRpShort(p.totalLateDeduction)}` : "—"}</td>
+                                            <td className="text-right px-2 py-3 font-mono text-red-500">{p.totalCashAdvanceDeduction > 0 ? `-${fRpShort(p.totalCashAdvanceDeduction)}` : "—"}</td>
+                                            <td className="text-right px-3 py-3 font-bold text-gray-900">{fRp(p.netSalary)}</td>
+                                            <td className="px-2 py-3">
+                                                <button onClick={() => toggleExpanded(p.employeeId)} className="p-1 text-gray-400 hover:text-gray-600">
+                                                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     </div>
+
+                    {/* Expanded attendance details */}
+                    {previews.filter(p => expanded.has(p.employeeId)).map(p => (
+                        <div key={`detail-${p.employeeId}`} className="px-6 py-4 bg-gray-50 border-t border-gray-200">
+                            <p className="text-xs font-bold text-gray-500 mb-2 uppercase">{p.employeeName} — Detail Absensi ({p.shiftsWorked} shift)</p>
+                            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
+                                {p.attendanceDetails.map((att, i) => (
+                                    <div key={i} className={`text-xs p-2 rounded-lg border ${att.latePenalty > 0 ? "bg-red-50 border-red-200" : "bg-white border-gray-100"}`}>
+                                        <p className="font-bold text-gray-700">{format(new Date(att.date), "dd MMM")}</p>
+                                        <p className="text-gray-400">{att.shiftName} ({att.multiplier}x)</p>
+                                        {att.latePenalty > 0 && <p className="text-red-500 font-bold">-{fRp(att.latePenalty)} ({att.lateMinutes}m)</p>}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* Bottom Summary Bar */}
+            {!loading && selectedPreviews.length > 0 && (
+                <div className="sticky bottom-0 bg-white border-t-2 border-bbc-primary rounded-t-2xl shadow-lg p-4 flex items-center justify-between">
+                    <div>
+                        <p className="text-sm text-gray-500">{selectedPreviews.length} karyawan dipilih</p>
+                        <p className="text-xl font-black text-gray-900">{fRp(totalNet)}</p>
+                    </div>
+                    <button
+                        onClick={handleBulkPay}
+                        disabled={paying}
+                        className="flex items-center gap-2 px-6 py-3 bg-bbc-primary text-white rounded-xl font-bold shadow-md hover:bg-bbc-primary/90 active:scale-95 transition-all disabled:opacity-50"
+                    >
+                        {paying ? <Loader2 className="w-5 h-5 animate-spin" /> : <Printer className="w-5 h-5" />}
+                        {paying ? "Memproses..." : "Bayar & Cetak Slip"}
+                    </button>
                 </div>
             )}
         </div>
