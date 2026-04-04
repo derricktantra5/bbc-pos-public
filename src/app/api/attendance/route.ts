@@ -51,7 +51,16 @@ export async function POST(request: Request) {
         const todayEnd = new Date(now);
         todayEnd.setHours(23, 59, 59, 999);
 
-        // 1. Find matching ScheduledShift for employee today
+        // 1. PRIORITY: resolve shiftTemplate by selected shiftType name
+        // Barista's selection always takes priority over ScheduledShift
+        if (shiftType) {
+            const tmplByName = await prisma.shiftTemplate.findFirst({
+                where: { name: shiftType, isActive: true },
+            });
+            if (tmplByName) resolvedShiftTemplateId = tmplByName.id;
+        }
+
+        // 2. Find matching ScheduledShift for employee today (for tracking, not overriding template)
         const scheduledShift = await prisma.scheduledShift.findFirst({
             where: {
                 employeeId,
@@ -63,17 +72,10 @@ export async function POST(request: Request) {
 
         if (scheduledShift) {
             resolvedScheduledShiftId = scheduledShift.id;
+            // Only use ScheduledShift template if no shiftType was selected
             if (!resolvedShiftTemplateId) {
                 resolvedShiftTemplateId = scheduledShift.shiftTemplateId;
             }
-        }
-
-        // 2a. Fallback: resolve shiftTemplate by name if still unlinked
-        if (!resolvedShiftTemplateId && shiftType) {
-            const tmplByName = await prisma.shiftTemplate.findFirst({
-                where: { name: shiftType, isActive: true },
-            });
-            if (tmplByName) resolvedShiftTemplateId = tmplByName.id;
         }
 
         // 2. Resolve shift template (from body or scheduled shift)
