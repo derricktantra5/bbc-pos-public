@@ -148,8 +148,8 @@ stocks.quantity       = stok dalam unit beli (BOTTLE, KG, GALON, dll)
 ### `chart_of_accounts` (COA)
 | Kode | Nama | Group |
 |---|---|---|
-| CASH-01 | Kas | CASH |
-| CASH-02 | Bank BCA | CASH |
+| CASH-01 | Bank BCA | CASH |
+| CASH-02 | Bank Mandiri | CASH |
 | AS-01 | Persediaan Bahan Baku | ASSET |
 | AS-02 | Peralatan Kafe | ASSET |
 | AS-03 | IQOS | ASSET |
@@ -426,17 +426,15 @@ Catat pengeluaran baru. Auto-create COA jika belum ada.
   "transfer": { "id": "...", "items": [...] },
   "shortfalls": [
     { "name": "Sedotan Kecil", "requested": 2, "available": 0, "shortage": 2 }
-  ],
-  "autoPOs": [
-    { "supplier": "Supplier ABC", "items": ["Sedotan Kecil (2 PCS)"] }
   ]
 }
 ```
 
 **Behavior jika stok gudang tidak mencukupi:**
 - Item yang stoknya ada (full/partial): tetap ditransfer, `TRANSFER_OUT` dicatat di `stock_ledger`.
-- Item kurang: masuk `shortfalls[]` — **PO PENDING otomatis dibuat per supplier.**
-- Transfer tetap berhasil (tidak throw error). Owner perlu approve PO di Purchase Orders.
+- Item kurang: masuk `shortfalls[]` dan notifikasi WA dikirim.
+- **PO TIDAK otomatis dibuat** — PO dibuat manual dari halaman Replenishment (`/inventory/replenishment`).
+- Transfer tetap berhasil (tidak throw error).
 
 ---
 
@@ -515,14 +513,14 @@ Laporan penjualan.
 ### Transfer — Stok Gudang Kurang
 Trigger: `POST /api/inventory/transfers` dengan item kekurangan.
 ```
-⚠️ STOK GUDANG TIDAK MENCUKUPI
+⚠️ STOK GUDANG KURANG
+📍 Five Grams → The Loop BSD
 
-Kekurangan:
+Kekurangan (2 item):
 1. Sedotan Kecil — kurang 2 PCS
 2. Monin Hazelnut — kurang 1 BOTTLE
 
-PO Otomatis Dibuat:
-📦 Supplier ABC → Sedotan Kecil, Monin Hazelnut
+_Buat PO di halaman Replenishment._
 ```
 
 ### Opname — Stok Menipis
@@ -553,7 +551,7 @@ BBC menggunakan **OpenClaw** sebagai primary WA sender untuk group broadcasts, d
 | OpenClaw (CLI) | Group alerts (no `target` param) | `+6285121201783` |
 | Fonnte | Direct message ke nomor spesifik | Token di `.env` |
 
-**Internal group ID:** `120363371297387338@g.us`
+**Internal group ID:** `120363426483572218@g.us`
 
 **OpenClaw command:**
 ```bash
@@ -562,7 +560,7 @@ openclaw message send --channel whatsapp --target GROUP_ID --message "TEXT" --js
 
 **Environment var (VPS):**
 ```
-OPENCLAW_WA_GROUP=120363371297387338@g.us
+OPENCLAW_WA_GROUP=120363426483572218@g.us
 ```
 
 ---
@@ -623,7 +621,112 @@ Jika 401/307 redirect ke `/api/auth/signin` → token WA salah atau tidak ada.
 
 ---
 
-## 9. Field yang Sering Salah
+## 9. Moka POS Integration
+
+BBC menggunakan Moka POS sebagai kasir utama. BBC POS menarik data penjualan dari Moka untuk memotong stok bahan baku.
+
+**Env vars (VPS):**
+```
+MOKA_ACCESS_TOKEN=<bearer token>
+MOKA_BUSINESS_ID=1021952
+MOKA_OUTLET_ID=1082757
+```
+
+**Real API base:** `https://api.mokapos.com` (bukan gobiz)
+**Date format:** `DD/MM/YYYY` untuk item_sales, epoch untuk get_latest_transactions
+
+**Endpoints yang dipakai:**
+| Endpoint | Fungsi |
+|---|---|
+| `GET /v3/outlets/{id}/reports/item_sales?start=DD/MM/YYYY&end=DD/MM/YYYY` | Summary penjualan per item (aggregated) |
+| `GET /v3/outlets/{id}/reports/get_latest_transactions?since={epoch}&until={epoch}&per_page=200` | Detail per transaksi + checkouts + modifiers |
+
+#### `POST /api/moka/sync-sales`
+Sync penjualan Moka → potong stok BBC POS berdasarkan resep.
+
+**Body:**
+```json
+{ "startDate": "2026-04-03", "endDate": "2026-04-03" }
+```
+
+**Behavior:**
+- Fetch detailed transactions dari Moka (per checkout + modifiers)
+- Match `item_name` → BBC POS Product (case-insensitive)
+- Potong stok berdasarkan resep produk (skip SUPPLY items)
+- Modifiers dengan `inventoryItemId` juga dipotong
+- Dedup: cek StockLedger `MOKA_SALE` + `referenceId=moka-sync-{date}` — tolak jika sudah sync
+- Buat StockLedger entries tipe `MOKA_SALE`
+
+**UI:** `/moka-sync` di backoffice — date picker + tombol Sync + hasil detail
+
+---
+
+## 10. Perubahan Item Type (3 Apr 2026)
+
+Item berikut sudah dipindah ke **SUPPLY** (operational cost, tidak dipotong resep):
+- Air Cleo, Cup Plastik, Cup Kertas, Es Batu
+
+Item berikut sudah di-**soft delete** (diganti raw ingredients di resep):
+- Arabica Espresso, Houseblend Espresso → diganti langsung coffee beans di resep (8g/shot)
+- Black Tea Base, Green Tea Base → diganti raw tea di resep (1g/cup)
+- Sour Base → diganti MXR Lime Fruit Puree (rasio 1/4)
+- Fresh Milk Diamond → duplikat Brookfarm, dihapus
+- Macchiato Foam, Espresso Shot, Liquid Sugar → dummy items, dihapus
+
+**Foam items** (Irish, Kinako, Mango, Pistachio, Sea Salt Foam):
+- Unit: `gram` (bukan serving)
+- `baseOutputQuantity`: 30 (1 batch = 30g)
+- Resep per drink: 30g foam
+- Termasuk dalam opname (barista count gram di fridge)
+
+---
+
+## 11. Attendance Edit/Delete
+
+#### `PATCH /api/attendance/:id`
+Edit timestamp, type, atau shiftType.
+
+#### `DELETE /api/attendance/:id`
+Hapus record absensi.
+
+UI: Tombol edit (pensil) dan delete (trash) di halaman `/employees/attendance`.
+
+---
+
+## 12. ½ Shift (wageMultiplier)
+
+ShiftTemplate sekarang punya field `wageMultiplier` (Float, default 1.0):
+- Normal shift: `wageMultiplier = 1.0`
+- Long shift: `wageMultiplier = 2.0`
+- Half shift: `wageMultiplier = 0.5`
+
+Payroll calculation: `shiftEarnings += shiftRate × wageMultiplier`
+
+Attendance POST: jika tidak ada ScheduledShift, cari ShiftTemplate by `name` match dari `shiftType` string.
+
+---
+
+## 13. Opname History
+
+#### `GET /api/inventory/opname-history`
+Summary opname per tanggal.
+
+#### `GET /api/inventory/opname-history?date=YYYY-MM-DD`
+Detail opname per item untuk tanggal tertentu.
+
+UI: `/inventory/opname-history` — kartu per tanggal, expand untuk detail, filter selisih.
+
+---
+
+## 14. Sales Report Timezone
+
+Semua transaksi disimpan dalam UTC di MySQL. Query sales report menggunakan **Jakarta timezone (UTC+7)**.
+Frontend mengirim tanggal format `YYYY-MM-DD`, API mengkonversi ke UTC window:
+- "2026-04-03" = `2026-04-02T17:00:00Z` sampai `2026-04-03T16:59:59Z`
+
+---
+
+## 15. Field yang Sering Salah
 
 | ❌ Salah | ✅ Benar |
 |---|---|
@@ -638,3 +741,8 @@ Jika 401/307 redirect ke `/api/auth/signin` → token WA salah atau tidak ada.
 | Transfer `quantity` dalam gram | Transfer `quantity` dalam **unit beli** |
 | Transfer atau PO `quantity` < 1 | Qty minimum **1** — tidak ada transfer/PO setengah BOTTLE |
 | Tambah stamp via HTTP ke bigbrewcoffee.id | Gunakan `POST /api/members/membership` — langsung update DB, tidak perlu sync manual |
+| Transfer otomatis bikin PO | Transfer **hanya bikin transfer**, PO dibuat manual di Replenishment |
+| Air Cleo / Es Batu / Cup dipotong resep | Sudah diubah ke SUPPLY — tidak termasuk COGS |
+| Foam unit = serving | Foam unit = **gram** (30g per serving) |
+| Espresso/tea base di resep | Sudah dihapus — raw ingredients langsung di resep (8g beans/shot, 1g tea/cup) |
+| Sales report query pakai ISO timestamp | Frontend kirim **YYYY-MM-DD**, API konversi ke UTC+7 window |
