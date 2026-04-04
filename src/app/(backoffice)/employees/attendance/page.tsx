@@ -30,6 +30,7 @@ export default function AttendanceReviewPage() {
   const [editIsLate, setEditIsLate] = useState(false);
   const [editLateMinutes, setEditLateMinutes] = useState(0);
   const [editLatePenalty, setEditLatePenalty] = useState(0);
+  const [editCustomStart, setEditCustomStart] = useState(""); // HH:MM override
   const [saving, setSaving] = useState(false);
   const [shiftTemplates, setShiftTemplates] = useState<any[]>([]);
 
@@ -67,6 +68,31 @@ export default function AttendanceReviewPage() {
     setEditIsLate(rec.isLate || false);
     setEditLateMinutes(rec.lateMinutes || 0);
     setEditLatePenalty(rec.latePenalty || 0);
+    setEditCustomStart("");
+  };
+
+  // Recalculate late when custom start time changes
+  const recalcLate = (customStart: string) => {
+    setEditCustomStart(customStart);
+    if (!customStart || !editTimestamp) return;
+
+    // Parse clock-in time from editTimestamp
+    const clockIn = new Date(editTimestamp);
+    const [h, m] = customStart.split(":").map(Number);
+    const shiftStart = new Date(clockIn);
+    shiftStart.setHours(h, m, 0, 0);
+
+    const diffMin = Math.floor((clockIn.getTime() - shiftStart.getTime()) / 60000);
+    const tolerance = shiftTemplates.find((t: any) => t.id === editShiftTemplateId)?.lateToleranceMinutes || 10;
+    const late = Math.max(0, diffMin - tolerance);
+
+    setEditIsLate(late > 0);
+    setEditLateMinutes(late);
+    // Auto-calculate penalty based on rules
+    if (late >= 60) setEditLatePenalty(50000);
+    else if (late >= 30) setEditLatePenalty(30000);
+    else if (late >= 10) setEditLatePenalty(10000);
+    else setEditLatePenalty(0);
   };
 
   const saveEdit = async () => {
@@ -325,34 +351,52 @@ export default function AttendanceReviewPage() {
                 </select>
               </div>
 
-              {/* Late override */}
+              {/* Custom shift start time — recalculate late */}
+              <div className="bg-amber-50 p-3 rounded-lg space-y-2 border border-amber-200">
+                <label className="block text-xs font-semibold text-amber-700">Custom Jam Masuk (override)</label>
+                <p className="text-[10px] text-amber-600">Isi jika karyawan izin masuk jam berbeda. Telat dihitung dari jam ini.</p>
+                <input
+                  type="time"
+                  value={editCustomStart}
+                  onChange={e => recalcLate(e.target.value)}
+                  className="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  placeholder="HH:MM"
+                />
+              </div>
+
+              {/* Late result */}
               <div className="bg-gray-50 p-3 rounded-lg space-y-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={editIsLate}
-                    onChange={e => {
-                      setEditIsLate(e.target.checked);
-                      if (!e.target.checked) { setEditLateMinutes(0); setEditLatePenalty(0); }
-                    }}
-                    className="w-4 h-4 accent-red-500"
-                  />
-                  <span className="font-semibold text-gray-700">Telat</span>
-                </label>
-                {editIsLate && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Menit Telat</label>
-                      <input type="number" min={0} value={editLateMinutes} onChange={e => setEditLateMinutes(Number(e.target.value))}
-                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Denda (Rp)</label>
-                      <input type="number" min={0} step={1000} value={editLatePenalty} onChange={e => setEditLatePenalty(Number(e.target.value))}
-                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
-                    </div>
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={editIsLate}
+                      onChange={e => {
+                        setEditIsLate(e.target.checked);
+                        if (!e.target.checked) { setEditLateMinutes(0); setEditLatePenalty(0); }
+                      }}
+                      className="w-4 h-4 accent-red-500"
+                    />
+                    <span className="font-semibold text-gray-700">Telat</span>
+                  </label>
+                  {editCustomStart && (
+                    <span className="text-[10px] text-gray-400">
+                      Clock in {editTimestamp?.split("T")[1]?.slice(0,5)} vs custom {editCustomStart}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Menit Telat</label>
+                    <input type="number" min={0} value={editLateMinutes} onChange={e => setEditLateMinutes(Number(e.target.value))}
+                      className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
                   </div>
-                )}
+                  <div>
+                    <label className="block text-[10px] font-semibold text-gray-400 mb-0.5">Denda (Rp)</label>
+                    <input type="number" min={0} step={1000} value={editLatePenalty} onChange={e => setEditLatePenalty(Number(e.target.value))}
+                      className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" />
+                  </div>
+                </div>
               </div>
             </div>
 
