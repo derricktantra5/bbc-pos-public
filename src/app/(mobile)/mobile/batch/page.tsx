@@ -167,7 +167,7 @@ export default function BatchProductionPage() {
       .catch(() => setLoadingHistory(false));
   };
 
-  const QUICK_BUTTONS = [1, 3, 5, 10, 15, 20];
+  const QUICK_BUTTONS = [1, 3, 5, 10, 15, 20, 25, 30, 40, 50, 75];
 
   return (
     <div className="flex flex-col h-full bg-gray-50 max-w-md mx-auto relative shadow-lg">
@@ -318,7 +318,7 @@ export default function BatchProductionPage() {
 
                 {/* Quick batch buttons */}
                 <div className="px-4 pb-4">
-                  <div className="grid grid-cols-7 gap-1.5">
+                  <div className="grid grid-cols-6 gap-1.5">
                     <button
                       type="button"
                       onClick={() => setBatches(idx, 0)}
