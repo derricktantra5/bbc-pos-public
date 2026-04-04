@@ -464,14 +464,25 @@ List absensi periode tertentu, include `employee`.
 |---|---|---|
 | `employee_id` | string | FK ke employees |
 | `type` | string | `CLOCK_IN` atau `CLOCK_OUT` |
-| `shift_type` | string? | Nama shift |
+| `shift_type` | string? | Nama shift (harus exact match dengan ShiftTemplate.name) |
+| `shift_template_id` | string? | FK ke shift_templates — di-resolve otomatis dari `shift_type` name match |
 | `timestamp` | datetime | Waktu clock in/out (default now) |
 | `is_late` | bool | true jika lateMinutes > 0 |
-| `late_minutes` | int | Menit telat setelah toleransi 10 menit |
+| `late_minutes` | int | Menit telat setelah toleransi |
 | `late_penalty` | float | Denda: ≥10min→10k, ≥30min→30k, ≥60min→50k |
+| `hours_worked` | float? | NULL = full shift (8h), set = prorated (izin pulang cepat) |
+| `custom_start_time` | string? | "19:00" — override jam masuk untuk hitung telat |
+| `custom_end_time` | string? | "14:30" — override jam pulang untuk prorate gaji |
 | `latitude` / `longitude` | float? | GPS selfie |
-| `photo_url` | text? | URL foto selfie |
+| `photo_url` | mediumtext? | Base64 foto selfie (max 16MB) |
 | `is_out_of_range` | bool | GPS di luar radius cafe |
+
+**Late calculation (Jakarta timezone-aware):**
+- Barista's selected shift name → matched to ShiftTemplate → `startTime` used
+- Late = `(clockIn - shiftStart) - toleranceMinutes`
+- Penalty rules from `late_penalty_rules` table
+- **Custom override:** owner bisa set `custom_start_time` → late dihitung dari jam custom
+- **Early leave:** owner set `custom_end_time` → `hours_worked` = jam kerja → gaji prorated: `shiftRate/8 × hoursWorked`
 
 **Tipe Shift & Jam:**
 | Shift | Posisi | Hari | Jam |
@@ -482,13 +493,17 @@ List absensi periode tertentu, include `employee`.
 | Sore Weekend | FULLTIME | Minggu | 14:30–22:30 |
 | Long Shift Weekday | FULLTIME | Senin–Sabtu | 08:30–00:30 |
 | Long Shift Weekend | FULLTIME | Minggu | 06:30–22:30 |
-| Overtime | FULLTIME/HEADBAR | Minggu saja | 14:30–01:00 |
-| Middle | PARTTIME | Semua | 10:30–18:30 |
+| Overtime | FULLTIME | Minggu saja | 16:30–01:00 |
+| Middle | PARTTIME | Senin–Kamis | 10:30–18:30 |
 | Pagi (PT) | PARTTIME | Semua | 09:30–17:30 |
-| Sore (PT) | PARTTIME | Semua | 16:30–00:30 |
-| Malam | PARTTIME | Semua | 17:00–01:00 |
+| Sore (PT) | PARTTIME | Senin–Kamis | 16:30–00:30 |
+| Malam (PT) | PARTTIME | Jumat–Minggu | 17:00–01:00 |
 
-> Overtime hanya muncul di dropdown jika hari = Minggu dan `employee.position ≠ PARTTIME`.
+**Filter dropdown shift:**
+- Fulltime: WEEKDAY = Sen-Sab, WEEKEND/SUNDAY = Minggu
+- Part-time: WEEKDAY = **Sen-Kam** only, WEEKEND = **Jum-Min** only
+- Pagi (PT): setiap hari (ALL)
+- Barista's selection **selalu diprioritaskan** over ScheduledShift untuk template matching
 
 ---
 
@@ -656,6 +671,7 @@ Sync penjualan Moka → potong stok BBC POS berdasarkan resep.
 - Modifiers dengan `inventoryItemId` juga dipotong
 - Dedup: cek StockLedger `MOKA_SALE` + `referenceId=moka-sync-{date}` — tolak jika sudah sync
 - Buat StockLedger entries tipe `MOKA_SALE`
+- **Buat Journal Entry:** Debit CASH-01 (net), Credit REV-01 (gross), Debit DISC-01 (discount), Debit COGS-01 + Credit INV-01 (COGS)
 
 **UI:** `/moka-sync` di backoffice — date picker + tombol Sync + hasil detail
 
@@ -681,32 +697,113 @@ Item berikut sudah di-**soft delete** (diganti raw ingredients di resep):
 
 ---
 
-## 11. Attendance Edit/Delete
+## 11. Attendance Edit/Delete + Custom Override
 
 #### `PATCH /api/attendance/:id`
-Edit timestamp, type, atau shiftType.
+Edit semua field attendance termasuk custom override.
+
+**Body (semua opsional):**
+```json
+{
+  "timestamp": "2026-04-03T18:50:00+07:00",
+  "type": "CLOCK_IN",
+  "shiftType": "Malam (PT)",
+  "shiftTemplateId": "uuid-of-template",
+  "isLate": true,
+  "lateMinutes": 100,
+  "latePenalty": 50000,
+  "hoursWorked": 6.5,
+  "customStartTime": "19:00",
+  "customEndTime": "14:30"
+}
+```
+
+**Custom Override (owner only):**
+- `customStartTime`: override jam masuk → telat dihitung dari jam ini, bukan shift template. Contoh: izin masuk jam 19:00 → clock in 18:50 = tidak telat.
+- `customEndTime`: override jam pulang → `hoursWorked` dihitung otomatis → gaji prorated: `shiftRate/8 × hoursWorked`.
+- Custom times disimpan ke DB untuk tampilan badge tapi **tidak mengubah timestamp asli**.
 
 #### `DELETE /api/attendance/:id`
 Hapus record absensi.
 
-UI: Tombol edit (pensil) dan delete (trash) di halaman `/employees/attendance`.
+**UI** (`/employees/attendance`):
+- Kolom "Telat" menampilkan: badge hijau (tepat), merah (telat X mnt + denda), biru (early leave Xh/8h)
+- Badge kuning "CUSTOM masuk 19:00" atau "CUSTOM pulang 14:30" jika ada override
+- Edit modal: pilih shift template dari dropdown, set custom masuk/pulang, auto-calculate
 
 ---
 
-## 12. ½ Shift (wageMultiplier)
+## 12. Payroll System
 
-ShiftTemplate sekarang punya field `wageMultiplier` (Float, default 1.0):
-- Normal shift: `wageMultiplier = 1.0`
-- Long shift: `wageMultiplier = 2.0`
-- Half shift: `wageMultiplier = 0.5`
+### Payroll Preview (Live)
+#### `GET /api/payroll/preview?periodStart=YYYY-MM-DD&periodEnd=YYYY-MM-DD`
+Hitung estimasi gaji **semua** karyawan aktif tanpa membuat record. Read-only.
 
-Payroll calculation: `shiftEarnings += shiftRate × wageMultiplier`
+Response: array of preview per employee (shift count, gaji, makan, transport, bonus, telat, kasbon, nett, attendance details).
 
-Attendance POST: jika tidak ada ScheduledShift, cari ShiftTemplate by `name` match dari `shiftType` string.
+### Payroll Bulk Pay
+#### `POST /api/payroll/bulk`
+Bayar gaji beberapa karyawan sekaligus.
+```json
+{
+  "periodStart": "2026-04-01",
+  "periodEnd": "2026-04-30",
+  "employeeIds": ["id1", "id2"],
+  "customKasbonDeductions": { "id1": 100000 }
+}
+```
+- Creates Payroll records + marks kasbons PAID
+- Returns array of payroll records with employee data
+
+### Payroll Calculation Formula
+```
+shiftEarnings = Σ(shiftRate × wageMultiplier × hoursFraction)
+  - wageMultiplier: 1.0 (normal), 2.0 (long), 0.5 (half)
+  - hoursFraction: hoursWorked/8 jika ada early leave, otherwise 1
+mealAllowance = Σ(mealPerShift × mealMultiplier × hoursFraction)
+transportAllowance = fixed monthly
+revenueBonusAmount = grossSales × revenueBonusRate
+  - HEADBAR: rate = 0.003 (1% × 30%)
+  - FULLTIME: rate = 0.00233 (1% × 23.3%)
+punctualityBonus = if totalLateDeduction === 0 → bonus amount, else 0
+totalEarnings = shift + meal + transport + bonus + punctuality + tunjangan
+netSalary = totalEarnings - latePenalties - kasbonDeduction
+```
+
+### UI (`/employees/payroll`)
+- Auto-loads live preview semua karyawan saat page dibuka
+- Navigasi bulan ◀ ▶
+- Checkbox per karyawan (pilih semua / hapus pilihan)
+- Expand detail absensi harian per karyawan (tabel: tanggal, hari, shift, rate, gaji, makan, telat, denda)
+- "Bayar & Cetak Slip" → bulk pay + print semua slip gaji
 
 ---
 
-## 13. Opname History
+## 13. Batch Production
+
+#### `POST /api/inventory/batch-production`
+Produksi semi-finished (foam) dari raw ingredients.
+
+**UI** (`/mobile/batch`):
+- Pilih beberapa foam sekaligus dengan batch count (×1, ×3, ×5...×75)
+- Submit semua dalam 1 klik
+- Tab "Riwayat" menampilkan history produksi + opname
+
+**StockLedger entries:**
+- `BATCH_INPUT` (negative) untuk setiap bahan baku yang dipotong
+- `BATCH_OUTPUT` (positive) untuk output semi-finished yang dihasilkan
+
+#### `GET /api/inventory/batch-history`
+Summary riwayat batch production + opname per tanggal.
+
+---
+
+## 14. Opname
+
+**Opname gains sekarang membuat journal entry** (Debit INV-01, Credit adjustment).
+Sebelumnya hanya losses yang bikin journal.
+
+**costAtTime** di StockLedger sekarang diisi `averageCost` (sebelumnya selalu 0).
 
 #### `GET /api/inventory/opname-history`
 Summary opname per tanggal.
@@ -718,15 +815,40 @@ UI: `/inventory/opname-history` — kartu per tanggal, expand untuk detail, filt
 
 ---
 
-## 14. Sales Report Timezone
+## 15. Timezone — Jakarta (UTC+7)
 
-Semua transaksi disimpan dalam UTC di MySQL. Query sales report menggunakan **Jakarta timezone (UTC+7)**.
-Frontend mengirim tanggal format `YYYY-MM-DD`, API mengkonversi ke UTC window:
-- "2026-04-03" = `2026-04-02T17:00:00Z` sampai `2026-04-03T16:59:59Z`
+Semua transaksi disimpan dalam **UTC** di MySQL. Semua query dan display menggunakan **Jakarta timezone (UTC+7)**.
+
+**API routes yang sudah di-fix:**
+- `/api/reports/sales` — YYYY-MM-DD → UTC+7 window
+- `/api/finance/income-statement` — sama
+- `/api/finance/cashflow` — sama
+- `/api/attendance` POST — late calculation timezone-aware (+07:00)
+
+**Frontend:** mengirim tanggal format `YYYY-MM-DD` (bukan ISO timestamp), API yang konversi.
+
+**Contoh:** "2026-04-03" = `2026-04-02T17:00:00Z` sampai `2026-04-03T16:59:59Z`
 
 ---
 
-## 15. Field yang Sering Salah
+## 16. Audit Fixes (3-4 Apr 2026)
+
+| Fix | Keterangan |
+|---|---|
+| Moka sync: journal entries | Revenue + COGS + Discount + Inventory journals sekarang dibuat |
+| Batch production: StockLedger | BATCH_INPUT + BATCH_OUTPUT entries sekarang dibuat |
+| Opname gains: journal | Debit INV-01, Credit adjustment |
+| Opname costAtTime | Sekarang diisi averageCost (bukan 0) |
+| Checkout modifier COGS | avgCost sekarang disertakan untuk modifier deductions |
+| PO receipt COA | Pakai INV-01 (bukan AS-01) |
+| Void: modifier restoration | Modifier inventory stock sekarang dikembalikan saat void |
+| Dashboard asset | Dihitung dari stock × avgCost × unitsPerPkg (bukan journal) |
+| Revenue bonus rate | HEADBAR: 0.003 (1%×30%), FULLTIME: 0.00233 (1%×23.3%) |
+| COA | CASH-01 = Bank BCA, CASH-02 = Bank Mandiri (bukan Kas) |
+
+---
+
+## 17. Field yang Sering Salah
 
 | ❌ Salah | ✅ Benar |
 |---|---|
@@ -746,3 +868,8 @@ Frontend mengirim tanggal format `YYYY-MM-DD`, API mengkonversi ke UTC window:
 | Foam unit = serving | Foam unit = **gram** (30g per serving) |
 | Espresso/tea base di resep | Sudah dihapus — raw ingredients langsung di resep (8g beans/shot, 1g tea/cup) |
 | Sales report query pakai ISO timestamp | Frontend kirim **YYYY-MM-DD**, API konversi ke UTC+7 window |
+| Revenue bonus = grossSales × 30% | Revenue bonus = grossSales × **0.003** (1% × 30%) |
+| Late dihitung pakai UTC | Late sekarang **timezone-aware** (+07:00 Jakarta) |
+| Shift dropdown tidak filter hari/posisi | Dropdown filter: FT=Mon-Sat, PT WEEKDAY=Mon-Thu, PT WEEKEND=Fri-Sun |
+| Payroll generate satu per satu | Gunakan `/api/payroll/bulk` — bayar semua sekaligus |
+| Batch production 1 foam per submit | Multi-foam: pilih beberapa foam + batch count, submit sekaligus |
