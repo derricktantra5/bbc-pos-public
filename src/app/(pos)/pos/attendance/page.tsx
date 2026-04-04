@@ -5,8 +5,11 @@ import { Camera, MapPin, RefreshCw, Upload } from "lucide-react";
 import PosPageHeader from "@/components/pos/PosPageHeader";
 import { useAlert } from "@/components/ui/AlertContext";
 
-type Employee = { id: string; name: string; role: string };
-type ShiftType = { id: string; name: string; isActive: boolean };
+type Employee = { id: string; name: string; role: string; positionType?: string };
+type ShiftTemplate = {
+  id: string; name: string; positionType: string; dayType: string;
+  startTime: string; endTime: string; isActive: boolean;
+};
 
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -14,7 +17,7 @@ export default function AttendancePage() {
   const streamRef = useRef<MediaStream | null>(null);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [shiftTypes, setShiftTypes] = useState<ShiftType[]>([]);
+  const [shiftTemplates, setShiftTemplates] = useState<ShiftTemplate[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [selectedShiftType, setSelectedShiftType] = useState("");
 
@@ -28,13 +31,44 @@ export default function AttendancePage() {
   const selectedEmployee = employees.find(e => e.id === selectedEmployeeId) ?? null;
   const isReady = selectedEmployeeId && selectedShiftType;
 
+  // Filter shift templates based on employee position and current day
+  const filteredShifts = (() => {
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+    const isSunday = dayOfWeek === 0;
+    const isFriSatSun = dayOfWeek === 0 || dayOfWeek === 5 || dayOfWeek === 6;
+    const isWeekday = !isSunday; // Mon-Sat = WEEKDAY in system
+
+    const empRole = selectedEmployee?.role?.toUpperCase() || "";
+    const isPartTime = empRole === "PARTTIME" || empRole === "PART_TIME" || empRole === "PART-TIME";
+    const isFullTime = !isPartTime;
+
+    return shiftTemplates.filter(t => {
+      // Position filter
+      if (t.positionType === "FULLTIME" && isPartTime) return false;
+      if (t.positionType === "PARTTIME" && isFullTime) return false;
+
+      // Day filter
+      if (t.dayType === "WEEKDAY" && !isWeekday) return false;
+      if (t.dayType === "WEEKEND" && !isSunday) {
+        // WEEKEND in system = Sunday. But Malam (PT) is Fri-Sun.
+        // Special: if shift name contains "Malam" and it's Fri/Sat, allow it
+        if (t.name.includes("Malam") && isFriSatSun) return true;
+        return false;
+      }
+      if (t.dayType === "SUNDAY" && !isSunday) return false;
+
+      return true;
+    });
+  })();
+
   useEffect(() => {
     Promise.all([
       fetch("/api/employees").then(r => r.json()),
-      fetch("/api/shift-types").then(r => r.json()),
-    ]).then(([emps, shifts]) => {
+      fetch("/api/shift-templates").then(r => r.json()),
+    ]).then(([emps, templates]) => {
       setEmployees(emps);
-      setShiftTypes(shifts.filter((s: ShiftType) => s.isActive));
+      setShiftTemplates(templates.filter((t: ShiftTemplate) => t.isActive));
     }).catch(console.error);
 
     let activeStream: MediaStream | null = null;
@@ -189,23 +223,28 @@ export default function AttendancePage() {
               </div>
             </div>
 
-            {/* Shift selector */}
+            {/* Shift selector — filtered by employee position & day */}
             <div>
               <h3 className="font-bold text-gray-700 mb-3 text-sm uppercase tracking-wide">Pilih Shift</h3>
-              <div className="grid grid-cols-2 gap-3">
-                {shiftTypes.map(st => {
-                  const isSelected = selectedShiftType === st.name;
-                  return (
-                    <button
-                      key={st.id}
-                      onClick={() => setSelectedShiftType(st.name)}
-                      className={`p-4 border-2 rounded-2xl font-bold transition-colors shadow-sm text-center ${isSelected ? "border-bbc-primary bg-blue-50 text-bbc-primary" : "border-gray-100 bg-white text-gray-700 hover:border-gray-300"}`}
-                    >
-                      {st.name}
-                    </button>
-                  );
-                })}
-              </div>
+              {filteredShifts.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-4">Tidak ada shift yang tersedia untuk hari ini.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  {filteredShifts.map(st => {
+                    const isSelected = selectedShiftType === st.name;
+                    return (
+                      <button
+                        key={st.id}
+                        onClick={() => setSelectedShiftType(st.name)}
+                        className={`p-4 border-2 rounded-2xl font-bold transition-colors shadow-sm text-center ${isSelected ? "border-bbc-primary bg-blue-50 text-bbc-primary" : "border-gray-100 bg-white text-gray-700 hover:border-gray-300"}`}
+                      >
+                        <span className="block text-sm">{st.name}</span>
+                        <span className="block text-[10px] font-medium text-gray-400 mt-1">{st.startTime} – {st.endTime}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {isReady && selectedEmployee && (

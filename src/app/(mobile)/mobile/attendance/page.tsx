@@ -6,9 +6,14 @@ import Link from "next/link";
 import { useAlert } from "@/components/ui/AlertContext";
 
 type Employee = { id: string; name: string; role: string; position: string; wageType: string };
-type ShiftType = { id: string; name: string; isActive: boolean };
+type ShiftTemplate = {
+  id: string; name: string; positionType: string; dayType: string;
+  startTime: string; endTime: string; isActive: boolean;
+};
 
 const isSunday = () => new Date().getDay() === 0;
+const isFriSatSun = () => { const d = new Date().getDay(); return d === 0 || d === 5 || d === 6; };
+const isWeekday = () => new Date().getDay() !== 0; // Mon-Sat in the system
 const isFulltime = (emp: Employee | undefined) =>
   emp ? emp.position !== "PARTTIME" && emp.wageType !== "PER_SHIFT" : false;
 
@@ -18,7 +23,7 @@ export default function AttendancePage() {
   const streamRef = useRef<MediaStream | null>(null);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [shiftTypes, setShiftTypes] = useState<ShiftType[]>([]);
+  const [shiftTemplates, setShiftTemplates] = useState<ShiftTemplate[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [selectedShiftType, setSelectedShiftType] = useState("");
 
@@ -31,11 +36,21 @@ export default function AttendancePage() {
 
   const selectedEmployee = employees.find(e => e.id === selectedEmployeeId);
 
-  // Filter available shift types based on restrictions
-  const availableShiftTypes = shiftTypes.filter(st => {
-    if (st.name === "Overtime") {
-      return isSunday() && isFulltime(selectedEmployee);
+  // Filter shift templates by employee position + current day
+  const availableShifts = shiftTemplates.filter(t => {
+    const isPartTime = selectedEmployee ? !isFulltime(selectedEmployee) : false;
+    const isFT = selectedEmployee ? isFulltime(selectedEmployee) : false;
+
+    if (t.positionType === "FULLTIME" && isPartTime) return false;
+    if (t.positionType === "PARTTIME" && isFT) return false;
+
+    if (t.dayType === "WEEKDAY" && !isWeekday()) return false;
+    if (t.dayType === "WEEKEND" && !isSunday()) {
+      if (t.name.includes("Malam") && isFriSatSun()) return true;
+      return false;
     }
+    if (t.dayType === "SUNDAY" && !isSunday()) return false;
+
     return true;
   });
 
@@ -51,10 +66,10 @@ export default function AttendancePage() {
   useEffect(() => {
     Promise.all([
       fetch("/api/employees").then(r => r.json()),
-      fetch("/api/shift-types").then(r => r.json()),
-    ]).then(([emps, shifts]) => {
+      fetch("/api/shift-templates").then(r => r.json()),
+    ]).then(([emps, templates]) => {
       setEmployees(emps);
-      setShiftTypes(shifts.filter((s: ShiftType) => s.isActive));
+      setShiftTemplates(templates.filter((t: ShiftTemplate) => t.isActive));
     }).catch(console.error);
 
     let activeStream: MediaStream | null = null;
@@ -184,8 +199,8 @@ export default function AttendancePage() {
               value={selectedEmployeeId}
               onChange={e => {
                 setSelectedEmployeeId(e.target.value);
-                // Clear shift if it was Overtime and new employee is parttime
-                if (selectedShiftType === "Overtime") setSelectedShiftType("");
+                // Clear shift selection when employee changes (availability may differ)
+                setSelectedShiftType("");
                 if (e.target.value) getLocation();
               }}
               className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary bg-gray-50"
@@ -204,12 +219,12 @@ export default function AttendancePage() {
               className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary bg-gray-50"
             >
               <option value="">-- Pilih shift --</option>
-              {availableShiftTypes.map(st => (
-                <option key={st.id} value={st.name}>{st.name}</option>
+              {availableShifts.map(st => (
+                <option key={st.id} value={st.name}>{st.name} ({st.startTime}–{st.endTime})</option>
               ))}
             </select>
-            {!isSunday() && (
-              <p className="text-[10px] text-gray-400 mt-1">Overtime hanya tersedia hari Minggu.</p>
+            {availableShifts.length === 0 && selectedEmployeeId && (
+              <p className="text-[10px] text-orange-500 mt-1">Tidak ada shift tersedia untuk hari ini.</p>
             )}
             {isSunday() && selectedEmployee && !isFulltime(selectedEmployee) && (
               <p className="text-[10px] text-orange-500 mt-1">Overtime hanya untuk karyawan Fulltime.</p>
