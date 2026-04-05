@@ -191,9 +191,9 @@ export default function StockOpnamePage() {
 
       // Clear draft after successful submit
       await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
-      showAlert("Opname berhasil! Memuat halaman transfer...", { type: "success" });
+      showAlert("Opname berhasil disimpan!", { type: "success" });
       setTimeout(() => {
-        router.push(`/mobile/transfer?to=${locationId}&refillBuffer=true`);
+        router.push("/mobile/batch?tab=riwayat");
       }, 1500);
     } catch (err: any) {
       showAlert(err.message, { type: "error" });

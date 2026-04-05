@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, Save, Calculator, PackageCheck, Check } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
 
 type BatchRecipe = {
@@ -27,7 +28,8 @@ type HistoryEntry = {
 };
 
 export default function BatchProductionPage() {
-  const [tab, setTab] = useState<"produce" | "history">("produce");
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<"produce" | "history">(searchParams.get("tab") === "riwayat" ? "history" : "produce");
   const [locations, setLocations] = useState<any[]>([]);
   const [locationId, setLocationId] = useState("");
   const [foams, setFoams] = useState<FoamEntry[]>([]);
