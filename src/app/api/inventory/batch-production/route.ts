@@ -34,24 +34,31 @@ export async function POST(request: Request) {
           },
         });
 
-        if (!inputStock || inputStock.quantity < input.inputQuantity) {
-          throw new Error(`Insufficient stock for ${inputInvItem.name} at this location.`);
+        // Convert recipe units (gram) to stock units (BOTTLE/BAG/etc)
+        const unitsPerPkg = inputInvItem.unitsPerPkg || 1;
+        const purchaseUnit = (inputInvItem as any).purchaseUnit;
+        const stockDeductQty = purchaseUnit
+          ? input.inputQuantity / unitsPerPkg
+          : input.inputQuantity;
+
+        if (!inputStock || inputStock.quantity < stockDeductQty) {
+          throw new Error(`Insufficient stock for ${inputInvItem.name} at this location. Need ${stockDeductQty.toFixed(2)} ${purchaseUnit || inputInvItem.unit}, have ${inputStock?.quantity?.toFixed(2) || 0}.`);
         }
 
-        // Deduct stock
+        // Deduct stock in purchase units
         const updatedInputStock = await tx.stock.update({
           where: { id: inputStock.id },
-          data: { quantity: inputStock.quantity - input.inputQuantity },
+          data: { quantity: inputStock.quantity - stockDeductQty },
         });
 
-        // StockLedger for input deduction
+        // StockLedger for input deduction (in purchase units, matching stock)
         await tx.stockLedger.create({
           data: {
             inventoryItemId: input.inputItemId,
             locationId,
             transactionType: "BATCH_INPUT",
             referenceId: outputItemId,
-            quantityChange: -input.inputQuantity,
+            quantityChange: -stockDeductQty,
             balance: updatedInputStock.quantity,
             costAtTime: inputInvItem.averageCost || 0,
           },
