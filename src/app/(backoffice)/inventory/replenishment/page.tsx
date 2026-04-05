@@ -389,9 +389,9 @@ export default function ReplenishmentPage() {
                                                 <td className="px-4 py-3 text-right text-orange-600 font-medium">{qtyDisplay(item.shortage)}</td>
                                                 <td className="px-4 py-3 text-right text-gray-700">{qtyDisplay(item.warehouseQty)}</td>
                                                 <td className="px-4 py-3">
-                                                    <input type="number" min="1" step="1"
+                                                    <input type="number" min="0" step="1"
                                                         value={transferQtys[item.inventoryItemId] ?? Math.ceil(item.availableFromWarehouse)}
-                                                        onChange={e => setTransferQtys(prev => ({ ...prev, [item.inventoryItemId]: Math.max(1, parseInt(e.target.value) || 1) }))}
+                                                        onChange={e => setTransferQtys(prev => ({ ...prev, [item.inventoryItemId]: Math.max(0, parseInt(e.target.value) || 0) }))}
                                                         className="w-24 border border-gray-300 rounded-lg px-2 py-1 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
                                                     />
                                                 </td>
