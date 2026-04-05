@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
-import { Plus, CheckCircle, Clock, PackageSearch, Search, Download, Pencil, X } from "lucide-react";
+import { Plus, CheckCircle, Clock, PackageSearch, Search, Download, Pencil, X, ArrowRightLeft } from "lucide-react";
 import PurchaseOrderFormModal from "@/components/PurchaseOrderFormModal";
 import ReceivePOModal from "@/components/ReceivePOModal";
 import { useAlert } from "@/components/ui/AlertContext";
@@ -21,6 +21,7 @@ export default function PurchaseOrdersPage() {
   const [editingPO, setEditingPO] = useState<any>(null);
   const [editForm, setEditForm] = useState<any>({});
 
+  const [transfers, setTransfers] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   
   const filteredData = pos.filter((item: any) => 
@@ -34,16 +35,21 @@ export default function PurchaseOrdersPage() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const [posRes, locRes, invRes, supRes] = await Promise.all([
+      const [posRes, locRes, invRes, supRes, trRes] = await Promise.all([
         fetch("/api/purchase-orders"),
-        fetch("/api/locations"), // Assuming we need this. I'll check if it exists, if not I'll create it.
+        fetch("/api/locations"),
         fetch("/api/inventory"),
         fetch("/api/suppliers"),
+        fetch("/api/inventory/transfers"),
       ]);
       if (posRes.ok) setPos(await posRes.json());
       if (locRes.ok) setLocations(await locRes.json());
       if (invRes.ok) setInventoryItems(await invRes.json());
       if (supRes.ok) setSuppliers(await supRes.json());
+      if (trRes.ok) {
+        const allTransfers = await trRes.json();
+        setTransfers(allTransfers.filter((t: any) => t.status === "IN_TRANSIT"));
+      }
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -121,6 +127,37 @@ export default function PurchaseOrdersPage() {
             Export CSV
         </button>
       </div>
+
+      {/* Transfer In Transit */}
+      {transfers.length > 0 && (
+        <div className="bg-orange-50 border-2 border-orange-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3 flex items-center gap-2 border-b border-orange-200">
+            <ArrowRightLeft className="w-5 h-5 text-orange-600" />
+            <h2 className="font-bold text-gray-900">Transfer In Transit</h2>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-200 text-orange-700">{transfers.length}</span>
+          </div>
+          <div className="divide-y divide-orange-100">
+            {transfers.map((t: any) => (
+              <div key={t.id} className="px-5 py-3 flex items-start justify-between gap-4">
+                <div>
+                  <p className="font-bold text-sm text-gray-900">{t.fromLocation?.name} → {t.toLocation?.name}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">{new Date(t.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })} · {t.items?.length} items</p>
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {t.items?.map((item: any) => (
+                      <span key={item.id} className="text-[10px] bg-white border border-orange-200 text-gray-700 px-2 py-0.5 rounded-full">
+                        {item.inventoryItem?.name} <strong>{item.quantity} {item.inventoryItem?.purchaseUnit || item.inventoryItem?.unit}</strong>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 animate-pulse shrink-0">
+                  DALAM PERJALANAN
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
         {isLoading ? (
