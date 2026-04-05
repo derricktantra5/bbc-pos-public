@@ -35,7 +35,7 @@ export default function ToolsHubPage() {
               <ArrowRightLeft className="w-8 h-8" />
             </div>
             <h3 className="font-bold text-gray-900 mb-1">Stock Transfer</h3>
-            <p className="text-xs text-gray-500">Request or receive stock from warehouse.</p>
+            <p className="text-xs text-gray-500">Buat request transfer dari gudang.</p>
           </Link>
 
           <Link href="/mobile/attendance" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-purple-500 hover:bg-purple-50 transition-all">
@@ -51,7 +51,7 @@ export default function ToolsHubPage() {
               <PackageCheck className="w-8 h-8" />
             </div>
             <h3 className="font-bold text-gray-900 mb-1">Terima Barang</h3>
-            <p className="text-xs text-gray-500">Input barang yang datang dari supplier.</p>
+            <p className="text-xs text-gray-500">Terima barang dari supplier & gudang.</p>
           </Link>
         </div>
       </div>
