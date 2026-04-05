@@ -18,6 +18,8 @@ type ReplenishmentItem = {
     warehouseBuffer: number;
     availableFromWarehouse: number;
     needFromPO: number;
+    alreadyInPO: number;
+    inTransitQty: number;
     supplierId: string | null;
     supplierName: string | null;
     unitPrice: number;
@@ -30,6 +32,7 @@ type WarehouseShortage = {
     warehouseQty: number;
     warehouseBuffer: number;
     shortage: number;
+    alreadyInPO: number;
     supplierId: string | null;
     supplierName: string | null;
     unitPrice: number;
@@ -511,7 +514,15 @@ export default function ReplenishmentPage() {
                                                                         className="w-4 h-4 accent-green-600 cursor-pointer disabled:cursor-not-allowed"
                                                                     />
                                                                 </td>
-                                                                <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
+                                                                <td className="px-4 py-3">
+                                                                    <span className="font-medium text-gray-900">{item.name}</span>
+                                                                    {(item.alreadyInPO > 0 || item.inTransitQty > 0) && (
+                                                                        <div className="flex gap-1 mt-1">
+                                                                            {item.alreadyInPO > 0 && <span className="text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded font-bold">PO: {qtyDisplay(item.alreadyInPO)} pending</span>}
+                                                                            {item.inTransitQty > 0 && <span className="text-[10px] bg-orange-50 text-orange-600 px-1.5 py-0.5 rounded font-bold">Transfer: {qtyDisplay(item.inTransitQty)} in transit</span>}
+                                                                        </div>
+                                                                    )}
+                                                                </td>
                                                                 <td className="px-4 py-3 text-right text-red-600 font-semibold">{qtyDisplay(item.cafeQty)}</td>
                                                                 <td className="px-4 py-3 text-right text-gray-700">{qtyDisplay(item.warehouseQty)}</td>
                                                                 <td className="px-4 py-3 text-right text-gray-500">{qtyDisplay(item.cafeBuffer)}</td>

@@ -43,6 +43,34 @@ export async function GET(request: Request) {
             warehouseStocks.map(s => [s.inventoryItemId, s])
         );
 
+        // Fetch items already in PENDING/PARTIAL POs (don't suggest again)
+        const pendingPOItems = await prisma.purchaseOrderItem.findMany({
+            where: {
+                purchaseOrder: {
+                    status: { in: ["PENDING", "PARTIAL_RECEIVED"] },
+                    deletedAt: null,
+                },
+            },
+            select: { inventoryItemId: true, quantityOrdered: true, quantityReceived: true },
+        });
+        const pendingPOMap = new Map<string, number>();
+        for (const pi of pendingPOItems) {
+            const pending = pi.quantityOrdered - pi.quantityReceived;
+            if (pending > 0) {
+                pendingPOMap.set(pi.inventoryItemId, (pendingPOMap.get(pi.inventoryItemId) ?? 0) + pending);
+            }
+        }
+
+        // Also check IN_TRANSIT transfers
+        const inTransitItems = await prisma.transferItem.findMany({
+            where: { transfer: { status: "IN_TRANSIT" } },
+            select: { inventoryItemId: true, quantity: true },
+        });
+        const inTransitMap = new Map<string, number>();
+        for (const ti of inTransitItems) {
+            inTransitMap.set(ti.inventoryItemId, (inTransitMap.get(ti.inventoryItemId) ?? 0) + ti.quantity);
+        }
+
         // --- Cafe under-buffer items ---
         const cafeItems = [];
         for (const cs of cafeStocks) {
@@ -59,8 +87,12 @@ export async function GET(request: Request) {
             const warehouseQty = ws?.quantity ?? 0;
             const warehouseBuffer = ws?.bufferLimit ?? 0;
 
-            const availableFromWarehouse = Math.min(Math.floor(warehouseQty), shortage);
-            const needFromPO = Math.max(0, shortage - availableFromWarehouse);
+            const inTransitQty = inTransitMap.get(item.id) ?? 0;
+            const effectiveWarehouseQty = warehouseQty + inTransitQty; // incoming transfers count as available
+            const availableFromWarehouse = Math.min(Math.floor(effectiveWarehouseQty), shortage);
+            const rawNeedFromPO = Math.max(0, shortage - availableFromWarehouse);
+            const alreadyInPO = pendingPOMap.get(item.id) ?? 0;
+            const needFromPO = Math.max(0, rawNeedFromPO - alreadyInPO);
             const unitPrice = Math.round((item.averageCost ?? 0) * (item.unitsPerPkg ?? 1));
 
             cafeItems.push({
@@ -74,6 +106,8 @@ export async function GET(request: Request) {
                 warehouseBuffer,
                 availableFromWarehouse,
                 needFromPO,
+                alreadyInPO,
+                inTransitQty,
                 supplierId: item.supplierId ?? null,
                 supplierName: item.supplier?.name ?? null,
                 unitPrice,
@@ -91,10 +125,12 @@ export async function GET(request: Request) {
             if (ws.bufferLimit <= 0) continue;
             if (ws.quantity >= ws.bufferLimit) continue; // strictly under buffer only
 
-            const shortage = Math.ceil(ws.bufferLimit - ws.quantity);
+            const rawShortage = Math.ceil(ws.bufferLimit - ws.quantity);
+            const alreadyInPO = pendingPOMap.get(item.id) ?? 0;
+            const shortage = Math.max(0, rawShortage - alreadyInPO);
+            if (shortage <= 0) continue; // already covered by pending PO
             const unitPrice = Math.round((item.averageCost ?? 0) * (item.unitsPerPkg ?? 1));
 
-            // Get supplier info (need to re-fetch with supplier since warehouseStocks doesn't include it)
             const fullItem = await prisma.inventoryItem.findUnique({
                 where: { id: item.id },
                 include: { supplier: true }
@@ -107,6 +143,7 @@ export async function GET(request: Request) {
                 warehouseQty: ws.quantity,
                 warehouseBuffer: ws.bufferLimit,
                 shortage,
+                alreadyInPO,
                 supplierId: fullItem?.supplierId ?? null,
                 supplierName: fullItem?.supplier?.name ?? null,
                 unitPrice,
