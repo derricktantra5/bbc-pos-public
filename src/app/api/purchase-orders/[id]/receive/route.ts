@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendWhatsappMessage } from "@/lib/fonnte";
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
     try {
         const body = await req.json();
-        const { items, isCredit, invoiceNumber } = body;
+        const { items, isCredit, invoiceNumber, photoUrl } = body;
 
         const po = await prisma.purchaseOrder.findUnique({
             where: { id: params.id },
@@ -22,6 +23,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                     amountBilled: 0,
                     paymentStatus: (po as any).isPrepaid ? "PAID" : (isCredit ? "UNPAID" : "PAID"),
                     invoiceNumber: invoiceNumber ?? null,
+                    photoUrl: photoUrl ?? null,
                 }
             });
 
@@ -176,6 +178,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 }
             }
         });
+
+        // Send WA notification (after transaction)
+        const poWithDetails = await prisma.purchaseOrder.findUnique({
+            where: { id: params.id },
+            include: {
+                items: { include: { inventoryItem: { select: { name: true, purchaseUnit: true, unit: true } } } }
+            }
+        });
+        const supplier = (po as any).legacySupplier || "Supplier";
+        const date = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+        const itemLines = items
+            .filter((i: any) => i.quantityReceived > 0)
+            .map((reqItem: any) => {
+                const poItem = poWithDetails?.items.find((pi: any) => pi.id === reqItem.poItemId);
+                const unit = poItem?.inventoryItem?.purchaseUnit || poItem?.inventoryItem?.unit || "";
+                return `- ${poItem?.inventoryItem?.name || "Item"} × ${reqItem.quantityReceived} ${unit}`;
+            }).join("\n");
+        const waMsg = `📦 BARANG DITERIMA\nSupplier: ${supplier}\n${itemLines}${invoiceNumber ? `\n📄 Surat Jalan: ${invoiceNumber}` : ""}\n🕐 ${date}`;
+        sendWhatsappMessage(waMsg).catch(() => {});
 
         return NextResponse.json({ success: true });
     } catch (error: any) {

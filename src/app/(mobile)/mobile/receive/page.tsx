@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { ArrowLeft, PackageCheck, ChevronDown, ChevronUp, Save, Loader2, Check } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { ArrowLeft, PackageCheck, ChevronDown, ChevronUp, Save, Loader2, Check, Camera, X } from "lucide-react";
 import Link from "next/link";
 import { useAlert } from "@/components/ui/AlertContext";
 import { format } from "date-fns";
@@ -27,12 +27,18 @@ type PO = {
 
 export default function MobileReceivePage() {
     const { showAlert } = useAlert();
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const streamRef = useRef<MediaStream | null>(null);
+
     const [pos, setPos] = useState<PO[]>([]);
     const [loading, setLoading] = useState(true);
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [receiveQtys, setReceiveQtys] = useState<Record<string, number>>({});
     const [submitting, setSubmitting] = useState(false);
     const [invoiceNo, setInvoiceNo] = useState("");
+    const [photo, setPhoto] = useState<string | null>(null);
+    const [cameraActive, setCameraActive] = useState(false);
 
     useEffect(() => {
         fetch("/api/purchase-orders")
@@ -46,12 +52,49 @@ export default function MobileReceivePage() {
             .catch(() => setLoading(false));
     }, []);
 
+    const startCamera = async () => {
+        try {
+            const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+            streamRef.current = mediaStream;
+            setCameraActive(true);
+            // Wire stream to video after state update
+            setTimeout(() => {
+                if (videoRef.current) videoRef.current.srcObject = mediaStream;
+            }, 100);
+        } catch {
+            showAlert("Akses kamera ditolak.", { type: "error" });
+        }
+    };
+
+    const stopCamera = () => {
+        streamRef.current?.getTracks().forEach(t => t.stop());
+        streamRef.current = null;
+        setCameraActive(false);
+    };
+
+    const capturePhoto = () => {
+        if (videoRef.current && canvasRef.current) {
+            const ctx = canvasRef.current.getContext("2d");
+            const MAX_WIDTH = 480;
+            const scale = Math.min(1, MAX_WIDTH / videoRef.current.videoWidth);
+            canvasRef.current.width = videoRef.current.videoWidth * scale;
+            canvasRef.current.height = videoRef.current.videoHeight * scale;
+            ctx?.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+            setPhoto(canvasRef.current.toDataURL("image/jpeg", 0.7));
+            stopCamera();
+        }
+    };
+
     const togglePO = (poId: string) => {
         if (expandedId === poId) {
             setExpandedId(null);
+            stopCamera();
+            setPhoto(null);
             return;
         }
         setExpandedId(poId);
+        setPhoto(null);
+        stopCamera();
         // Pre-fill remaining quantities
         const po = pos.find(p => p.id === poId);
         if (po) {
@@ -87,6 +130,7 @@ export default function MobileReceivePage() {
                     items: itemsToReceive,
                     isCredit: !po.isPrepaid, // prepaid → not credit; default → credit (hutang)
                     invoiceNumber: invoiceNo || null,
+                    photoUrl: photo || null,
                 }),
             });
 
@@ -96,6 +140,7 @@ export default function MobileReceivePage() {
             }
 
             showAlert("Barang berhasil diterima! Stok ter-update.", { type: "success" });
+            setPhoto(null);
 
             // Refresh list
             const refreshRes = await fetch("/api/purchase-orders");
@@ -217,6 +262,41 @@ export default function MobileReceivePage() {
                                             placeholder="No. surat jalan (opsional)"
                                             className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary"
                                         />
+
+                                        {/* Photo capture */}
+                                        <div className="space-y-2">
+                                            <p className="text-xs font-semibold text-gray-500 uppercase">Foto Surat Jalan (Opsional)</p>
+                                            {cameraActive && (
+                                                <div className="relative rounded-xl overflow-hidden bg-black">
+                                                    <video ref={videoRef} autoPlay playsInline muted className="w-full" />
+                                                    <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-3">
+                                                        <button type="button" onClick={capturePhoto}
+                                                            className="bg-white text-black font-bold px-5 py-2 rounded-full text-sm shadow-lg">
+                                                            Ambil Foto
+                                                        </button>
+                                                        <button type="button" onClick={stopCamera}
+                                                            className="bg-black/60 text-white px-4 py-2 rounded-full text-sm">
+                                                            <X className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {photo ? (
+                                                <div className="relative">
+                                                    <img src={photo} alt="Surat jalan" className="w-full rounded-xl border" />
+                                                    <button type="button" onClick={() => setPhoto(null)}
+                                                        className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1">
+                                                        <X className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            ) : !cameraActive && (
+                                                <button type="button" onClick={startCamera}
+                                                    className="w-full border-2 border-dashed border-gray-300 rounded-xl py-3 flex items-center justify-center gap-2 text-sm text-gray-500 hover:bg-gray-50">
+                                                    <Camera className="w-5 h-5" /> Buka Kamera
+                                                </button>
+                                            )}
+                                        </div>
+                                        <canvas ref={canvasRef} className="hidden" />
 
                                         {/* Submit */}
                                         <button

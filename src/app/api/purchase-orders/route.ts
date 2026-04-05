@@ -14,6 +14,14 @@ export async function GET() {
             inventoryItem: true,
           },
         },
+        receipts: {
+          orderBy: { date: "desc" },
+          select: {
+            id: true, date: true, amountBilled: true, paymentStatus: true,
+            invoiceNumber: true, photoUrl: true,
+            items: { select: { quantityReceived: true, poItemId: true } }
+          }
+        },
       },
     });
     return NextResponse.json(purchaseOrders);

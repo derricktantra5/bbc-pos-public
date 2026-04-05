@@ -201,7 +201,7 @@ export default function PurchaseOrdersPage() {
                                     <tr key={idx} style={{ borderBottom: '1px solid #f3f4f6' }}>
                                       <td style={{ padding: '4px 8px', color: '#374151' }}>{item.inventoryItem?.name || item.name || '-'}</td>
                                       <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>
-                                        {item.quantityOrdered} <span style={{ color: '#9ca3af', fontSize: '11px' }}>{item.inventoryItem?.unit || ''}</span>
+                                        {item.quantityOrdered} <span style={{ color: '#9ca3af', fontSize: '11px' }}>{item.inventoryItem?.purchaseUnit || item.inventoryItem?.unit || ''}</span>
                                       </td>
                                       <td style={{ padding: '4px 8px', textAlign: 'right', color: '#374151' }}>Rp {(item.unitPrice || 0).toLocaleString('id-ID')}</td>
                                       <td style={{ padding: '4px 8px', textAlign: 'right', fontWeight: 600, color: '#374151' }}>Rp {((item.unitPrice || 0) * (item.quantityOrdered || 0)).toLocaleString('id-ID')}</td>
@@ -213,6 +213,29 @@ export default function PurchaseOrdersPage() {
                             <div>
                               <div style={{ fontWeight: 700, color: '#374151' }}>Total: <span style={{ color: '#142751' }}>Rp {po.totalAmount.toLocaleString("id-ID")}</span></div>
                             </div>
+                            {(po.receipts || []).length > 0 && (
+                              <div style={{ gridColumn: '1 / -1' }}>
+                                <div style={{ fontWeight: 700, color: '#374151', marginBottom: '8px' }}>Penerimaan Barang</div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                  {(po.receipts || []).map((receipt: any) => (
+                                    <div key={receipt.id} style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: '8px', padding: '10px 12px', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                                      <div style={{ flex: 1, fontSize: '13px' }}>
+                                        <div style={{ fontWeight: 600 }}>{new Date(receipt.date).toLocaleDateString("id-ID")} · Rp {(receipt.amountBilled || 0).toLocaleString("id-ID")}</div>
+                                        <div style={{ color: '#6b7280', marginTop: '2px' }}>
+                                          {receipt.invoiceNumber && <span>SJ: {receipt.invoiceNumber} · </span>}
+                                          <span style={{ color: receipt.paymentStatus === 'PAID' ? '#16a34a' : '#d97706', fontWeight: 600 }}>{receipt.paymentStatus}</span>
+                                        </div>
+                                      </div>
+                                      {receipt.photoUrl && (
+                                        <a href={receipt.photoUrl} target="_blank" rel="noreferrer">
+                                          <img src={receipt.photoUrl} alt="surat jalan" style={{ width: '64px', height: '64px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #d1d5db', cursor: 'pointer' }} />
+                                        </a>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
