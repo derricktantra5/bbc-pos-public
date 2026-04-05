@@ -41,10 +41,12 @@ interface AllRecipeRow {
     variantId: string | null;
     variantName: string;
     ingredientCount: number;
+    cogs: number;
     ingredients: {
         name: string;
         quantity: number;
         unit: string;
+        cost: number;
     }[];
 }
 
@@ -398,13 +400,14 @@ export default function RecipesPage() {
                                 <th className="px-6 py-4">Product / Category</th>
                                 <th className="px-6 py-4">Variant</th>
                                 <th className="px-6 py-4 text-center">Ingredients</th>
+                                <th className="px-6 py-4 text-right">COGS</th>
                                 <th className="px-6 py-4 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {allRecipes.length === 0 ? (
                                 <tr>
-                                    <td colSpan={4} className="px-6 py-12 text-center text-gray-400 italic">No recipes have been built yet.</td>
+                                    <td colSpan={5} className="px-6 py-12 text-center text-gray-400 italic">No recipes have been built yet.</td>
                                 </tr>
                             ) : (
                                 allRecipes.map((recipe) => {
@@ -427,6 +430,9 @@ export default function RecipesPage() {
                                                 </td>
                                                 <td className="px-6 py-4 text-center">
                                                     <span className="text-sm font-bold text-bbc-primary">{recipe.ingredientCount} items</span>
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <span className="text-sm font-bold text-gray-900">Rp {recipe.cogs.toLocaleString("id-ID")}</span>
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center justify-end gap-2">
@@ -456,12 +462,13 @@ export default function RecipesPage() {
                                             </tr>
                                             {isExpanded && (
                                                 <tr className="bg-gray-50/50">
-                                                    <td colSpan={4} className="px-8 py-4 border-t border-gray-100">
+                                                    <td colSpan={5} className="px-8 py-4 border-t border-gray-100">
                                                         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                                                             {recipe.ingredients.map((ing, idx) => (
                                                                 <div key={idx} className="bg-white p-2 rounded border border-gray-100 shadow-sm">
                                                                     <div className="text-[10px] uppercase font-bold text-gray-400">{ing.name}</div>
                                                                     <div className="text-sm font-bold text-gray-700">{ing.quantity} {ing.unit}</div>
+                                                                    {ing.cost > 0 && <div className="text-[10px] text-green-600 font-semibold">Rp {ing.cost.toLocaleString("id-ID")}</div>}
                                                                 </div>
                                                             ))}
                                                         </div>
