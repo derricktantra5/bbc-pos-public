@@ -476,6 +476,7 @@ export default function ReplenishmentPage() {
                                                         <th className="px-4 py-2 w-8"></th>
                                                         <th className="px-4 py-2 text-left">Item</th>
                                                         <th className="px-4 py-2 text-right">Stok Cafe</th>
+                                                        <th className="px-4 py-2 text-right">Stok Gudang</th>
                                                         <th className="px-4 py-2 text-right">Buffer</th>
                                                         <th className="px-4 py-2 text-right">Kekurangan</th>
                                                         <th className="px-4 py-2 text-center">Saran Qty</th>
@@ -512,6 +513,7 @@ export default function ReplenishmentPage() {
                                                                 </td>
                                                                 <td className="px-4 py-3 font-medium text-gray-900">{item.name}</td>
                                                                 <td className="px-4 py-3 text-right text-red-600 font-semibold">{qtyDisplay(item.cafeQty)}</td>
+                                                                <td className="px-4 py-3 text-right text-gray-700">{qtyDisplay(item.warehouseQty)}</td>
                                                                 <td className="px-4 py-3 text-right text-gray-500">{qtyDisplay(item.cafeBuffer)}</td>
                                                                 <td className="px-4 py-3 text-right text-orange-600 font-medium">{qtyDisplay(item.needFromPO)}</td>
                                                                 <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
