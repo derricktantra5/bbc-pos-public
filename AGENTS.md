@@ -80,9 +80,9 @@ stocks.quantity       = stok dalam unit beli (BOTTLE, KG, GALON, dll)
 |---|---|---|
 | `id` | string (cuid) | Primary key |
 | `name` | string | Nama bahan |
-| `type` | string | `INGREDIENT`, `SEMI_FINISHED`, `SUPPLY`, `PASTRY` |
+| `type` | string | `INGREDIENT`, `SEMI_FINISHED`, `SUPPLY`, `PASTRY`, `IQOS` |
 | `unit` | string | Unit resep: `gram`, `pcs`, `shot`, `serving` |
-| `purchase_unit` | string? | Unit beli fisik: `BOTTLE`, `KG`, `GALON`, `BAG`, `BOX`, `PACK`, `POUCH`, `CAN`, `KARUNG` — NULL jika sama dengan unit |
+| `purchase_unit` | string? | Unit beli fisik: `BOTTLE`, `KG`, `GALON`, `BAG`, `BOX`, `PACK`, `POUCH`, `CAN`, `KARUNG`, `KARTON`, `PCS` — NULL jika sama dengan unit |
 | `average_cost` | float | Harga per **unit resep** (Rp/gram atau Rp/pcs) |
 | `units_per_pkg` | float | Berapa unit resep dalam 1 unit beli (konversi) |
 | `min_stock` | float | Batas minimum alert (dalam unit beli) |
@@ -120,7 +120,8 @@ stocks.quantity       = stok dalam unit beli (BOTTLE, KG, GALON, dll)
 | `id` | Primary key |
 | `supplier_id` | FK supplier |
 | `location_id` | Tujuan pengiriman (`CAFE` atau `WAREHOUSE`) |
-| `status` | `PENDING` → `PARTIAL` → `RECEIVED` |
+| `status` | `PENDING` → `PARTIAL_RECEIVED` → `COMPLETED` |
+| `is_prepaid` | bool | true = sudah bayar di muka (Brookfarm subscription, dll) |
 | `total_amount` | Total nilai PO |
 | `source` | Optional tag asal PO — `"replenishment"` jika dibuat dari halaman Replenishment, NULL jika manual |
 | `created_at` | Tanggal PO dibuat |
@@ -287,9 +288,11 @@ Unified replenishment view — semua item under-buffer di cafe, split ke: bisa d
 }
 ```
 > - `availableFromWarehouse` = berapa dari shortage bisa diambil dari gudang
-> - `needFromPO` = sisa shortage yang harus di-PO
+> - `needFromPO` = sisa shortage yang harus di-PO (**sudah dikurangi qty pending PO & in-transit transfer**)
+> - `alreadyInPO` = qty yang sudah ada di PO PENDING/PARTIAL_RECEIVED
+> - `inTransitQty` = qty yang sedang dalam transfer IN_TRANSIT
 > - `unitPrice` = `averageCost × unitsPerPkg` (harga per unit beli)
-> - `warehouseShortages` = item gudang yang juga under buffer — perlu reorder
+> - `warehouseShortages` = item gudang yang juga under buffer — perlu reorder (juga sudah exclude pending PO)
 
 #### `GET /api/inventory/last-po-cost?itemId=<id>`
 Harga unit price dari PO terakhir item tersebut (dalam unit beli).
@@ -336,23 +339,42 @@ setelah receive, bukan 10 BAG!
 
 #### `POST /api/purchase-orders/:id/receive`
 Terima barang dari PO. **Ini yang trigger update `averageCost` (Moving Average Cost) otomatis.**
+Mengirim WA notification setelah berhasil.
 
 **Body:**
 ```json
 {
   "isCredit": false,
+  "invoiceNumber": "SJ-001",
+  "photoUrl": "data:image/jpeg;base64,...",
   "items": [
     { "poItemId": "clxxx", "quantityReceived": 3 }
   ]
 }
 ```
-> `quantityReceived` = dalam unit beli. Sistem otomatis konversi ke gram untuk update `average_cost`.
+> - `quantityReceived` = dalam unit beli. Sistem otomatis konversi ke gram untuk update `average_cost`.
+> - `invoiceNumber` = nomor surat jalan (opsional)
+> - `photoUrl` = foto surat jalan base64 JPEG (opsional, stored di `po_receipts.photo_url` MEDIUMTEXT)
+> - Response: `{ success: true, receiptId: "..." }`
+
+#### `POST /api/purchase-orders/:id/receive/undo`
+Undo terima barang — revert stok, ledger, journal, receipt.
+
+**Body:**
+```json
+{ "receiptId": "receipt-uuid" }
+```
 
 #### `GET /api/purchase-orders/:id`
 Detail satu PO.
 
-#### `PATCH /api/purchase-orders/:id`
-Update status PO.
+#### `PATCH /api/purchase-orders`
+Update PO fields (id required in body).
+
+**Body:**
+```json
+{ "id": "po-uuid", "supplierId": "...", "totalAmount": 1000000, "status": "PENDING", "isPrepaid": true, "locationId": "..." }
+```
 
 ---
 
@@ -435,6 +457,57 @@ Catat pengeluaran baru. Auto-create COA jika belum ada.
 - Item kurang: masuk `shortfalls[]` dan notifikasi WA dikirim.
 - **PO TIDAK otomatis dibuat** — PO dibuat manual dari halaman Replenishment (`/inventory/replenishment`).
 - Transfer tetap berhasil (tidak throw error).
+
+#### `PUT /api/inventory/transfers/:id`
+Mark transfer as RECEIVED — increments destination stock, creates `TRANSFER_IN` ledger.
+
+#### `POST /api/inventory/transfers/:id/undo`
+Undo received transfer — reverts destination stock, sets status back to `IN_TRANSIT`.
+
+---
+
+### Moka POS Sync
+
+#### `POST /api/moka/sync-sales`
+Sync penjualan Moka ke BBC POS. Potong stok berdasarkan resep + buat journal revenue/COGS.
+
+**Body:**
+```json
+{ "startDate": "2026-04-06", "endDate": "2026-04-06" }
+```
+
+**Behavior:**
+- Duplicate check: jika `moka-sync-{date}` sudah ada di `stock_ledger`, return 409
+- Fetch dari Moka API: item sales summary + detailed transactions (per-checkout + modifiers)
+- Match product name (case-insensitive) → deduct ingredients per recipe
+- Match modifier options (case-insensitive) → deduct linked inventory items
+- `SUPPLY` type items di-skip (tidak dipotong stok)
+- Journal: Dr. Cash (net sales) / Cr. Revenue + Dr. COGS / Cr. Inventory
+
+**Auto-sync on Opname:**
+Saat barista submit opname (`POST /api/inventory/opname`), sistem otomatis sync Moka untuk semua tanggal yang belum ter-sync (dari awal sampai hari ini). Ini memastikan `systemQty` di opname sudah akurat sebelum dibandingkan dengan `physicalQty`.
+
+---
+
+### Modifiers
+
+**Modifier groups & options dengan inventory link:**
+
+| Modifier | Option | Price Delta | Inventory Item | Qty (base unit) |
+|----------|--------|-------------|---------------|-----------------|
+| BEANS | ARABICA | +Rp 2,000 | Arabica L Roaster | 8 gram |
+| BEANS (Latte & Cappucino) | ARABICA | +Rp 0 | — | — |
+| BEANS (Latte & Cappucino) | HOUSE BLEND | +Rp 0 | — | — |
+| ESPRESSO | EXTRA SHOT | +Rp 5,000 | Midnight Express HB | 8 gram |
+| FOAM | FOAM | +Rp 5,000 | Sea Salt Foam | 30 gram |
+| MILK | OAT MILK | +Rp 5,000 | Alternative Oat Milk | 120 gram |
+| KONJAC | KONJAC | +Rp 5,000 | Konjac Jelly | 1 pcs |
+| ICE LEVEL | LESS ICE / EXTRA ICE / SERVED SEPARATELY | 0/0/+1,000 | — | — |
+| SUGAR LEVEL | LESS/EXTRA/NO/SERVED SEPARATELY | 0/0/0/+500 | — | — |
+| SERVING | HOT / ICE | +Rp 0 | — | — |
+| HOT TEA | Green Tea Lemon / Earl Grey / Mixed Berry | +Rp 0 | — | — |
+
+> Saat Moka sync, modifier options yang punya `inventoryItemId` akan potong stok tambahan di atas resep dasar.
 
 ---
 
@@ -538,6 +611,16 @@ Kekurangan (2 item):
 _Buat PO di halaman Replenishment._
 ```
 
+### PO Receive — Barang Diterima
+Trigger: `POST /api/purchase-orders/:id/receive` berhasil.
+```
+📦 BARANG DITERIMA
+Supplier: DILLCO
+- Dillco - Chocolate Java × 10 BAG
+📄 Surat Jalan: SJ-001
+🕐 6 Apr 2026
+```
+
 ### Opname — Stok Menipis
 Trigger: `POST /api/inventory/opname` jika ada item **strictly di bawah** threshold (`<`, bukan `<=`).
 
@@ -624,7 +707,31 @@ await fetch(`${BASE}/api/members/membership`, {
 
 ---
 
-## 8. Error Handling
+## 8. Mobile Barista Flow
+
+**Tools tersedia di `/mobile/tools`:**
+1. **Batch Production** (`/mobile/batch`) — produksi foam/syrup semi-finished, potong bahan otomatis
+2. **Stock Opname** (`/mobile/opname`) — hitung fisik vs sistem (auto Moka sync sebelum proses)
+3. **Clock In/Out** (`/mobile/attendance`) — absensi dengan selfie + GPS
+4. **Terima Barang** (`/mobile/receive`) — terima PO supplier + transfer gudang (unified)
+
+**Flow harian:**
+1. Opname (tutup malam) → auto sync Moka → selisih tercatat → redirect ke riwayat opname
+2. Replenishment (backoffice) → buat transfer / PO berdasarkan under-buffer
+3. Transfer masuk → barista terima di `/mobile/receive` (orange GUDANG card)
+4. PO dari supplier datang → barista terima di `/mobile/receive` (blue SUPPLIER card) + foto surat jalan
+5. **Undo 10 detik** — setelah terima, muncul toast UNDO untuk revert jika salah pencet
+
+**Unified Receive (`/mobile/receive`):**
+- Menampilkan PO (PENDING/PARTIAL_RECEIVED) + Transfer (IN_TRANSIT) dalam satu list
+- Warna biru = dari supplier (PO), warna orange = dari gudang (Transfer)
+- PO: input qty per item + invoice number + foto → `POST /api/purchase-orders/:id/receive`
+- Transfer: tombol "Tandai Diterima" → `PUT /api/inventory/transfers/:id`
+- Filter transfer by barista's location (localStorage `bbc_pos_location_id`)
+
+---
+
+## 9. Error Handling
 
 Semua endpoint return JSON:
 ```json
