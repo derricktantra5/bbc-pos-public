@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight, Download, FileImage } from "lucide-react";
+import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight, Download, FileImage, History } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import { format, startOfMonth, endOfMonth, subMonths, addMonths } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -52,6 +52,8 @@ export default function PayrollPage() {
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [monthDate, setMonthDate] = useState(new Date());
     const [paidIds, setPaidIds] = useState<Set<string>>(new Set());
+    const [showHistory, setShowHistory] = useState(false);
+    const [historyData, setHistoryData] = useState<any[]>([]);
 
     const periodStart = format(startOfMonth(monthDate), "yyyy-MM-dd");
     const periodEnd = format(new Date() < endOfMonth(monthDate) ? new Date() : endOfMonth(monthDate), "yyyy-MM-dd");
@@ -78,6 +80,7 @@ export default function PayrollPage() {
             const res = await fetch("/api/payroll");
             if (!res.ok) return;
             const payrolls = await res.json();
+            setHistoryData(payrolls);
             const ids = new Set<string>();
             for (const p of payrolls) {
                 const pStart = format(new Date(p.periodStart), "yyyy-MM-dd");
@@ -512,6 +515,101 @@ export default function PayrollPage() {
                     </div>
                 </div>
             )}
+
+            {/* Payroll History */}
+            {(() => {
+                // Group history by period
+                const byPeriod: Record<string, { periodStart: string; periodEnd: string; date: string; items: any[]; total: number }> = {};
+                for (const h of historyData) {
+                    const key = `${format(new Date(h.periodStart), "yyyy-MM-dd")}_${format(new Date(h.periodEnd), "yyyy-MM-dd")}`;
+                    if (!byPeriod[key]) {
+                        byPeriod[key] = {
+                            periodStart: h.periodStart,
+                            periodEnd: h.periodEnd,
+                            date: h.date,
+                            items: [],
+                            total: 0,
+                        };
+                    }
+                    byPeriod[key].items.push(h);
+                    byPeriod[key].total += h.netSalary;
+                }
+                const periods = Object.values(byPeriod).sort((a, b) => new Date(b.periodStart).getTime() - new Date(a.periodStart).getTime());
+
+                return (
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                        <button onClick={() => setShowHistory(v => !v)}
+                            className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-purple-100 text-purple-600 rounded-lg">
+                                    <History className="w-5 h-5" />
+                                </div>
+                                <div className="text-left">
+                                    <h2 className="text-base font-bold text-gray-900">Riwayat Pembayaran Gaji</h2>
+                                    <p className="text-xs text-gray-500">{periods.length} periode · {historyData.length} slip</p>
+                                </div>
+                            </div>
+                            {showHistory ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
+                        </button>
+
+                        {showHistory && (
+                            <div className="border-t border-gray-100">
+                                {periods.length === 0 ? (
+                                    <div className="p-8 text-center text-gray-400 text-sm">Belum ada riwayat pembayaran.</div>
+                                ) : (
+                                    <div className="divide-y divide-gray-100">
+                                        {periods.map(period => (
+                                            <div key={`${period.periodStart}_${period.periodEnd}`} className="p-4">
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <div>
+                                                        <p className="font-bold text-gray-900">
+                                                            {format(new Date(period.periodStart), "dd MMM")} — {format(new Date(period.periodEnd), "dd MMM yyyy")}
+                                                        </p>
+                                                        <p className="text-xs text-gray-500">
+                                                            Dibayar {format(new Date(period.date), "dd MMM yyyy")} · {period.items.length} karyawan
+                                                        </p>
+                                                    </div>
+                                                    <div className="text-right">
+                                                        <p className="text-lg font-black text-bbc-primary">{fRp(period.total)}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="bg-gray-50 rounded-lg overflow-hidden">
+                                                    <table className="w-full text-sm">
+                                                        <thead>
+                                                            <tr className="text-xs text-gray-500">
+                                                                <th className="text-left px-3 py-2">Nama</th>
+                                                                <th className="text-right px-3 py-2">Gaji Shift</th>
+                                                                <th className="text-right px-3 py-2">Makan</th>
+                                                                <th className="text-right px-3 py-2 text-red-500">Potongan</th>
+                                                                <th className="text-right px-3 py-2 font-bold">Nett</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-gray-100">
+                                                            {period.items.map((item: any) => (
+                                                                <tr key={item.id} className="hover:bg-white/50">
+                                                                    <td className="px-3 py-2 font-medium text-gray-900">{item.employee?.name || "—"}</td>
+                                                                    <td className="px-3 py-2 text-right font-mono text-gray-700">{fRpShort(item.shiftEarnings || item.baseSalary || 0)}</td>
+                                                                    <td className="px-3 py-2 text-right font-mono text-gray-700">{fRpShort(item.mealAllowance || 0)}</td>
+                                                                    <td className="px-3 py-2 text-right font-mono text-red-500">
+                                                                        {(item.totalLateDeduction + item.totalCashAdvanceDeduction) > 0
+                                                                            ? `-${fRpShort(item.totalLateDeduction + item.totalCashAdvanceDeduction)}`
+                                                                            : "—"}
+                                                                    </td>
+                                                                    <td className="px-3 py-2 text-right font-bold text-gray-900">{fRp(item.netSalary)}</td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                );
+            })()}
         </div>
     );
 }
