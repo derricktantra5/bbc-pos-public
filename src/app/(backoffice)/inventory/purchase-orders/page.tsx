@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
-import { Plus, CheckCircle, Clock, PackageSearch , Search, Download } from "lucide-react";
+import { Plus, CheckCircle, Clock, PackageSearch, Search, Download, Pencil, X } from "lucide-react";
 import PurchaseOrderFormModal from "@/components/PurchaseOrderFormModal";
 import ReceivePOModal from "@/components/ReceivePOModal";
 import { useAlert } from "@/components/ui/AlertContext";
@@ -18,6 +18,8 @@ export default function PurchaseOrdersPage() {
   const [selectedPO, setSelectedPO] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedPO, setExpandedPO] = useState<string | null>(null);
+  const [editingPO, setEditingPO] = useState<any>(null);
+  const [editForm, setEditForm] = useState<any>({});
 
   const [searchQuery, setSearchQuery] = useState("");
   
@@ -56,6 +58,35 @@ export default function PurchaseOrdersPage() {
   const handleReceivePO = (po: any) => {
     setSelectedPO(po);
     setReceiveModalOpen(true);
+  };
+
+  const handleEditPO = (po: any, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingPO(po);
+    setEditForm({
+      supplierId: po.supplierId || "",
+      legacySupplier: po.legacySupplier || "",
+      totalAmount: po.totalAmount,
+      status: po.status,
+      isPrepaid: po.isPrepaid,
+      locationId: po.locationId,
+    });
+  };
+
+  const handleEditSave = async () => {
+    try {
+      const res = await fetch("/api/purchase-orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingPO.id, ...editForm, totalAmount: Number(editForm.totalAmount) }),
+      });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
+      showAlert("PO berhasil diupdate!", { type: "success" });
+      setEditingPO(null);
+      fetchData();
+    } catch (err: any) {
+      showAlert(err.message, { type: "error" });
+    }
   };
 
   return (
@@ -162,14 +193,23 @@ export default function PurchaseOrdersPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        {po.status === "PENDING" && (
+                        <div className="flex items-center justify-end gap-2">
+                          {po.status === "PENDING" && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleReceivePO(po); }}
+                              className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
+                            >
+                              Receive
+                            </button>
+                          )}
                           <button
-                            onClick={(e) => { e.stopPropagation(); handleReceivePO(po); }}
-                            className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
+                            onClick={(e) => handleEditPO(po, e)}
+                            className="text-gray-500 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 p-1.5 rounded transition-colors"
+                            title="Edit PO"
                           >
-                            Receive
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
-                        )}
+                        </div>
                       </td>
                     </tr>
                     {isExpanded && (
@@ -271,6 +311,62 @@ export default function PurchaseOrdersPage() {
             fetchData();
           }}
         />
+      )}
+
+      {editingPO && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div className="flex justify-between items-center p-5 border-b">
+              <h2 className="font-bold text-lg">Edit PO</h2>
+              <button onClick={() => setEditingPO(null)}><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Supplier (DB)</label>
+                <select value={editForm.supplierId} onChange={e => setEditForm((f: any) => ({ ...f, supplierId: e.target.value }))}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary">
+                  <option value="">— Pilih supplier —</option>
+                  {suppliers.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Legacy Supplier (nama manual)</label>
+                <input value={editForm.legacySupplier} onChange={e => setEditForm((f: any) => ({ ...f, legacySupplier: e.target.value }))}
+                  placeholder="Nama supplier manual (opsional)"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Total Amount (Rp)</label>
+                <input type="number" value={editForm.totalAmount} onChange={e => setEditForm((f: any) => ({ ...f, totalAmount: e.target.value }))}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Status</label>
+                <select value={editForm.status} onChange={e => setEditForm((f: any) => ({ ...f, status: e.target.value }))}
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary">
+                  <option value="PENDING">PENDING</option>
+                  <option value="PARTIAL_RECEIVED">PARTIAL_RECEIVED</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="edit-prepaid" checked={editForm.isPrepaid}
+                  onChange={e => setEditForm((f: any) => ({ ...f, isPrepaid: e.target.checked }))} />
+                <label htmlFor="edit-prepaid" className="text-sm font-medium">Prepaid (sudah dibayar di muka)</label>
+              </div>
+            </div>
+            <div className="flex gap-3 p-5 border-t">
+              <button onClick={() => setEditingPO(null)}
+                className="flex-1 border rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">
+                Batal
+              </button>
+              <button onClick={handleEditSave}
+                className="flex-1 bg-bbc-primary text-white rounded-lg px-4 py-2 text-sm font-bold hover:bg-bbc-primary/90">
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

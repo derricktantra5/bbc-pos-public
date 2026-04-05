@@ -77,3 +77,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, supplierId, legacySupplier, totalAmount, status, isPrepaid, locationId } = body;
+    if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+
+    const updated = await prisma.purchaseOrder.update({
+      where: { id },
+      data: {
+        ...(supplierId !== undefined ? { supplierId: supplierId || null } : {}),
+        ...(legacySupplier !== undefined ? { legacySupplier: legacySupplier || null } : {}),
+        ...(totalAmount !== undefined ? { totalAmount: Number(totalAmount) } : {}),
+        ...(status !== undefined ? { status } : {}),
+        ...(isPrepaid !== undefined ? { isPrepaid: Boolean(isPrepaid) } : {}),
+        ...(locationId !== undefined ? { locationId } : {}),
+      },
+      include: { supplier: true, location: true, items: { include: { inventoryItem: true } } },
+    });
+
+    return NextResponse.json(updated);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
+  }
+}
