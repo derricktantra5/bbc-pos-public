@@ -264,9 +264,7 @@ export async function POST(request: Request) {
             }
 
             // 7. Create journal entries for revenue + COGS
-            const totalGross = summaryResponse.data.total_gross_sales;
-            const totalDiscount = summaryResponse.data.total_discounts;
-            const netReceived = totalGross - totalDiscount;
+            const totalNet = summaryResponse.data.total_net_sales;
 
             // Calculate total COGS from deductions (recipeQty × averageCost)
             let totalCogs = 0;
@@ -274,25 +272,20 @@ export async function POST(request: Request) {
                 totalCogs += data.totalRecipeQty * data.averageCost;
             }
 
-            // Get or create COAs
+            // Get COAs
             const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } });
             const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } });
             const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } });
             const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
-            const discCoa = await tx.chartOfAccount.findUnique({ where: { code: "DISC-01" } });
 
-            if (cashCoa && revCoa && cogsCoa && invCoa) {
+            if (cashCoa && revCoa && cogsCoa && invCoa && totalNet > 0) {
                 const journalLines: { coaId: string; debit: number; credit: number }[] = [];
 
-                // Debit Cash (net received)
-                journalLines.push({ coaId: cashCoa.id, debit: netReceived, credit: 0 });
-                // Credit Revenue (gross)
-                journalLines.push({ coaId: revCoa.id, debit: 0, credit: totalGross });
-                // Debit Discount (if any)
-                if (totalDiscount > 0 && discCoa) {
-                    journalLines.push({ coaId: discCoa.id, debit: totalDiscount, credit: 0 });
-                }
-                // Debit COGS
+                // Dr. Cash (net sales — what actually settles to bank)
+                journalLines.push({ coaId: cashCoa.id, debit: totalNet, credit: 0 });
+                // Cr. Revenue (net sales)
+                journalLines.push({ coaId: revCoa.id, debit: 0, credit: totalNet });
+                // Dr. COGS / Cr. Inventory
                 if (totalCogs > 0) {
                     journalLines.push({ coaId: cogsCoa.id, debit: totalCogs, credit: 0 });
                     journalLines.push({ coaId: invCoa.id, debit: 0, credit: totalCogs });

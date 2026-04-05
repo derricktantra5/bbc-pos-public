@@ -104,13 +104,16 @@ export default function StockTransferPage() {
     setError("");
     try {
       if (fromLocationId === toLocationId) throw new Error("Source dan Destination tidak boleh sama.");
+      if (!items.some(i => Number(i.quantity) > 0)) throw new Error("Minimal satu item dengan qty > 0.");
       const res = await fetch("/api/inventory/transfers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fromLocationId,
           toLocationId,
-          items: items.map(i => ({ ...i, quantity: Number(i.quantity) })),
+          items: items
+            .map(i => ({ ...i, quantity: Number(i.quantity) }))
+            .filter(i => i.quantity > 0),
         }),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal request transfer"); }
@@ -225,7 +228,7 @@ export default function StockTransferPage() {
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
-                    <input type="number" min="0.1" step="0.1" required placeholder="Quantity"
+                    <input type="number" min="0" step="0.1" placeholder="Quantity (0 = skip)"
                       value={item.quantity} onChange={e => updateItem(idx, "quantity", e.target.value)}
                       className="w-full border rounded-lg p-2 text-sm bg-white outline-none" />
                   </div>
@@ -264,7 +267,7 @@ export default function StockTransferPage() {
                       </div>
                     ))}
                   </div>
-                  {transfer.status === "PENDING" && (
+                  {transfer.status === "IN_TRANSIT" && (
                     <button onClick={() => handleReceive(transfer.id)}
                       className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 rounded-lg text-sm transition-colors shadow-sm active:scale-95">
                       Tandai Diterima
