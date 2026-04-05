@@ -59,6 +59,43 @@ export default function MobileReceivePage() {
     const [invoiceNo, setInvoiceNo] = useState("");
     const [photo, setPhoto] = useState<string | null>(null);
     const [cameraActive, setCameraActive] = useState(false);
+    const [undoInfo, setUndoInfo] = useState<{ type: "po" | "transfer"; poId?: string; receiptId?: string; transferId?: string; label: string } | null>(null);
+    const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const startUndoTimer = (info: typeof undoInfo) => {
+        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        setUndoInfo(info);
+        undoTimerRef.current = setTimeout(() => setUndoInfo(null), 10000);
+    };
+
+    const handleUndo = async () => {
+        if (!undoInfo) return;
+        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        setSubmitting(true);
+        try {
+            let res: Response;
+            if (undoInfo.type === "po") {
+                res = await fetch(`/api/purchase-orders/${undoInfo.poId}/receive/undo`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ receiptId: undoInfo.receiptId }),
+                });
+            } else {
+                res = await fetch(`/api/inventory/transfers/${undoInfo.transferId}/undo`, {
+                    method: "POST",
+                });
+            }
+            if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal undo"); }
+            showAlert("Berhasil di-undo!", { type: "success" });
+            setUndoInfo(null);
+            setLoading(true);
+            fetchData();
+        } catch (e: any) {
+            showAlert(e.message, { type: "error" });
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     const fetchData = async () => {
         try {
@@ -186,7 +223,9 @@ export default function MobileReceivePage() {
                 throw new Error(d.error || "Gagal terima barang");
             }
 
-            showAlert("Barang berhasil diterima! Stok ter-update.", { type: "success" });
+            const result = await res.json();
+            showAlert("Barang berhasil diterima!", { type: "success" });
+            startUndoTimer({ type: "po", poId: po.id, receiptId: result.receiptId, label: getSupplierName(po) });
             setPhoto(null);
             setExpandedId(null);
             setExpandedType(null);
@@ -213,7 +252,8 @@ export default function MobileReceivePage() {
                 throw new Error(d.error || "Gagal terima transfer");
             }
 
-            showAlert("Transfer diterima! Stok ter-update.", { type: "success" });
+            showAlert("Transfer diterima!", { type: "success" });
+            startUndoTimer({ type: "transfer", transferId: transfer.id, label: transfer.fromLocation.name });
             setExpandedId(null);
             setExpandedType(null);
             setLoading(true);
@@ -444,6 +484,22 @@ export default function MobileReceivePage() {
                     })
                 )}
             </div>
+
+            {/* Undo toast */}
+            {undoInfo && (
+                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 max-w-sm w-[90%] bg-gray-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 z-50 animate-in fade-in slide-in-from-bottom-4">
+                    <p className="text-sm truncate">
+                        {undoInfo.type === "po" ? "PO" : "Transfer"} {undoInfo.label} diterima
+                    </p>
+                    <button
+                        onClick={handleUndo}
+                        disabled={submitting}
+                        className="shrink-0 bg-white text-gray-900 px-4 py-1.5 rounded-xl font-bold text-sm active:scale-95 transition-transform"
+                    >
+                        UNDO
+                    </button>
+                </div>
+            )}
         </div>
     );
 }

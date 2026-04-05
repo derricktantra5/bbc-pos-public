@@ -15,6 +15,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (!po) return NextResponse.json({ error: "PO not found" }, { status: 404 });
 
         let amountBilled = 0;
+        let receiptId = "";
 
         await prisma.$transaction(async (tx) => {
             const receipt = await tx.pOReceipt.create({
@@ -26,6 +27,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                     photoUrl: photoUrl ?? null,
                 }
             });
+            receiptId = receipt.id;
 
             for (const reqItem of items) {
                 const { poItemId, quantityReceived } = reqItem;
@@ -198,7 +200,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         const waMsg = `📦 BARANG DITERIMA\nSupplier: ${supplier}\n${itemLines}${invoiceNumber ? `\n📄 Surat Jalan: ${invoiceNumber}` : ""}\n🕐 ${date}`;
         sendWhatsappMessage(waMsg).catch(() => {});
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, receiptId });
     } catch (error: any) {
         console.error(error);
         return NextResponse.json({ error: error.message }, { status: 500 });
