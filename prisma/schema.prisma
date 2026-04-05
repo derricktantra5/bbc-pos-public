@@ -528,6 +528,7 @@ model PurchaseOrder {
   date           DateTime @default(now())
   status         String   @default("PENDING") // PENDING, PARTIAL_RECEIVED, COMPLETED, CANCELLED
   totalAmount    Float    @map("total_amount")
+  isPrepaid      Boolean  @default(false) @map("is_prepaid") // Sudah dibayar di muka
   source         String?  @map("source") // e.g. "replenishment" — origin of the PO
 
   location Location            @relation(fields: [locationId], references: [id])

@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 data: {
                     purchaseOrderId: po.id,
                     amountBilled: 0,
-                    paymentStatus: isCredit ? "UNPAID" : "PAID",
+                    paymentStatus: (po as any).isPrepaid ? "PAID" : (isCredit ? "UNPAID" : "PAID"),
                     invoiceNumber: invoiceNumber ?? null,
                 }
             });
@@ -142,28 +142,35 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "INV-01" } });
                 let cashCoa = await tx.chartOfAccount.findFirst({ where: { name: { contains: "Cash" } } });
                 
-                if (invCoa && (apCoa || cashCoa)) {
+                // Determine credit account: prepaid → Cash (already paid), credit → AP, COD → Cash
+                const isPrepaid = (po as any).isPrepaid;
+                const creditCoa = isPrepaid ? (cashCoa?.id || apCoa.id)
+                    : isCredit ? apCoa.id
+                    : (cashCoa?.id || apCoa.id);
+
+                if (invCoa) {
                     await tx.journalEntry.create({
                         data: {
                             date: new Date(),
                             referenceId: receipt.id,
-                            description: `PO Receipt ${po.id.substring(0, 5)} - Goods Arrival`,
+                            description: `PO Receipt ${po.id.substring(0, 5)} - ${isPrepaid ? "Prepaid" : isCredit ? "Credit" : "Cash"} Goods Arrival`,
                             lines: {
                                 create: [
                                     { coaId: invCoa.id, debit: amountBilled, credit: 0 },
-                                    { coaId: isCredit ? apCoa.id : (cashCoa?.id || apCoa.id), debit: 0, credit: amountBilled }
+                                    { coaId: creditCoa, debit: 0, credit: amountBilled }
                                 ]
                             }
                         }
                     });
                 }
 
-                if (!isCredit && cashCoa) {
+                // Create AP payment record for non-credit receipts
+                if ((!isCredit || isPrepaid) && cashCoa) {
                     await tx.aPPayment.create({
                         data: {
                             receiptId: receipt.id,
                             amount: amountBilled,
-                            method: "CASH"
+                            method: isPrepaid ? "PREPAID" : "CASH"
                         }
                     });
                 }

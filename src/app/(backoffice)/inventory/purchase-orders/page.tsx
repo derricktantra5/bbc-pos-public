@@ -139,6 +139,11 @@ export default function PurchaseOrdersPage() {
                               ♻ Replenishment
                             </span>
                           )}
+                          {po.isPrepaid && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200">
+                              💰 Prepaid
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-gray-500">{po.items?.length || 0} items</div>
                       </td>

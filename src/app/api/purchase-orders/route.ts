@@ -27,7 +27,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { locationId, supplierId, items, source } = body;
+    const { locationId, supplierId, items, source, isPrepaid } = body;
 
     // Server-side validation
     if (!locationId) return NextResponse.json({ error: "locationId wajib diisi" }, { status: 400 });
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
         supplierId: supplierId || null,
         status: "PENDING",
         totalAmount,
+        isPrepaid: Boolean(isPrepaid),
         ...(source ? { source: String(source) } : {}),
         items: {
           create: items.map((item: { inventoryItemId: string; quantity: number; unitPrice: number }) => ({
