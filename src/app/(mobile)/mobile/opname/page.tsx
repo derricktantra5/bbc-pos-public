@@ -15,6 +15,7 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "OTHERS", names: ["Himalayan Salt", "Garam", "Hibiscus", "Pistachio Sauce", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "Konjac Jelly", "Chia Seed"] },
   { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
   { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
+  { label: "PASTRY", names: ["Almond Croissant", "Butter Croissant", "Smoked Beef & Cheese Croissant", "Pain Suisse", "Blueberry Pie", "Chewy Dubai Cookie", "Butter Tteok", "Banana Bread"] },
   { label: "FOAM", names: ["Irish Foam", "Kinako Foam", "Mango Foam", "Pistachio Foam", "Sea Salt Foam"] },
 ];
 
@@ -38,6 +39,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   "OTHERS": "bg-gray-600",
   "DISPOSABLE": "bg-blue-700",
   "OPERASIONAL": "bg-slate-700",
+  "PASTRY": "bg-amber-600",
   "FOAM": "bg-pink-600",
   "Belum Dikategorikan": "bg-orange-600",
 };
