@@ -14,7 +14,7 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "CHOCOLATE & TEA", names: ["Matcha Heizl", "Dillco - Chocolate Java", "Warung Teh Greentea", "Black Tea - Dilltea"] },
   { label: "OTHERS", names: ["Himalayan Salt", "Garam", "Hibiscus", "Pistachio Sauce", "SKM - Carnation", "Fructose", "Lychee Can", "Crumble La Kreiva", "Gula Putih", "Kinako", "Biji Selasih", "Rose Petals", "Gula Aren Semut", "MGI Peach Jam", "Mango Syrup", "Konjac Jelly", "Chia Seed", "Zozo Biru", "Zozo Lemon"] },
   { label: "DISPOSABLE", names: ["Strawless Lid", "Cup Plastik", "Cup Kertas", "Pisau Kayu", "Garpu Kayu", "Piring Pastry"] },
-  { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap", "Es Batu"] },
+  { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
   { label: "IQOS", names: ["IQOS Iluma I One (Stock)", "Terea Black Green (Stock)", "Terea Black Purple (Stock)", "Terea Black Ruby (Stock)", "Terea Blue (Stock)", "Terea Oasis Pearl (Stock)", "Terea Riviera Pearl (Stock)", "Terea Yugen (Stock)"] },
   { label: "PASTRY", names: ["Almond Croissant", "Butter Croissant", "Smoked Beef & Cheese Croissant", "Pain Suisse", "Blueberry Pie", "Chewy Dubai Cookie", "Butter Tteok", "Banana Bread"] },
   { label: "FOAM", names: ["Irish Foam", "Kinako Foam", "Mango Foam", "Pistachio Foam", "Sea Salt Foam"] },
@@ -24,6 +24,7 @@ const CATEGORIES: { label: string; names: string[] }[] = [
 // Also skip SEMI_FINISHED items that are NOT foam (Simple Syrup, Sour Base, tea bases, espresso)
 // — those go directly to opex and don't need physical counting
 const SKIP_UNITS = new Set(["shot", "serving"]);
+const SKIP_ITEMS = new Set(["Es Batu"]);
 const SKIP_SEMI_FINISHED = new Set([
   "Arabica Espresso", "Houseblend Espresso",
   "Simple Syrup", "Sour Base",
@@ -104,7 +105,8 @@ export default function StockOpnamePage() {
         const deduped = allItems
           .filter(i => { if (seen.has(i.id)) return false; seen.add(i.id); return true; })
           .filter(i => !SKIP_UNITS.has(i.unit))
-          .filter(i => !SKIP_SEMI_FINISHED.has(i.name));
+          .filter(i => !SKIP_SEMI_FINISHED.has(i.name))
+          .filter(i => !SKIP_ITEMS.has(i.name));
         setItems(deduped);
 
         const init: Record<string, number | ""> = {};
