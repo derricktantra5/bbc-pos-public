@@ -97,8 +97,8 @@ export default function PurchaseOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">Purchase Orders (PO)</h1>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h1 className="text-xl sm:text-2xl font-bold">Purchase Orders (PO)</h1>
         <button
           onClick={() => setIsModalOpen(true)}
           className="bg-black text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-gray-800"
@@ -159,7 +159,59 @@ export default function PurchaseOrdersPage() {
         </div>
       )}
 
-      <div className="bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+      {/* Mobile card view */}
+      <div className="md:hidden space-y-3">
+        {isLoading ? (
+          <div className="p-8 text-center text-gray-500">Loading...</div>
+        ) : filteredData.map((po: any) => {
+          const statusColor = po.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700';
+          return (
+            <div key={po.id} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+              <div className="flex justify-between items-start mb-2">
+                <div>
+                  <p className="font-bold text-gray-900">{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</p>
+                  <p className="text-xs text-gray-500">{new Date(po.createdAt).toLocaleDateString("id-ID")} · {po.location?.name}</p>
+                </div>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusColor}`}>{po.status}</span>
+              </div>
+              <div className="text-sm text-gray-700 mb-2">
+                {(po.items || []).map((item: any, i: number) => (
+                  <div key={i} className="flex justify-between">
+                    <span className="truncate mr-2">{item.inventoryItem?.name}</span>
+                    <span className="shrink-0 font-medium">{item.quantityOrdered} {item.inventoryItem?.purchaseUnit || item.inventoryItem?.unit || ''}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between items-center border-t border-gray-100 pt-2 mt-2">
+                <span className="font-bold text-sm">Rp {po.totalAmount.toLocaleString("id-ID")}</span>
+                <div className="flex gap-2">
+                  {(po.status === "PENDING" || po.status === "PARTIAL_RECEIVED") && (
+                    <button onClick={() => handleReceivePO(po)} className="text-xs font-bold text-white bg-bbc-primary px-3 py-1.5 rounded-lg active:scale-95">
+                      Receive
+                    </button>
+                  )}
+                  <button onClick={(e) => handleEditPO(po, e)} className="text-xs text-gray-500 bg-gray-100 p-1.5 rounded-lg">
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              {/* Receipt photos */}
+              {(po.receipts || []).filter((r: any) => r.photoUrl).length > 0 && (
+                <div className="flex gap-2 mt-2 pt-2 border-t border-gray-100">
+                  {(po.receipts || []).filter((r: any) => r.photoUrl).map((r: any) => (
+                    <a key={r.id} href={r.photoUrl} target="_blank" rel="noreferrer">
+                      <img src={r.photoUrl} alt="surat jalan" className="w-12 h-12 object-cover rounded-lg border border-gray-200" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop table view */}
+      <div className="hidden md:block bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
         {isLoading ? (
           <div className="p-8 text-center text-gray-500">Loading data...</div>
         ) : pos.length === 0 ? (

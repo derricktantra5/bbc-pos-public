@@ -18,6 +18,7 @@ type PO = {
     id: string;
     supplier: { name: string } | null;
     legacySupplier: string | null;
+    locationId: string;
     date: string;
     status: string;
     totalAmount: number;
@@ -106,13 +107,15 @@ export default function MobileReceivePage() {
             const poData = await poRes.json();
             const trData = await trRes.json();
 
+            const myLocationId = typeof window !== "undefined" ? localStorage.getItem("bbc_pos_location_id") : null;
+
             const activePOs = (Array.isArray(poData) ? poData : []).filter(
-                (p: PO) => p.status === "PENDING" || p.status === "PARTIAL_RECEIVED"
+                (p: PO) => (p.status === "PENDING" || p.status === "PARTIAL_RECEIVED")
+                    && (!myLocationId || p.locationId === myLocationId)
             );
             setPos(activePOs);
 
-            // Filter transfers: IN_TRANSIT only, optionally filter by barista's location
-            const myLocationId = typeof window !== "undefined" ? localStorage.getItem("bbc_pos_location_id") : null;
+            // Filter transfers: IN_TRANSIT only, filter by barista's location
             const activeTransfers = (Array.isArray(trData) ? trData : []).filter(
                 (t: Transfer) => t.status === "IN_TRANSIT" && (!myLocationId || t.toLocationId === myLocationId)
             );
