@@ -289,41 +289,91 @@ export async function POST(request: Request) {
       return { records, inventoryItemIds };
     });
 
-    // Background process for Minimum Stock Alerts
-    const affectedItems = await prisma.inventoryItem.findMany({
-      where: { id: { in: inventoryItemIds } },
-      include: {
-        stocks: {
-          where: { locationId }
+    // Background: Send replenishment summary via WA after opname
+    try {
+      const cafeLocation = await prisma.location.findUnique({ where: { id: locationId } });
+      const warehouse = await prisma.location.findFirst({ where: { type: "WAREHOUSE" } });
+
+      if (cafeLocation && warehouse) {
+        // Fetch all cafe stocks with buffer
+        const cafeStocks = await prisma.stock.findMany({
+          where: { locationId },
+          include: { inventoryItem: { include: { supplier: true } } },
+        });
+        const warehouseStocks = await prisma.stock.findMany({
+          where: { locationId: warehouse.id },
+        });
+        const whMap = new Map(warehouseStocks.map(s => [s.inventoryItemId, s]));
+
+        // Check pending POs
+        const pendingPOItems = await prisma.purchaseOrderItem.findMany({
+          where: { purchaseOrder: { status: { in: ["PENDING", "PARTIAL_RECEIVED"] }, deletedAt: null } },
+          select: { inventoryItemId: true, quantityOrdered: true, quantityReceived: true },
+        });
+        const pendingMap = new Map<string, number>();
+        for (const pi of pendingPOItems) {
+          const pending = pi.quantityOrdered - pi.quantityReceived;
+          if (pending > 0) pendingMap.set(pi.inventoryItemId, (pendingMap.get(pi.inventoryItemId) ?? 0) + pending);
+        }
+
+        const transferLines: string[] = [];
+        const poUrgentLines: string[] = [];
+        const cafeStockLines: string[] = [];
+
+        for (const cs of cafeStocks) {
+          const item = cs.inventoryItem;
+          if (item.type === "SEMI_FINISHED") continue;
+          const buffer = cs.bufferLimit > 0 ? cs.bufferLimit : (item.minStock ?? 0);
+          if (buffer <= 0) continue;
+          if (cs.quantity >= buffer) continue;
+
+          const unit = (item as any).purchaseUnit || item.unit;
+          const shortage = Math.ceil(buffer - cs.quantity);
+          const whQty = whMap.get(item.id)?.quantity ?? 0;
+          const pendingQty = pendingMap.get(item.id) ?? 0;
+          const qtyDisplay = (n: number) => Math.round(n * 100) / 100;
+
+          cafeStockLines.push(`• ${item.name}: *${qtyDisplay(cs.quantity)}* ${unit} (buffer ${buffer})`);
+
+          if (whQty > 0) {
+            const canTransfer = Math.min(Math.floor(whQty), shortage);
+            if (canTransfer > 0) {
+              transferLines.push(`• ${item.name} — *${canTransfer}* ${unit} (gudang: ${qtyDisplay(whQty)})`);
+            }
+          }
+
+          const needPO = Math.max(0, shortage - Math.floor(whQty) - pendingQty);
+          if (needPO > 0) {
+            poUrgentLines.push(`• ${item.name} — *${needPO}* ${unit}${pendingQty > 0 ? ` (PO pending: ${pendingQty})` : ""}`);
+          }
+        }
+
+        if (cafeStockLines.length > 0) {
+          let msg = `📋 *HASIL STOCK OPNAME — ${cafeLocation.name}*\n`;
+          msg += `${new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}\n\n`;
+
+          msg += `🔴 *STOK CAFE KURANG (${cafeStockLines.length} item):*\n`;
+          msg += cafeStockLines.join("\n") + "\n";
+
+          if (transferLines.length > 0) {
+            msg += `\n📦 *KIRIM DARI GUDANG (${transferLines.length} item):*\n`;
+            msg += transferLines.join("\n") + "\n";
+          }
+
+          if (poUrgentLines.length > 0) {
+            msg += `\n🛒 *URGENT — BUAT PO (${poUrgentLines.length} item):*\n`;
+            msg += poUrgentLines.join("\n") + "\n";
+          }
+
+          if (transferLines.length === 0 && poUrgentLines.length === 0) {
+            msg += `\n✅ Semua bisa di-cover dari gudang atau PO pending.`;
+          }
+
+          sendWhatsappMessage(msg).catch(() => {});
         }
       }
-    });
-
-    const locationInfo = await prisma.location.findUnique({ where: { id: locationId } });
-    const lowStockLines: string[] = [];
-
-    for (const item of affectedItems) {
-      const stockRecord = item.stocks[0];
-      const currentQty = stockRecord ? stockRecord.quantity : 0;
-      // Prefer per-location bufferLimit; fall back to global minStock
-      const threshold = stockRecord && (stockRecord as any).bufferLimit > 0
-        ? (stockRecord as any).bufferLimit
-        : item.minStock;
-      const displayUnit = (item as any).purchaseUnit ?? item.unit;
-
-      if (threshold > 0 && currentQty < threshold) {
-        lowStockLines.push(
-          `• *${item.name}* — sisa *${currentQty}* ${displayUnit} (min *${threshold}* ${displayUnit})`
-        );
-      }
-    }
-
-    if (lowStockLines.length > 0) {
-      const message =
-        `🔴 *STOK MENIPIS — ${locationInfo?.name || locationId}*\n\n` +
-        `${lowStockLines.join("\n")}\n\n` +
-        `_Segera lakukan Stock Transfer atau buat PO._`;
-      sendWhatsappMessage(message);
+    } catch (e) {
+      console.error("[Opname WA Alert]", e);
     }
 
     return NextResponse.json({
