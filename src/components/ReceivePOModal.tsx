@@ -23,7 +23,7 @@ export default function ReceivePOModal({ isOpen, po, onClose, onSuccess }: Recei
             setReceiveData(po.items.map((i: any) => ({
                 poItemId: i.id,
                 name: i.inventoryItem?.name || 'Unknown',
-                unit: i.inventoryItem?.unit || 'pcs',
+                unit: i.inventoryItem?.purchaseUnit || i.inventoryItem?.unit || 'pcs',
                 quantityReceived: i.quantityOrdered - i.quantityReceived > 0
                     ? (i.quantityOrdered - i.quantityReceived)
                     : 0,

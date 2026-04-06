@@ -231,7 +231,7 @@ export default function PurchaseOrdersPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
-                          {po.status === "PENDING" && (
+                          {(po.status === "PENDING" || po.status === "PARTIAL_RECEIVED") && (
                             <button
                               onClick={(e) => { e.stopPropagation(); handleReceivePO(po); }}
                               className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
