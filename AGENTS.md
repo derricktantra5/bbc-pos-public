@@ -621,22 +621,29 @@ Supplier: DILLCO
 🕐 6 Apr 2026
 ```
 
-### Opname — Stok Menipis
-Trigger: `POST /api/inventory/opname` jika ada item **strictly di bawah** threshold (`<`, bukan `<=`).
+### Opname — Replenishment Summary
+Trigger: `POST /api/inventory/opname` selesai.
 
-**Threshold priority:** `Stock.bufferLimit` (per-lokasi) → fallback ke `InventoryItem.minStock` (global).
-**Unit display:** `purchaseUnit` (BOTTLE, KG, GALON) — bukan `unit` (gram).
-
+Setelah opname, WA kirim summary lengkap (bukan per-item alert):
 ```
-🔴 STOK MENIPIS — BBC Cafe
+📋 HASIL STOCK OPNAME — The Loop BSD
+Senin, 6 April 2026
 
-• Monin Hazelnut — sisa 0.5 BOTTLE (min 2 BOTTLE)
-• Air Cleo — sisa 0.3 GALON (min 1 GALON)
+🔴 STOK CAFE KURANG (12 item):
+• Fructose: 0.25 BAG (buffer 1)
+• Monin - Hazelnut: 0.5 BOTTLE (buffer 2)
 
-_Segera lakukan Stock Transfer atau buat PO._
+📦 KIRIM DARI GUDANG (5 item):
+• Fructose — 1 BAG (gudang: 3)
+
+🛒 URGENT — BUAT PO (3 item):
+• RICH - WTB — 5 BOX
+• Torani Irish Cream — 2 BOTTLE (PO pending: 1)
 ```
 
-> Item dengan stok **sama dengan** buffer (misal: stok 2, buffer 2) **TIDAK** masuk notifikasi.
+> - Sudah exclude item yang ada di PO pending / transfer in-transit
+> - Threshold: `Stock.bufferLimit` > fallback `InventoryItem.minStock`, strict `<`
+> - Unit: selalu `purchaseUnit` (BOTTLE, KG) bukan `unit` (gram)
 
 ---
 
@@ -980,3 +987,85 @@ Semua transaksi disimpan dalam **UTC** di MySQL. Semua query dan display menggun
 | Shift dropdown tidak filter hari/posisi | Dropdown filter: FT=Mon-Sat, PT WEEKDAY=Mon-Thu, PT WEEKEND=Fri-Sun |
 | Payroll generate satu per satu | Gunakan `/api/payroll/bulk` — bayar semua sekaligus |
 | Batch production 1 foam per submit | Multi-foam: pilih beberapa foam + batch count, submit sekaligus |
+| Sync Moka hari yang sama = duplikat | Saat ini masih duplikat — **hapus sync lama dulu** sebelum re-sync |
+| isFulltime cek wageType | isFulltime sekarang cek **position saja** — PER_SHIFT bisa fulltime |
+
+---
+
+## 13. Update 6-7 Apr 2026
+
+### Moka Sync
+- **Auto-sync on opname**: saat barista submit SO, Moka sync jalan otomatis untuk semua tanggal belum ter-sync
+- **Name aliases**: `Sandman` → `Tiramisu Latte`, `Twinings Tea` → `Hot Tea` (di sync + auto-sync)
+- **Sync history page**: `/moka-sync` menampilkan riwayat per tanggal dengan revenue (REV-01), COGS (COGS-01), expandable detail per bahan
+- **Re-sync**: hapus `stockLedger` + `journalEntry` lama, lalu POST ulang. Belum auto-upsert
+
+### Recipes & COGS
+- **Semua 46 produk** sekarang punya resep (0 tanpa COGS)
+- **Pastry**: inventory items dibuat per pastry (Almond Croissant = Rp 23K, dll), recipe 1:1
+- **IQOS/Terea**: recipe 1:1 ke inventory item (Stock), averageCost dari PO
+- **Zozo**: Lychilla, Le Mango, Tiramispresso, Strawberry Lemonicano — semua punya resep
+- **Inventory items baru**: Zozo Biru, Zozo Lemon (BOTTLE, 330ml)
+- **Product renamed**: Sandman → Tiramisu Latte, Twinings Tea merged ke Hot Tea
+
+### Modifiers (synced with Moka)
+| Option | Inventory Item | Qty | Price |
+|--------|---------------|-----|-------|
+| BEANS > ARABICA | Arabica L Roaster | 8g | +Rp 2K |
+| ESPRESSO > EXTRA SHOT | Midnight Express HB | 8g | +Rp 5K |
+| FOAM > FOAM | Sea Salt Foam | 30g | +Rp 5K |
+| MILK > OAT MILK | Alternative Oat Milk | 120g | +Rp 5K |
+| KONJAC > KONJAC | Konjac Jelly | 1 pcs | +Rp 5K |
+
+Non-linked: ICE LEVEL, SUGAR LEVEL, SERVING, HOT TEA, BEANS (Latte & Cappucino)
+
+### Unified Mobile Receive (`/mobile/receive`)
+- Menampilkan **PO (biru SUPPLIER)** + **Transfer (orange GUDANG)** dalam satu list
+- PO di-filter by barista's cafe location — gudang POs tidak muncul
+- Transfer: "Tandai Diterima" button → `PUT /api/inventory/transfers/{id}`
+- **Undo 10 detik**: toast hitam muncul setelah terima, klik UNDO untuk revert
+- Undo PO: `POST /api/purchase-orders/{id}/receive/undo` + body `{ receiptId }`
+- Undo transfer: `POST /api/inventory/transfers/{id}/undo`
+
+### Replenishment
+- **Exclude pending PO**: item yang sudah ada di PO PENDING/PARTIAL tidak muncul di saran
+- **Exclude in-transit transfer**: item yang sedang ditransfer dihitung sebagai "akan datang"
+- **Badge**: di bawah nama item: `PO: X pending` (biru), `Transfer: X in transit` (orange)
+- **Stok Gudang column**: ditambahkan di "Saran Pembelian PO" section
+
+### Opname
+- **Auto Moka sync**: sebelum proses opname, sync semua tanggal Moka yang belum ter-sync
+- **Batched expense/journal**: 1 expense + 1 journal loss + 1 journal gain per sesi (bukan per item)
+- **WA notification**: kirim replenishment summary (stok kurang + kirim dari gudang + urgent PO)
+- **Kategori lengkap**: PASTRY (amber), IQOS (cyan), Zozo Biru/Lemon → OTHERS, Es Batu di-skip
+
+### OPEX
+- **Link to inventory**: opsional pilih item + qty + lokasi → stok bertambah saat catat expense
+- StockLedger type: `OPEX_PURCHASE`
+
+### PO Page (Backoffice)
+- **Mobile responsive**: card view di HP, table di desktop
+- **Receive button**: muncul di expanded detail + Actions column untuk PENDING & PARTIAL_RECEIVED
+- **Photo surat jalan**: thumbnail di expanded detail + card view
+- **Transfer In Transit section**: kotak orange di atas tabel PO
+
+### Technical Fixes
+- `force-dynamic` ditambahkan ke **39 GET API routes** (prevent stale cache)
+- `Transaction.source` field: `BBC_POS` (default) atau `MOKA` — untuk future dedup
+- Member phone normalization: `08xxx` → `62xxx` on creation
+- Modifier COGS in checkout: fetch `inventoryQty` + `averageCost` from DB (bukan frontend)
+- Stock alert: `purchaseUnit` display, strict `<` threshold
+- Attendance `isFulltime`: cek `position` saja, bukan `wageType`
+- Lychee Can: `purchaseUnit` diubah dari `BOX` ke `CAN`
+
+### Payroll (Maret 2026)
+- 9 karyawan + 1 supplier payment (Gabriella Pastry)
+- Total gaji: Rp 26,737,770 + bank fee Rp 2,500
+- Gabriella: Rp 11,115,000 → recorded as OP-13 (Other Expenses), bukan HR
+- Journal: Dr. HR-01 + Dr. OP-13 + Dr. OP-06 / Cr. CASH-01
+
+### Employees
+- **Caitlyn**: BARISTA (baru)
+- **Adella**: BARISTA (baru)
+- **Gabriella**: diubah dari employee → **Supplier** (GABRIELLA Pastry)
+- **Salsa**: PARTTIME (existing, baseSalary 0)
