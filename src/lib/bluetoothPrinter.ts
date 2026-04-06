@@ -12,7 +12,7 @@ async function loadPlugin() {
     try {
         if (typeof window !== "undefined" && (window as any).Capacitor) {
             const mod = await import("capacitor-thermal-printer");
-            ThermalPrinter = mod.ThermalPrinter;
+            ThermalPrinter = mod.CapacitorThermalPrinter;
             isCapacitor = true;
         }
     } catch {
