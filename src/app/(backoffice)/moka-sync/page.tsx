@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { RefreshCw, AlertTriangle, CheckCircle2, XCircle, Package, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { RefreshCw, AlertTriangle, CheckCircle2, XCircle, Package, Loader2, History, ChevronDown, ChevronUp } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import { format } from "date-fns";
 
@@ -22,12 +22,35 @@ type SyncResult = {
     skippedSupplies: string[];
 };
 
+type SyncHistoryItem = {
+    date: string;
+    referenceId: string;
+    description: string;
+    revenue: number;
+    cogs: number;
+    itemCount: number;
+};
+
 export default function MokaSyncPage() {
     const { showAlert } = useAlert();
     const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState<SyncResult | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [history, setHistory] = useState<SyncHistoryItem[]>([]);
+    const [historyLoading, setHistoryLoading] = useState(true);
+    const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+    const [historyDetails, setHistoryDetails] = useState<Record<string, any[]>>({});
+
+    const fetchHistory = async () => {
+        setHistoryLoading(true);
+        try {
+            const res = await fetch("/api/moka/sync-history");
+            if (res.ok) setHistory(await res.json());
+        } catch { /* ignore */ } finally { setHistoryLoading(false); }
+    };
+
+    useEffect(() => { fetchHistory(); }, []);
 
     const handleSync = async () => {
         setLoading(true);
@@ -54,6 +77,7 @@ export default function MokaSyncPage() {
 
             setResult(data);
             showAlert(`Sync berhasil: ${data.transactionCount} transaksi, ${data.deductions?.length || 0} bahan dipotong.`, { type: "success" });
+            fetchHistory();
         } catch (e: any) {
             setError(e.message);
             showAlert(e.message, { type: "error" });
@@ -221,6 +245,95 @@ export default function MokaSyncPage() {
                     )}
                 </div>
             )}
+
+            {/* Sync History */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2">
+                    <History className="w-5 h-5 text-bbc-primary" />
+                    <h2 className="font-bold text-gray-900">Riwayat Sync</h2>
+                    <span className="text-xs text-gray-500 ml-auto">{history.length} hari</span>
+                </div>
+                {historyLoading ? (
+                    <div className="p-8 text-center text-gray-400 text-sm">Memuat riwayat...</div>
+                ) : history.length === 0 ? (
+                    <div className="p-8 text-center text-gray-400 text-sm">Belum ada sync.</div>
+                ) : (
+                    <div className="divide-y divide-gray-100">
+                        {history.map(h => (
+                            <div key={h.referenceId} className="hover:bg-gray-50 transition-colors">
+                                <button
+                                    onClick={() => setExpandedHistory(expandedHistory === h.referenceId ? null : h.referenceId)}
+                                    className="w-full px-5 py-3 flex items-center justify-between text-left"
+                                >
+                                    <div>
+                                        <p className="font-bold text-gray-900 text-sm">{format(new Date(h.date), "dd MMM yyyy (EEEE)")}</p>
+                                        <p className="text-xs text-gray-500 mt-0.5">{h.description}</p>
+                                    </div>
+                                    <div className="flex items-center gap-4 shrink-0">
+                                        <div className="text-right">
+                                            <p className="text-sm font-bold text-green-600">Rp {Math.round(h.revenue).toLocaleString("id-ID")}</p>
+                                            {h.cogs > 0 && <p className="text-[10px] text-gray-500">COGS: Rp {Math.round(h.cogs).toLocaleString("id-ID")}</p>}
+                                        </div>
+                                        <div className="text-right">
+                                            <span className="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">{h.itemCount} items</span>
+                                        </div>
+                                        {expandedHistory === h.referenceId ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+                                    </div>
+                                </button>
+                                {expandedHistory === h.referenceId && (
+                                    <div className="px-5 pb-4">
+                                        <SyncDetailTable referenceId={h.referenceId} details={historyDetails} setDetails={setHistoryDetails} />
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function SyncDetailTable({ referenceId, details, setDetails }: { referenceId: string; details: Record<string, any[]>; setDetails: (d: Record<string, any[]>) => void }) {
+    const [loading, setLoading] = useState(!details[referenceId]);
+
+    useEffect(() => {
+        if (details[referenceId]) return;
+        setLoading(true);
+        fetch(`/api/moka/sync-history/${encodeURIComponent(referenceId)}`)
+            .then(r => r.json())
+            .then(data => {
+                setDetails({ ...details, [referenceId]: data });
+            })
+            .catch(() => {})
+            .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [referenceId]);
+
+    const items = details[referenceId] || [];
+
+    if (loading) return <div className="text-center text-gray-400 text-xs py-4">Memuat detail...</div>;
+
+    return (
+        <div className="bg-gray-50 rounded-lg overflow-hidden">
+            <table className="w-full text-xs">
+                <thead className="bg-gray-100">
+                    <tr>
+                        <th className="text-left px-3 py-2 font-semibold text-gray-600">Bahan</th>
+                        <th className="text-right px-3 py-2 font-semibold text-gray-600">Dipotong</th>
+                        <th className="text-right px-3 py-2 font-semibold text-gray-600">Sisa</th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                    {items.map((item: any, i: number) => (
+                        <tr key={i} className={item.balance < 0 ? "bg-red-50" : ""}>
+                            <td className="px-3 py-1.5 font-medium text-gray-900">{item.name}</td>
+                            <td className="px-3 py-1.5 text-right text-red-600 font-bold">{Math.round(Math.abs(item.quantityChange) * 100) / 100} {item.unit}</td>
+                            <td className={`px-3 py-1.5 text-right font-bold ${item.balance < 0 ? "text-red-600" : "text-gray-700"}`}>{Math.round(item.balance * 100) / 100}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 }

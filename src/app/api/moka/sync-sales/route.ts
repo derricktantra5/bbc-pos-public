@@ -83,10 +83,21 @@ export async function POST(request: Request) {
             }),
         ]);
 
+        // Moka → BBC POS name aliases (when Moka name differs from BBC POS name)
+        const MOKA_ALIASES: Record<string, string> = {
+            "sandman": "tiramisu latte",
+            "twinings tea": "hot tea",
+        };
+
         // Build lookups
         const productByName = new Map<string, (typeof products)[0]>();
         for (const p of products) {
             productByName.set(p.name.trim().toLowerCase(), p);
+        }
+        // Add aliases
+        for (const [mokaName, bbcName] of Object.entries(MOKA_ALIASES)) {
+            const product = productByName.get(bbcName);
+            if (product) productByName.set(mokaName, product);
         }
 
         const modOptionByName = new Map<string, (typeof modifierOptions)[0]>();

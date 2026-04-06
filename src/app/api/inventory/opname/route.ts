@@ -65,7 +65,12 @@ async function autoSyncMokaBeforeOpname(): Promise<{ syncedDates: string[]; erro
       }),
     ]);
 
+    const MOKA_ALIASES: Record<string, string> = { "sandman": "tiramisu latte", "twinings tea": "hot tea" };
     const productByName = new Map(products.map(p => [p.name.trim().toLowerCase(), p]));
+    for (const [mokaName, bbcName] of Object.entries(MOKA_ALIASES)) {
+      const product = productByName.get(bbcName);
+      if (product) productByName.set(mokaName, product);
+    }
     const modOptionByName = new Map(modifierOptions.map(mo => [mo.name.trim().toLowerCase(), mo]));
 
     for (const date of datesToSync) {
