@@ -339,8 +339,16 @@ export default function PurchaseOrdersPage() {
                                 </tbody>
                               </table>
                             </div>
-                            <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                               <div style={{ fontWeight: 700, color: '#374151' }}>Total: <span style={{ color: '#142751' }}>Rp {po.totalAmount.toLocaleString("id-ID")}</span></div>
+                              {(po.status === "PENDING" || po.status === "PARTIAL_RECEIVED") && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleReceivePO(po); }}
+                                  className="flex items-center gap-2 px-4 py-2 bg-bbc-primary text-white rounded-lg font-bold text-sm shadow-md active:scale-95 transition-all"
+                                >
+                                  <PackageSearch className="w-4 h-4" /> Receive Barang
+                                </button>
+                              )}
                             </div>
                             {(po.receipts || []).length > 0 && (
                               <div style={{ gridColumn: '1 / -1' }}>

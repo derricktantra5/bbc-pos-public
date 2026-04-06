@@ -107,7 +107,13 @@ export default function MobileReceivePage() {
             const poData = await poRes.json();
             const trData = await trRes.json();
 
-            const myLocationId = typeof window !== "undefined" ? localStorage.getItem("bbc_pos_location_id") : null;
+            // Find cafe location: from localStorage, or default to first CAFE type
+            let myLocationId = typeof window !== "undefined" ? localStorage.getItem("bbc_pos_location_id") : null;
+            if (!myLocationId) {
+                // Fallback: find cafe from PO data (location with type CAFE)
+                const cafePO = (Array.isArray(poData) ? poData : []).find((p: any) => p.location?.type === "CAFE");
+                if (cafePO) myLocationId = cafePO.locationId;
+            }
 
             const activePOs = (Array.isArray(poData) ? poData : []).filter(
                 (p: PO) => (p.status === "PENDING" || p.status === "PARTIAL_RECEIVED")
