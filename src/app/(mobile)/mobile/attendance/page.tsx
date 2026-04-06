@@ -15,7 +15,7 @@ const isSunday = () => new Date().getDay() === 0;
 const isFriSatSun = () => { const d = new Date().getDay(); return d === 0 || d === 5 || d === 6; };
 const isWeekday = () => new Date().getDay() !== 0; // Mon-Sat in the system
 const isFulltime = (emp: Employee | undefined) =>
-  emp ? emp.position !== "PARTTIME" && emp.wageType !== "PER_SHIFT" : false;
+  emp ? emp.position !== "PARTTIME" : false;
 
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
