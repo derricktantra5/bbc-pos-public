@@ -70,19 +70,32 @@ export async function POST(request: Request) {
 
                 let modPrice = 0;
                 if (item.modifiers && item.modifiers.options) {
+                    // Pre-fetch modifier options from DB for accurate COGS + inventory qty
+                    const modOptionIds = item.modifiers.options.map((o: any) => o.id).filter(Boolean);
+                    const dbModOptions = modOptionIds.length > 0
+                        ? await tx.modifierOption.findMany({
+                            where: { id: { in: modOptionIds } },
+                            include: { inventoryItem: { select: { id: true, averageCost: true } } },
+                        })
+                        : [];
+                    const dbModMap = new Map(dbModOptions.map((o: any) => [o.id, o]));
+
                     modPrice = item.modifiers.options.reduce((sum: number, opt: any) => {
                         let delta = opt.priceDelta || 0;
                         if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta || (delta > 0 ? delta * 1.2 : 0);
                         if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta || (delta > 0 ? delta * 1.2 : 0);
-                        
-                        // Queue modifier stock deductions (with avgCost for COGS)
-                        if (opt.inventoryItemId) {
-                            const modInvQty = opt.inventoryQty || 1;
+
+                        // Queue modifier stock deductions — use DB data for accurate COGS
+                        const dbOpt = dbModMap.get(opt.id);
+                        const invItemId = dbOpt?.inventoryItemId || opt.inventoryItemId;
+                        if (invItemId) {
+                            const modInvQty = dbOpt?.inventoryQty || opt.inventoryQty || 1;
                             const modTotalQty = modInvQty * item.quantity;
+                            const avgCost = dbOpt?.inventoryItem?.averageCost || 0;
                             stockDeductions.push({
-                                inventoryItemId: opt.inventoryItemId,
+                                inventoryItemId: invItemId,
                                 quantity: modTotalQty,
-                                avgCost: opt.inventoryAvgCost || 0
+                                avgCost,
                             });
                         }
 

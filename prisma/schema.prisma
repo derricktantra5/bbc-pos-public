@@ -394,6 +394,7 @@ model Transaction {
   memberId       String?  @map("member_id")
   locationId     String?  @map("location_id")
 
+  source     String  @default("BBC_POS") @map("source") // BBC_POS, MOKA
   status     String  @default("COMPLETED") // COMPLETED, VOIDED
   voidReason String? @map("void_reason")
 
