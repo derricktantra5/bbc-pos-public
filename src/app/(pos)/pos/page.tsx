@@ -10,6 +10,8 @@ import { usePosLocation } from "@/components/pos/PosLocationContext";
 import { useAlert } from "@/components/ui/AlertContext";
 import { fetchApi } from "@/lib/apiConfig";
 import { enqueueRequest, processSyncQueue } from '@/lib/syncQueue';
+import { printReceipt, printChecker, type ReceiptData, type CheckerData } from "@/lib/bluetoothPrinter";
+import { printStickers, type StickerData } from "@/lib/networkPrinter";
 
 // Types
 type Product = {
@@ -330,16 +332,61 @@ export default function PosTerminal() {
                 setTakeAway(false);
                 setIsPaymentModalOpen(false);
 
-                // Auto-print receipt — check device setting first
+                // Auto-print receipt, checker, sticker
                 const printSettings = JSON.parse(localStorage.getItem("bbc_print_settings") || "{}");
+                const txnResult = await res.json().catch(() => ({}));
+                const txnId = txnResult?.transaction?.id || "unknown";
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+                const dateStr = now.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+
                 if (printSettings.autoPrintReceipt !== false) {
-                    try {
-                        window.print();
-                    } catch {
-                        showAlert("Printer tidak merespon. Cetak ulang via Transaction History → Cetak Ulang.", { type: "warning" });
-                    }
+                    const receiptData: ReceiptData = {
+                        storeName: printSettings.storeName || "BIG BREW COFFEE",
+                        storeAddress: printSettings.storeAddress || "The Loop BSD City",
+                        storeInstagram: printSettings.storeInstagram || "@bigbrewcoffee.id",
+                        date: `${dateStr} ${timeStr}`,
+                        transactionId: txnId,
+                        items: cartItems.map(ci => ({
+                            name: ci.product.name,
+                            qty: ci.quantity,
+                            price: ci.product.basePrice,
+                            modifiers: ci.modifiers?.options?.map((o: any) => o.name).join(", ") || undefined,
+                        })),
+                        subtotal: total + Number(cartItems.reduce((s, i) => s + ((i.discount || 0) * i.quantity), 0)) + Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount),
+                        discountAmount: Number(cartItems.reduce((s, i) => s + ((i.discount || 0) * i.quantity), 0)) + Number(loyaltyDiscount) + Number(promoDiscount) + Number(rewardDiscount),
+                        total: customGross !== undefined ? customGross : total,
+                        paymentMethod: paymentMethod,
+                    };
+                    printReceipt(receiptData).catch(() => {});
                 }
-                showAlert("Transaksi berhasil! Jika struk tidak tercetak, buka Transaction History → Cetak Ulang.", { type: "success" });
+
+                // Kitchen checker
+                if (printSettings.printChecker) {
+                    const checkerData: CheckerData = {
+                        transactionId: txnId,
+                        time: timeStr,
+                        items: cartItems.map(ci => ({
+                            name: ci.product.name,
+                            qty: ci.quantity,
+                            modifiers: ci.modifiers?.options?.map((o: any) => o.name).join(", ") || undefined,
+                        })),
+                    };
+                    printChecker(checkerData).catch(() => {});
+                }
+
+                // Cup stickers (one per drink)
+                if (printSettings.printSticker) {
+                    const stickers: StickerData[] = cartItems.map(ci => ({
+                        itemName: ci.product.name,
+                        modifiers: ci.modifiers?.options?.map((o: any) => o.name) || [],
+                        orderId: txnId.slice(-6),
+                        time: timeStr,
+                    }));
+                    printStickers(stickers).catch(() => {});
+                }
+
+                showAlert("Transaksi berhasil!", { type: "success" });
 
                 // Flush queue when online
                 processSyncQueue().catch(console.error);

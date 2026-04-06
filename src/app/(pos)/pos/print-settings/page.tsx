@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Save, CheckCircle, Upload, Image as ImageIcon, MapPin, Link2, Printer, Store, Smartphone } from "lucide-react";
+import { Save, CheckCircle, Upload, Image as ImageIcon, MapPin, Link2, Printer, Store, Smartphone, Bluetooth, Wifi, RefreshCw, Loader2 } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import PosPageHeader from "@/components/pos/PosPageHeader";
 
@@ -28,6 +28,13 @@ export default function PrintSettingsPage() {
     const [saved, setSaved] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [loading, setLoading] = useState(true);
+    const [btDevices, setBtDevices] = useState<{ name: string; address: string }[]>([]);
+    const [btScanning, setBtScanning] = useState(false);
+    const [btConnected, setBtConnected] = useState(false);
+    const [btTesting, setBtTesting] = useState(false);
+    const [epsonTesting, setEpsonTesting] = useState(false);
+    const [epsonIP, setEpsonIP] = useState("");
+    const [btAddress, setBtAddress] = useState("");
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { showAlert } = useAlert();
 
@@ -79,6 +86,70 @@ export default function PrintSettingsPage() {
         loadSettings();
     }, []);
 
+    // Load saved printer addresses
+    useEffect(() => {
+        setBtAddress(localStorage.getItem("bbc_bt_printer_address") || "");
+        setEpsonIP(localStorage.getItem("bbc_epson_printer_ip") || "");
+    }, []);
+
+    const handleBtScan = async () => {
+        setBtScanning(true);
+        try {
+            const { listPairedDevices } = await import("@/lib/bluetoothPrinter");
+            const devices = await listPairedDevices();
+            setBtDevices(devices);
+            if (devices.length === 0) showAlert("Tidak ada device Bluetooth yang terpair. Pair dulu di Settings Android.", { type: "warning" });
+        } catch (e) {
+            showAlert("Bluetooth scan gagal. Pastikan di Capacitor Android.", { type: "error" });
+        } finally {
+            setBtScanning(false);
+        }
+    };
+
+    const handleBtConnect = async (address: string) => {
+        try {
+            const { connectPrinter } = await import("@/lib/bluetoothPrinter");
+            const ok = await connectPrinter(address);
+            if (ok) {
+                setBtAddress(address);
+                setBtConnected(true);
+                showAlert("Printer terhubung!", { type: "success" });
+            } else {
+                showAlert("Gagal connect ke printer", { type: "error" });
+            }
+        } catch {
+            showAlert("Connect error", { type: "error" });
+        }
+    };
+
+    const handleBtTest = async () => {
+        setBtTesting(true);
+        try {
+            const { testPrint } = await import("@/lib/bluetoothPrinter");
+            const ok = await testPrint();
+            showAlert(ok ? "Test print berhasil!" : "Test print gagal. Cek koneksi Bluetooth.", { type: ok ? "success" : "error" });
+        } catch {
+            showAlert("Test print error", { type: "error" });
+        } finally {
+            setBtTesting(false);
+        }
+    };
+
+    const handleEpsonTest = async () => {
+        if (!epsonIP) { showAlert("Masukkan IP address Epson dulu.", { type: "warning" }); return; }
+        setEpsonTesting(true);
+        try {
+            const { testEpsonPrint, saveEpsonIP } = await import("@/lib/networkPrinter");
+            saveEpsonIP(epsonIP);
+            const ok = await testEpsonPrint(epsonIP);
+            showAlert(ok ? "Epson test print OK!" : "Gagal print ke Epson. Cek IP & jaringan.", { type: ok ? "success" : "error" });
+        } catch {
+            showAlert("Epson error", { type: "error" });
+        } finally {
+            setEpsonTesting(false);
+        }
+    };
+
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value, type } = e.target;
         if (type === "checkbox") {
@@ -117,8 +188,12 @@ export default function PrintSettingsPage() {
             showLogo: settings.showLogo,
             autoPrintReceipt: settings.autoPrintReceipt,
             printChecker: settings.printChecker,
-            printSticker: settings.printSticker
+            printSticker: settings.printSticker,
+            storeName: settings.storeName,
+            storeAddress: settings.address,
+            storeInstagram: settings.instagram,
         }));
+        if (epsonIP) localStorage.setItem("bbc_epson_printer_ip", epsonIP);
 
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
@@ -327,6 +402,73 @@ export default function PrintSettingsPage() {
                                         <span className="block text-xs font-medium text-gray-500 mt-0.5">Generate and print label stickers per item (requires compatible ESC/POS sticker mode).</span>
                                     </div>
                                 </label>
+                            </div>
+                        </div>
+
+                        {/* Bluetooth Printer (RPP02N) */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                                <Bluetooth className="w-5 h-5 text-blue-600" />
+                                <h3 className="text-base font-bold text-gray-900">Bluetooth Printer (RPP02N)</h3>
+                            </div>
+                            <div className="bg-blue-50 rounded-xl p-4 space-y-3">
+                                {btAddress && (
+                                    <div className="flex items-center gap-2 text-sm">
+                                        <div className={`w-2 h-2 rounded-full ${btConnected ? "bg-green-500" : "bg-gray-400"}`} />
+                                        <span className="font-mono text-gray-700">{btAddress}</span>
+                                        <span className={`text-xs font-bold ${btConnected ? "text-green-600" : "text-gray-500"}`}>
+                                            {btConnected ? "Connected" : "Saved"}
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="flex gap-2">
+                                    <button type="button" onClick={handleBtScan} disabled={btScanning}
+                                        className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">
+                                        {btScanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                                        {btScanning ? "Scanning..." : "Scan Devices"}
+                                    </button>
+                                    <button type="button" onClick={handleBtTest} disabled={btTesting || !btAddress}
+                                        className="flex items-center gap-2 px-3 py-2 bg-white border border-blue-300 text-blue-700 rounded-lg text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">
+                                        {btTesting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                                        Test Print
+                                    </button>
+                                </div>
+                                {btDevices.length > 0 && (
+                                    <div className="space-y-1">
+                                        <p className="text-xs font-bold text-gray-500 uppercase">Paired Devices:</p>
+                                        {btDevices.map(d => (
+                                            <button key={d.address} type="button" onClick={() => handleBtConnect(d.address)}
+                                                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${d.address === btAddress ? "bg-blue-600 text-white" : "bg-white hover:bg-blue-100 text-gray-900"}`}>
+                                                {d.name} <span className="text-xs opacity-70">{d.address}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Epson Network Printer (TM-T82) */}
+                        <div className="space-y-4">
+                            <div className="flex items-center gap-2">
+                                <Wifi className="w-5 h-5 text-green-600" />
+                                <h3 className="text-base font-bold text-gray-900">Epson TM-T82 (LAN Sticker)</h3>
+                            </div>
+                            <div className="bg-green-50 rounded-xl p-4 space-y-3">
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        value={epsonIP}
+                                        onChange={e => setEpsonIP(e.target.value)}
+                                        placeholder="IP Address (e.g. 192.168.1.100)"
+                                        className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 font-mono"
+                                    />
+                                    <button type="button" onClick={handleEpsonTest} disabled={epsonTesting || !epsonIP}
+                                        className="flex items-center gap-2 px-3 py-2 bg-green-600 text-white rounded-lg text-sm font-bold disabled:opacity-50 active:scale-95 transition-transform">
+                                        {epsonTesting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                                        Test
+                                    </button>
+                                </div>
+                                <p className="text-xs text-gray-500">Epson TM-T82 harus terhubung ke jaringan WiFi yang sama. Port default: 80/8008.</p>
                             </div>
                         </div>
 
