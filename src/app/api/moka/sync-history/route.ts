@@ -4,10 +4,10 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET() {
     try {
-        // Get all Moka sync journal entries (revenue data)
+        // Get all Moka sync journal entries (both moka-sync-* and moka-journal-*)
         const journals = await prisma.journalEntry.findMany({
-            where: { referenceId: { startsWith: "moka-sync-" } },
-            include: { lines: true },
+            where: { description: { startsWith: "Moka POS Sales" } },
+            include: { lines: { include: { coa: { select: { code: true } } } } },
             orderBy: { date: "desc" },
         });
 
@@ -20,16 +20,22 @@ export async function GET() {
         const countMap = new Map(ledgerCounts.map(l => [l.referenceId, l._count.id]));
 
         const history = journals.map(j => {
-            const revenue = j.lines.find(l => l.credit > 0 && l.debit === 0)?.credit || 0;
-            const cogs = j.lines.find(l => l.debit > 0 && l !== j.lines[0])?.debit || 0;
+            // Revenue = credit on REV-01
+            const revLine = j.lines.find(l => l.coa.code === "REV-01");
+            const revenue = revLine?.credit || 0;
+            // COGS = debit on COGS-01
+            const cogsLine = j.lines.find(l => l.coa.code === "COGS-01");
+            const cogs = cogsLine?.debit || 0;
+            // Map referenceId for stock ledger count (moka-journal-* → moka-sync-*)
+            const syncRef = j.referenceId?.replace("moka-journal-", "moka-sync-") || "";
 
             return {
                 date: j.date.toISOString(),
-                referenceId: j.referenceId || "",
+                referenceId: syncRef,
                 description: j.description,
                 revenue,
                 cogs,
-                itemCount: countMap.get(j.referenceId || "") || 0,
+                itemCount: countMap.get(syncRef) || 0,
             };
         });
 
