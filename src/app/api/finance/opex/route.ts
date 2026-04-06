@@ -41,11 +41,15 @@ export async function POST(request: Request) {
             });
         }
 
+        const inventoryItemId = data.inventoryItemId || null;
+        const stockQty = data.stockQty ? parseFloat(data.stockQty) : 0;
+        const locationId = data.locationId || null;
+
         const expense = await prisma.$transaction(async (tx) => {
             const exp = await tx.expense.create({
                 data: {
                     date,
-                    ledgerGroup: data.ledgerGroup, // "OPERATIONAL", "MARKETING", "HR", "ASSET"
+                    ledgerGroup: data.ledgerGroup,
                     accountName: data.accountName,
                     coaId: coa.id,
                     amount,
@@ -68,6 +72,41 @@ export async function POST(request: Request) {
                     }
                 }
             });
+
+            // If linked to inventory item → add stock
+            if (inventoryItemId && stockQty > 0 && locationId) {
+                const existing = await tx.stock.findUnique({
+                    where: { locationId_inventoryItemId: { locationId, inventoryItemId } }
+                });
+
+                let newBalance: number;
+                if (existing) {
+                    const updated = await tx.stock.update({
+                        where: { id: existing.id },
+                        data: { quantity: { increment: stockQty } }
+                    });
+                    newBalance = updated.quantity;
+                } else {
+                    const created = await tx.stock.create({
+                        data: { locationId, inventoryItemId, quantity: stockQty, bufferLimit: 0 }
+                    });
+                    newBalance = created.quantity;
+                }
+
+                const invItem = await tx.inventoryItem.findUnique({ where: { id: inventoryItemId } });
+
+                await tx.stockLedger.create({
+                    data: {
+                        inventoryItemId,
+                        locationId,
+                        transactionType: "OPEX_PURCHASE",
+                        referenceId: exp.id,
+                        quantityChange: stockQty,
+                        balance: newBalance,
+                        costAtTime: invItem?.averageCost || 0,
+                    }
+                });
+            }
 
             return exp;
         });

@@ -21,6 +21,9 @@ export default function OpexPage() {
 
     const { showConfirm, showAlert } = useAlert();
 
+    const [inventoryItems, setInventoryItems] = useState<any[]>([]);
+    const [locations, setLocations] = useState<any[]>([]);
+
     // Form state
     const [isOpen, setIsOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -29,7 +32,10 @@ export default function OpexPage() {
         accountName: "",
         amount: "",
         description: "",
-        date: new Date().toISOString().substring(0, 10)
+        date: new Date().toISOString().substring(0, 10),
+        inventoryItemId: "",
+        stockQty: "",
+        locationId: "",
     });
 
     const LEDGER_GROUPS = [
@@ -42,9 +48,19 @@ export default function OpexPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await fetch("/api/finance/opex");
-            const data = await res.json();
-            setExpenses(data);
+            const [expRes, invRes, locRes] = await Promise.all([
+                fetch("/api/finance/opex"),
+                fetch("/api/inventory"),
+                fetch("/api/locations"),
+            ]);
+            if (expRes.ok) setExpenses(await expRes.json());
+            if (invRes.ok) setInventoryItems(await invRes.json());
+            if (locRes.ok) {
+                const locs = await locRes.json();
+                setLocations(locs);
+                const cafe = locs.find((l: any) => l.type === "CAFE");
+                if (cafe && !form.locationId) setForm(f => ({ ...f, locationId: cafe.id }));
+            }
         } catch { /* ignore */ } finally { setLoading(false); }
     };
 
@@ -62,7 +78,7 @@ export default function OpexPage() {
 
             if (res.ok) {
                 setIsOpen(false);
-                setForm({ ledgerGroup: "OPERATIONAL", accountName: "", amount: "", description: "", date: new Date().toISOString().substring(0, 10) });
+                setForm({ ledgerGroup: "OPERATIONAL", accountName: "", amount: "", description: "", date: new Date().toISOString().substring(0, 10), inventoryItemId: "", stockQty: "", locationId: form.locationId });
                 fetchData();
                 showAlert("Expense saved successfully", { type: "success" });
             } else {
@@ -236,6 +252,45 @@ export default function OpexPage() {
                                     value={form.description}
                                     onChange={e => setForm({ ...form, description: e.target.value })}
                                 />
+                            </div>
+
+                            {/* Optional: Link to inventory item → add stock */}
+                            <div className="border-t border-gray-100 pt-4">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Tambah Stok? (Opsional)</label>
+                                <select
+                                    className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-bbc-primary focus:outline-none transition-all text-sm"
+                                    value={form.inventoryItemId}
+                                    onChange={e => setForm({ ...form, inventoryItemId: e.target.value })}
+                                >
+                                    <option value="">— Tidak link ke inventory —</option>
+                                    {inventoryItems.map((item: any) => (
+                                        <option key={item.id} value={item.id}>{item.name} ({item.purchaseUnit || item.unit})</option>
+                                    ))}
+                                </select>
+                                {form.inventoryItemId && (
+                                    <div className="flex gap-2 mt-2">
+                                        <div className="flex-1">
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                placeholder="Qty"
+                                                className="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-bbc-primary focus:outline-none transition-all font-bold"
+                                                value={form.stockQty}
+                                                onChange={e => setForm({ ...form, stockQty: e.target.value })}
+                                            />
+                                        </div>
+                                        <select
+                                            className="p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm"
+                                            value={form.locationId}
+                                            onChange={e => setForm({ ...form, locationId: e.target.value })}
+                                        >
+                                            {locations.map((loc: any) => (
+                                                <option key={loc.id} value={loc.id}>{loc.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="flex gap-3 pt-4 border-t border-gray-100">
