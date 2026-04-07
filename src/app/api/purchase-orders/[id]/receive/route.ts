@@ -198,7 +198,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                 return `- ${poItem?.inventoryItem?.name || "Item"} × ${reqItem.quantityReceived} ${unit}`;
             }).join("\n");
         const waMsg = `📦 BARANG DITERIMA\nSupplier: ${supplier}\n${itemLines}${invoiceNumber ? `\n📄 Surat Jalan: ${invoiceNumber}` : ""}\n🕐 ${date}`;
-        sendWhatsappMessage(waMsg).catch(() => {});
+        sendWhatsappMessage(waMsg, undefined, "inventory").catch(() => {});
 
         return NextResponse.json({ success: true, receiptId });
     } catch (error: any) {

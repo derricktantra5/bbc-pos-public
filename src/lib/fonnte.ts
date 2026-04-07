@@ -1,11 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { sendViaOpenClaw } from "@/lib/openclaw";
+import { sendViaOpenClaw, type WAChannel } from "@/lib/openclaw";
 
-export async function sendWhatsappMessage(message: string, target?: string): Promise<boolean> {
+export async function sendWhatsappMessage(message: string, target?: string, channel?: WAChannel): Promise<boolean> {
     // Prefer OpenClaw for group broadcasts (no explicit target = group/internal alert)
-    // OpenClaw is only available on the VPS; falls back gracefully in dev/other envs
     if (!target && process.env.OPENCLAW_WA_GROUP) {
-        const ok = await sendViaOpenClaw(message);
+        const ok = await sendViaOpenClaw(message, channel || "internal");
         if (ok) return true;
         console.warn("[WA] OpenClaw failed, falling back to Fonnte");
     }

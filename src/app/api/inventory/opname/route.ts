@@ -369,7 +369,7 @@ export async function POST(request: Request) {
             msg += `\n✅ Semua bisa di-cover dari gudang atau PO pending.`;
           }
 
-          sendWhatsappMessage(msg).catch(() => {});
+          sendWhatsappMessage(msg, undefined, "inventory").catch(() => {});
         }
       }
     } catch (e) {

@@ -139,7 +139,7 @@ export async function POST(request: Request) {
         `*Kekurangan (${shortfalls.length} item):*\n${shortfallLines}\n\n` +
         `_Buat PO di halaman Replenishment._`;
 
-      sendWhatsappMessage(message);
+      sendWhatsappMessage(message, undefined, "inventory");
     }
 
     return NextResponse.json({

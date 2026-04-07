@@ -1,14 +1,22 @@
 import { execFile } from "child_process";
 
-const OPENCLAW_WA_GROUP = process.env.OPENCLAW_WA_GROUP || "";
+// WA Group routing
+const WA_GROUPS = {
+    internal: process.env.OPENCLAW_WA_GROUP || "",                    // Internal/owner group
+    inventory: process.env.OPENCLAW_WA_INVENTORY || "",               // Inventory/supply chain group
+    barista: process.env.OPENCLAW_WA_BARISTA || "",                   // Barista group
+};
+
+export type WAChannel = "internal" | "inventory" | "barista";
 
 /**
- * Send a plain WhatsApp message to the configured group via the local OpenClaw CLI.
- * Uses `openclaw message send --channel whatsapp` — direct send, no Claude processing.
- * Only works on the VPS where openclaw is installed. Falls back gracefully if unavailable.
+ * Send a plain WhatsApp message via the local OpenClaw CLI.
+ * @param message - Message text
+ * @param channel - Target group: "internal" (default), "inventory", "barista"
  */
-export async function sendViaOpenClaw(message: string): Promise<boolean> {
-    if (!OPENCLAW_WA_GROUP) return false;
+export async function sendViaOpenClaw(message: string, channel: WAChannel = "internal"): Promise<boolean> {
+    const target = WA_GROUPS[channel] || WA_GROUPS.internal;
+    if (!target) return false;
 
     return new Promise((resolve) => {
         execFile(
@@ -16,14 +24,14 @@ export async function sendViaOpenClaw(message: string): Promise<boolean> {
             [
                 "message", "send",
                 "--channel", "whatsapp",
-                "--target", OPENCLAW_WA_GROUP,
+                "--target", target,
                 "--message", message,
                 "--json",
             ],
             { timeout: 15000 },
             (err, stdout) => {
                 if (err) {
-                    console.error("[OpenClaw] WA send failed:", err.message);
+                    console.error(`[OpenClaw] WA send failed (${channel}):`, err.message);
                     resolve(false);
                     return;
                 }
@@ -31,7 +39,6 @@ export async function sendViaOpenClaw(message: string): Promise<boolean> {
                     const result = JSON.parse(stdout);
                     resolve(result?.ok !== false);
                 } catch {
-                    // Non-JSON output — assume success if no error
                     resolve(true);
                 }
             }
