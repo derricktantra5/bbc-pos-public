@@ -61,6 +61,29 @@ export default function PurchaseOrdersPage() {
     fetchData();
   }, []);
 
+  const getPaymentStatus = (po: any) => {
+    const receipts = po.receipts || [];
+    if (receipts.length === 0) return null;
+    const hasUnpaid = receipts.some((r: any) => r.paymentStatus === "UNPAID");
+    const hasPaid = receipts.some((r: any) => r.paymentStatus === "PAID");
+    if (hasUnpaid && hasPaid) return "PARTIAL";
+    if (hasUnpaid) return "UNPAID";
+    return "PAID";
+  };
+
+  const handlePayPO = async (po: any) => {
+    const confirmed = await showConfirm(`Bayar PO ini senilai Rp ${po.totalAmount.toLocaleString("id-ID")}? Journal: Dr. Accounts Payable / Cr. Bank BCA.`, { title: "Konfirmasi Pembayaran" });
+    if (!confirmed) return;
+    try {
+      const res = await fetch(`/api/purchase-orders/${po.id}/pay`, { method: "POST" });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error); }
+      showAlert("Pembayaran berhasil dicatat!", { type: "success" });
+      fetchData();
+    } catch (e: any) {
+      showAlert(e.message, { type: "error" });
+    }
+  };
+
   const handleReceivePO = (po: any) => {
     setSelectedPO(po);
     setReceiveModalOpen(true);
@@ -172,7 +195,10 @@ export default function PurchaseOrdersPage() {
                   <p className="font-bold text-gray-900">{typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}</p>
                   <p className="text-xs text-gray-500">{new Date(po.createdAt).toLocaleDateString("id-ID")} · {po.location?.name}</p>
                 </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusColor}`}>{po.status}</span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusColor}`}>{po.status}</span>
+                  {(() => { const ps = getPaymentStatus(po); return ps === "UNPAID" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">UNPAID</span> : ps === "PAID" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700">PAID</span> : ps === "PARTIAL" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">PARTIAL PAID</span> : null; })()}
+                </div>
               </div>
               <div className="text-sm text-gray-700 mb-2">
                 {(po.items || []).map((item: any, i: number) => (
@@ -188,6 +214,11 @@ export default function PurchaseOrdersPage() {
                   {(po.status === "PENDING" || po.status === "PARTIAL_RECEIVED") && (
                     <button onClick={() => handleReceivePO(po)} className="text-xs font-bold text-white bg-bbc-primary px-3 py-1.5 rounded-lg active:scale-95">
                       Receive
+                    </button>
+                  )}
+                  {getPaymentStatus(po) === "UNPAID" && (
+                    <button onClick={() => handlePayPO(po)} className="text-xs font-bold text-white bg-green-600 px-3 py-1.5 rounded-lg active:scale-95">
+                      Bayar
                     </button>
                   )}
                   <button onClick={(e) => handleEditPO(po, e)} className="text-xs text-gray-500 bg-gray-100 p-1.5 rounded-lg">
@@ -274,12 +305,15 @@ export default function PurchaseOrdersPage() {
                         Rp {po.totalAmount.toLocaleString("id-ID")}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          style={{ ...statusStyle, padding: '2px 10px', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                        >
-                          {po.status === 'COMPLETED' || po.status === 'RECEIVED' ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                          {po.status}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span
+                            style={{ ...statusStyle, padding: '2px 10px', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content' }}
+                          >
+                            {po.status === 'COMPLETED' || po.status === 'RECEIVED' ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                            {po.status}
+                          </span>
+                          {(() => { const ps = getPaymentStatus(po); return ps === "UNPAID" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 w-fit">UNPAID</span> : ps === "PAID" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700 w-fit">PAID</span> : null; })()}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
@@ -289,6 +323,14 @@ export default function PurchaseOrdersPage() {
                               className="text-bbc-primary hover:text-blue-900 bg-bbc-primary/10 px-3 py-1 rounded"
                             >
                               Receive
+                            </button>
+                          )}
+                          {getPaymentStatus(po) === "UNPAID" && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handlePayPO(po); }}
+                              className="text-green-700 hover:text-green-900 bg-green-100 px-3 py-1 rounded font-bold text-xs"
+                            >
+                              Bayar
                             </button>
                           )}
                           <button
@@ -371,6 +413,11 @@ export default function PurchaseOrdersPage() {
                                     </div>
                                   ))}
                                 </div>
+                                {getPaymentStatus(po) === "UNPAID" && (
+                                  <button onClick={() => handlePayPO(po)} style={{ marginTop: '8px', background: '#16a34a', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '8px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
+                                    Bayar Rp {po.totalAmount.toLocaleString("id-ID")}
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>
