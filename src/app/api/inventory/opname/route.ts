@@ -159,7 +159,7 @@ async function autoSyncMokaBeforeOpname(): Promise<{ syncedDates: string[]; erro
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { locationId, items } = body;
+    const { locationId, items, silent } = body;
 
     if (!locationId || !items || items.length === 0) {
       return NextResponse.json({ error: "Missing location or items" }, { status: 400 });
@@ -290,6 +290,15 @@ export async function POST(request: Request) {
     });
 
     // Background: Send replenishment summary via WA after opname
+    // Skip WA notification if silent flag is set (e.g. bot/API calls that shouldn't spam group)
+    if (silent) {
+      return NextResponse.json({
+        success: true,
+        records,
+        mokaSynced: mokaSync.syncedDates,
+        mokaSyncErrors: mokaSync.errors,
+      }, { status: 201 });
+    }
     try {
       const cafeLocation = await prisma.location.findUnique({ where: { id: locationId } });
       const warehouse = await prisma.location.findFirst({ where: { type: "WAREHOUSE" } });
