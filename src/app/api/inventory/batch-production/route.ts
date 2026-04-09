@@ -41,8 +41,9 @@ export async function POST(request: Request) {
           ? input.inputQuantity / unitsPerPkg
           : input.inputQuantity;
 
-        if (!inputStock || inputStock.quantity < stockDeductQty) {
-          throw new Error(`Insufficient stock for ${inputInvItem.name} at this location. Need ${stockDeductQty.toFixed(2)} ${purchaseUnit || inputInvItem.unit}, have ${inputStock?.quantity?.toFixed(2) || 0}.`);
+        // Allow negative stock for batch production (foam ingredients may not be restocked yet)
+        if (!inputStock) {
+          throw new Error(`No stock record for ${inputInvItem.name} at this location.`);
         }
 
         // Deduct stock in purchase units
