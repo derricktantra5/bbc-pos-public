@@ -1069,3 +1069,34 @@ Non-linked: ICE LEVEL, SUGAR LEVEL, SERVING, HOT TEA, BEANS (Latte & Cappucino)
 - **Adella**: BARISTA (baru)
 - **Gabriella**: diubah dari employee → **Supplier** (GABRIELLA Pastry)
 - **Salsa**: PARTTIME (existing, baseSalary 0)
+
+---
+
+## 14. Sick/Leave (Sakit/Cuti) — 9 Apr 2026
+
+Barista sakit/cuti tetap dapat gaji pokok (1x shift rate).
+
+#### `POST /api/attendance`
+**Body untuk sakit/cuti:**
+```json
+{
+  "employeeId": "uuid",
+  "type": "SICK",
+  "timestamp": "2026-04-09T09:00:00+07:00",
+  "isLate": false,
+  "lateMinutes": 0,
+  "latePenalty": 0
+}
+```
+> - `type`: `"SICK"` (sakit) atau `"LEAVE"` (cuti) — selain `"CLOCK_IN"` / `"CLOCK_OUT"`
+> - Timestamp: tanggal sakit/cuti, jam tidak penting (set 09:00 default)
+
+**Payroll calculation:**
+- SICK/LEAVE = **1x shift rate** (gaji pokok)
+- **Tanpa** uang makan
+- **Tanpa** denda telat
+- Tampil di slip gaji sebagai "Sakit" atau "Cuti"
+
+**UI:** Backoffice → Attendance → tombol "Sakit / Cuti" (orange) → pilih karyawan + tipe + tanggal
+
+**Contoh:** Steven (shift rate Rp 100K) sakit 1 hari → payroll hitung Rp 100K (bukan Rp 125K yang include meal).
