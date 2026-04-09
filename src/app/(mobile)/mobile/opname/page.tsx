@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowLeft, Save, ShieldAlert, CheckSquare, Square, BookmarkCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, Save, ShieldAlert, CheckSquare, Square, BookmarkCheck, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
@@ -58,6 +58,9 @@ export default function StockOpnamePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
+  const [showUndo, setShowUndo] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialized = useRef(false);
 
   const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -198,13 +201,32 @@ export default function StockOpnamePage() {
       // Clear draft after successful submit
       await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
       showAlert("Opname berhasil disimpan!", { type: "success" });
-      setTimeout(() => {
+      setShowUndo(true);
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = setTimeout(() => {
+        setShowUndo(false);
         router.push("/mobile/batch?tab=riwayat");
-      }, 1500);
+      }, 15000);
     } catch (err: any) {
       showAlert(err.message, { type: "error" });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setUndoing(true);
+    try {
+      const res = await fetch("/api/inventory/opname/undo", { method: "POST" });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Gagal undo"); }
+      const data = await res.json();
+      showAlert(`Opname di-undo! ${data.undone} item dikembalikan.`, { type: "success" });
+      setShowUndo(false);
+    } catch (e: any) {
+      showAlert(e.message, { type: "error" });
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -356,6 +378,21 @@ export default function StockOpnamePage() {
           <button type="submit" form="opnameForm" disabled={isLoading}
             className="w-full bg-black text-white p-4 rounded-xl font-bold flex justify-center items-center shadow-lg hover:bg-gray-800 disabled:opacity-50 active:scale-95 transition-transform">
             {isLoading ? "Menyimpan..." : <><Save className="w-5 h-5 mr-2" /> Submit Opname</>}
+          </button>
+        </div>
+      )}
+
+      {/* Undo toast — 15 seconds after submit */}
+      {showUndo && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 max-w-sm w-[90%] bg-gray-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center justify-between gap-3 z-50">
+          <p className="text-sm">Opname berhasil disimpan</p>
+          <button
+            onClick={handleUndo}
+            disabled={undoing}
+            className="shrink-0 bg-white text-gray-900 px-4 py-1.5 rounded-xl font-bold text-sm active:scale-95 transition-transform flex items-center gap-1"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            {undoing ? "..." : "UNDO"}
           </button>
         </div>
       )}
