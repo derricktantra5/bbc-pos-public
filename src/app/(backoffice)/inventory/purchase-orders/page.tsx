@@ -242,7 +242,7 @@ export default function PurchaseOrdersPage() {
       </div>
 
       {/* Desktop table view */}
-      <div className="hidden md:block bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-hidden">
+      <div className="hidden md:block bg-white/80 backdrop-blur-md rounded-xl shadow-sm border border-white/50 overflow-x-auto">
         {isLoading ? (
           <div className="p-8 text-center text-gray-500">Loading data...</div>
         ) : pos.length === 0 ? (
@@ -254,12 +254,12 @@ export default function PurchaseOrdersPage() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead>
               <tr className="bg-white/60 border-b border-gray-200/60 text-sm text-gray-600">
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & ID</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Storage</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                <th className="px-3 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & ID</th>
+                <th className="px-3 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Supplier</th>
+                <th className="px-3 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Storage</th>
+                <th className="px-3 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                <th className="px-3 lg:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-3 lg:px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -274,7 +274,7 @@ export default function PurchaseOrdersPage() {
                       className="hover:bg-white/60 transition-colors cursor-pointer"
                       onClick={() => setExpandedPO(isExpanded ? null : po.id)}
                     >
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-3 lg:px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">
                           {new Date(po.createdAt).toLocaleDateString("id-ID")}
                         </div>
@@ -282,32 +282,32 @@ export default function PurchaseOrdersPage() {
                           {po.id.split("-")[0]}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900 flex items-center gap-2">
+                      <td className="px-3 lg:px-6 py-4">
+                        <div className="text-sm text-gray-900 flex flex-wrap items-center gap-1">
                           {typeof po.supplier === 'object' ? po.supplier?.name : po.supplier || po.legacySupplier || "-"}
                           {po.source === "replenishment" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                              ♻ Replenishment
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700">
+                              Replenishment
                             </span>
                           )}
                           {po.isPrepaid && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200">
-                              💰 Prepaid
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-green-100 text-green-700">
+                              Prepaid
                             </span>
                           )}
                         </div>
                         <div className="text-xs text-gray-500">{po.items?.length || 0} items</div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-3 lg:px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden lg:table-cell">
                         {po.location?.name || "-"}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      <td className="px-3 lg:px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         Rp {po.totalAmount.toLocaleString("id-ID")}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-3 lg:px-6 py-4 whitespace-nowrap">
                         <div className="flex flex-col gap-1">
                           <span
-                            style={{ ...statusStyle, padding: '2px 10px', borderRadius: '9999px', fontSize: '12px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content' }}
+                            style={{ ...statusStyle, padding: '2px 8px', borderRadius: '9999px', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content' }}
                           >
                             {po.status === 'COMPLETED' || po.status === 'RECEIVED' ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
                             {po.status}
@@ -315,7 +315,7 @@ export default function PurchaseOrdersPage() {
                           {(() => { const ps = getPaymentStatus(po); return ps === "UNPAID" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 w-fit">UNPAID</span> : ps === "PAID" ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-700 w-fit">PAID</span> : null; })()}
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <td className="px-3 lg:px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
                           {(po.status === "PENDING" || po.status === "PARTIAL_RECEIVED") && (
                             <button
