@@ -49,7 +49,18 @@ export async function POST() {
                 where: { description: { startsWith: "Stock Opname" }, date: { gte: dayStart, lte: dayEnd } },
             });
 
-            // 4. Delete opname records
+            // 4. Save backup to draft (so barista can re-submit without re-counting)
+            const draftData: Record<string, number> = {};
+            for (const op of opnames) {
+                draftData[op.inventoryItemId] = op.physicalQty;
+            }
+            await tx.opnameDraft.upsert({
+                where: { locationId: newest.locationId },
+                create: { locationId: newest.locationId, data: draftData, savedAt: new Date() },
+                update: { data: draftData, savedAt: new Date() },
+            });
+
+            // 5. Delete opname records
             await tx.stockOpname.deleteMany({ where: { id: { in: opIds } } });
         });
 
