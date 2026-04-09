@@ -1100,3 +1100,31 @@ Barista sakit/cuti tetap dapat gaji pokok (1x shift rate).
 **UI:** Backoffice → Attendance → tombol "Sakit / Cuti" (orange) → pilih karyawan + tipe + tanggal
 
 **Contoh:** Steven (shift rate Rp 100K) sakit 1 hari → payroll hitung Rp 100K (bukan Rp 125K yang include meal).
+
+### `POST /api/purchase-orders/:id/pay`
+Mark semua receipt UNPAID → PAID. Journal: Dr. AP (LI-01) / Cr. Cash (CASH-01).
+> Response: `{ success: true, paidAmount: 2083242 }`
+
+### `GET /api/moka/sync-history`
+Riwayat sync per tanggal: revenue (REV-01), COGS (COGS-01), item count.
+
+### `GET /api/moka/sync-history/:referenceId`
+Detail stock deductions per sync: item name, qty deducted, remaining balance.
+
+### `GET /api/inventory/batch-history`
+Riwayat batch production + opname per tanggal.
+
+### `GET /api/inventory/opname-history?date=YYYY-MM-DD`
+Opname history. Tanpa date = summary. Dengan date = detail per item.
+
+### `GET /api/payroll/preview?periodStart=...&periodEnd=...`
+Live preview gaji semua karyawan (read-only). Include SICK/LEAVE.
+
+### `POST /api/payroll/bulk`
+Bulk pay selected employees.
+```json
+{ "periodStart": "2026-04-01", "periodEnd": "2026-04-30", "employeeIds": ["uuid1", "uuid2"] }
+```
+
+### `DELETE /api/attendance/:id`
+Delete attendance record.
