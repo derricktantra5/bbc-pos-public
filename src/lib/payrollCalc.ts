@@ -58,11 +58,11 @@ export async function calculatePayroll(
         punctualityBonus: 0,
     };
 
-    // Fetch CLOCK_IN attendances
+    // Fetch CLOCK_IN + SICK + LEAVE attendances
     const attendances = await prisma.attendance.findMany({
         where: {
             employeeId,
-            type: "CLOCK_IN",
+            type: { in: ["CLOCK_IN", "SICK", "LEAVE"] },
             timestamp: { gte: periodStart, lte: periodEnd },
         },
         include: { shiftTemplate: true },
@@ -77,11 +77,29 @@ export async function calculatePayroll(
     const attendanceDetails: AttendanceDetail[] = [];
 
     for (const att of attendances) {
+        const attType = att.type;
+        const isSickLeave = attType === "SICK" || attType === "LEAVE";
+
+        if (isSickLeave) {
+            // Sick/Leave: 1x shift rate, no meal, no late penalty
+            if (wageType === "PER_SHIFT") {
+                shiftEarnings += shiftRate;
+            }
+            attendanceDetails.push({
+                date: att.timestamp.toISOString(),
+                shiftName: attType === "SICK" ? "Sakit" : "Cuti",
+                multiplier: 1,
+                latePenalty: 0,
+                lateMinutes: 0,
+            });
+            continue;
+        }
+
+        // Normal CLOCK_IN
         const tmpl = (att as any).shiftTemplate;
         const baseMultiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
         const mealMultiplier = (tmpl?.isLongShift && allowance.mealLongShiftX2) ? 2 : 1;
 
-        // Prorate if hoursWorked is set (early leave): shiftRate/8 × hoursWorked
         const hoursWorked = (att as any).hoursWorked;
         const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
         const multiplier = baseMultiplier * hoursFraction;
