@@ -11,7 +11,7 @@ const DAY_MAP: Record<string, string> = {
     "6": "SAT",
 };
 
-const WEEKEND_DAYS = new Set([0, 6]); // Sun, Sat
+const WEEKEND_DAYS = new Set([0, 5, 6]); // Fri, Sat, Sun
 
 export async function POST(req: Request) {
     try {

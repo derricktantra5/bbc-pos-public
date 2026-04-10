@@ -53,23 +53,13 @@ export default function AttendancePage() {
       if (t.dayType === "SUNDAY" && !isSunday) return false;
 
       if (t.dayType === "WEEKDAY") {
-        if (t.positionType === "FULLTIME") {
-          // Fulltime WEEKDAY = Mon-Sat
-          if (!isMonSat) return false;
-        } else {
-          // Part-time WEEKDAY = Mon-Thu only (Sore PT, Middle)
-          if (!isMonThu) return false;
-        }
+        // WEEKDAY = Mon-Thu (both FT and PT)
+        if (!isMonThu) return false;
       }
 
       if (t.dayType === "WEEKEND") {
-        if (t.positionType === "PARTTIME") {
-          // Part-time WEEKEND = Fri-Sun (Malam PT)
-          if (!isFriSatSun) return false;
-        } else {
-          // Fulltime WEEKEND = Sunday only
-          if (!isSunday) return false;
-        }
+        // WEEKEND = Fri-Sun (both FT and PT)
+        if (!isFriSatSun) return false;
       }
 
       return true;
