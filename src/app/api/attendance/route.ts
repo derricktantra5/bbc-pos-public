@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendWhatsappMessage } from "@/lib/fonnte";
 
 const CAFE_LAT = -6.29054877320715;
 const CAFE_LNG = 106.63303639560576;
@@ -142,7 +143,30 @@ export async function POST(request: Request) {
         lateMinutes,
         latePenalty,
       },
+      include: { employee: true },
     });
+
+    // Send WA notification to barista group (fire-and-forget, CLOCK_IN only)
+    if (type === "CLOCK_IN" && attendance.employee) {
+      const name = attendance.employee.name;
+      const jakartaTime = new Date(attendance.timestamp.getTime() + 7 * 60 * 60 * 1000);
+      const timeStr = jakartaTime.toISOString().slice(11, 16); // HH:MM Jakarta
+      const shiftLabel = shiftType || "—";
+
+      let lines: string[];
+      if (attendance.isLate) {
+        const lateInfo = `⚠️ ${name} clocked in (LATE ${attendance.lateMinutes} min)`;
+        const penaltyInfo = attendance.latePenalty > 0 ? ` · Denda: Rp ${attendance.latePenalty.toLocaleString("id-ID")}` : "";
+        const rangeInfo = attendance.isOutOfRange ? " · ⛔ Out of range" : "";
+        lines = [lateInfo, `🕐 ${timeStr} · Shift ${shiftLabel}${penaltyInfo}${rangeInfo}`];
+      } else if (attendance.isOutOfRange) {
+        lines = [`⚠️ ${name} clocked in`, `🕐 ${timeStr} · Shift ${shiftLabel} · ⛔ Out of range`];
+      } else {
+        lines = [`✅ ${name} clocked in`, `🕐 ${timeStr} · Shift ${shiftLabel}`];
+      }
+
+      sendWhatsappMessage(lines.join("\n"), process.env.OPENCLAW_WA_BARISTA).catch(() => {});
+    }
 
     return NextResponse.json(attendance, { status: 201 });
   } catch (error: any) {
