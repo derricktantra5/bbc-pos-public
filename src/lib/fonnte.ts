@@ -2,9 +2,22 @@ import { prisma } from "@/lib/prisma";
 import { sendViaOpenClaw, type WAChannel } from "@/lib/openclaw";
 
 export async function sendWhatsappMessage(message: string, target?: string, channel?: WAChannel): Promise<boolean> {
-    // Prefer OpenClaw for group broadcasts (no explicit target = group/internal alert)
-    if (!target && process.env.OPENCLAW_WA_GROUP) {
-        const ok = await sendViaOpenClaw(message, channel || "internal");
+    // Prefer OpenClaw for known WA groups
+    // No explicit target = use provided channel (default: internal)
+    // Target matches an OpenClaw WA env var = resolve the correct channel
+    let ocChannel: WAChannel | undefined;
+    if (!target) {
+        ocChannel = channel || "internal";
+    } else if (target === process.env.OPENCLAW_WA_BARISTA) {
+        ocChannel = "barista";
+    } else if (target === process.env.OPENCLAW_WA_INVENTORY) {
+        ocChannel = "inventory";
+    } else if (target === process.env.OPENCLAW_WA_GROUP) {
+        ocChannel = "internal";
+    }
+
+    if (ocChannel) {
+        const ok = await sendViaOpenClaw(message, ocChannel);
         if (ok) return true;
         console.warn("[WA] OpenClaw failed, falling back to Fonnte");
     }
