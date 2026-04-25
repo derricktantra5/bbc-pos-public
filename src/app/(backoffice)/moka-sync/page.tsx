@@ -1,9 +1,88 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { RefreshCw, AlertTriangle, CheckCircle2, XCircle, Package, Loader2, History, ChevronDown, ChevronUp } from "lucide-react";
+import { RefreshCw, AlertTriangle, CheckCircle2, XCircle, Package, Loader2, History, ChevronDown, ChevronUp, Activity } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import { format } from "date-fns";
+
+type SyncStatus = {
+    lastSyncedAt: string | null;
+    lastSyncRefId: string | null;
+    hoursSinceLastSync: number | null;
+    health: "healthy" | "stale" | "critical" | "unknown";
+    last24h: { syncRuns: number; itemsDeducted: number; cogsDeducted: number };
+};
+
+function SyncStatusCard() {
+    const [status, setStatus] = useState<SyncStatus | null>(null);
+
+    useEffect(() => {
+        const load = () => {
+            fetch("/api/moka/sync-status")
+                .then(r => r.ok ? r.json() : null)
+                .then(setStatus)
+                .catch(() => {});
+        };
+        load();
+        const interval = setInterval(load, 60000); // refresh every 60s
+        return () => clearInterval(interval);
+    }, []);
+
+    if (!status) return null;
+
+    const tone = {
+        healthy: { bg: "bg-green-50", border: "border-green-200", dot: "bg-green-500", text: "text-green-700", label: "Sehat" },
+        stale: { bg: "bg-yellow-50", border: "border-yellow-200", dot: "bg-yellow-500", text: "text-yellow-700", label: "Perlu cek" },
+        critical: { bg: "bg-red-50", border: "border-red-200", dot: "bg-red-500", text: "text-red-700", label: "Kritis" },
+        unknown: { bg: "bg-gray-50", border: "border-gray-200", dot: "bg-gray-400", text: "text-gray-700", label: "Belum ada sync" },
+    }[status.health];
+
+    const lastSyncDisplay = status.lastSyncedAt
+        ? format(new Date(status.lastSyncedAt), "d MMM yyyy, HH:mm")
+        : "—";
+    const hoursDisplay = status.hoursSinceLastSync !== null
+        ? status.hoursSinceLastSync < 1
+            ? `${Math.round(status.hoursSinceLastSync * 60)} menit lalu`
+            : `${status.hoursSinceLastSync} jam lalu`
+        : "—";
+
+    return (
+        <div className={`${tone.bg} ${tone.border} border rounded-2xl p-5`}>
+            <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                    <Activity className="w-5 h-5 text-bbc-primary" />
+                    <h2 className="font-bold text-bbc-primary">Status Auto-Sync</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${tone.dot}`}></span>
+                    <span className={`text-xs font-bold ${tone.text}`}>{tone.label}</span>
+                </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div>
+                    <p className="text-xs text-gray-500">Sync terakhir</p>
+                    <p className="font-bold text-gray-900 mt-0.5">{lastSyncDisplay}</p>
+                    <p className="text-xs text-gray-600">{hoursDisplay}</p>
+                </div>
+                <div>
+                    <p className="text-xs text-gray-500">Sync runs (24j)</p>
+                    <p className="font-bold text-gray-900 mt-0.5">{status.last24h.syncRuns}</p>
+                </div>
+                <div>
+                    <p className="text-xs text-gray-500">Item deducted (24j)</p>
+                    <p className="font-bold text-gray-900 mt-0.5">{status.last24h.itemsDeducted}</p>
+                </div>
+                <div>
+                    <p className="text-xs text-gray-500">COGS (24j)</p>
+                    <p className="font-bold text-gray-900 mt-0.5">Rp {status.last24h.cogsDeducted.toLocaleString("id-ID")}</p>
+                </div>
+            </div>
+            <p className="text-xs text-gray-500 mt-3">
+                Auto-sync jalan otomatis setiap submit opname. Tombol manual di bawah untuk backfill / force refresh tanggal tertentu.
+            </p>
+        </div>
+    );
+}
 
 type SyncResult = {
     message: string;
@@ -98,6 +177,9 @@ export default function MokaSyncPage() {
                     Tarik data penjualan dari Moka POS dan potong bahan baku otomatis berdasarkan resep.
                 </p>
             </div>
+
+            {/* Auto-Sync Health Status */}
+            <SyncStatusCard />
 
             {/* Sync Controls */}
             <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col sm:flex-row items-end gap-4">
