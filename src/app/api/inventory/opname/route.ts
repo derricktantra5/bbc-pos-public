@@ -2,158 +2,254 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendWhatsappMessage } from "@/lib/fonnte";
 
+// Moka API config — both must be set in .env (same names as src/lib/mokaApi.ts uses).
+// Fail fast at request time rather than silently falling back to a baked-in token.
+const MOKA_ALIASES: Record<string, string> = { sandman: "tiramisu latte", "twinings tea": "hot tea" };
+
+function getMokaConfig(): { outletId: string; token: string; baseUrl: string } {
+  const outletId = process.env.MOKA_OUTLET_ID;
+  const token = process.env.MOKA_ACCESS_TOKEN;
+  const baseUrl = process.env.MOKA_API_BASE_URL || "https://api.mokapos.com";
+  if (!outletId) throw new Error("MOKA_OUTLET_ID env var not set");
+  if (!token) throw new Error("MOKA_ACCESS_TOKEN env var not set");
+  return { outletId, token, baseUrl };
+}
+
+// Default lookback when no prior sync exists (30 days)
+const DEFAULT_LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Skip sync if last one was within this window (prevents stampede on rapid resubmits)
+const MIN_SYNC_INTERVAL_MS = 60 * 1000;
+
+async function fetchMokaTransactionsWindow(sinceUnix: number, untilUnix: number) {
+  const { outletId, token, baseUrl } = getMokaConfig();
+  const all: any[] = [];
+  let page = 1;
+  while (true) {
+    const url = `${baseUrl}/v3/outlets/${outletId}/reports/get_latest_transactions?per_page=200&page=${page}&since=${sinceUnix}&until=${untilUnix}&reorder_type=ASC`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Moka API ${res.status}: ${body.slice(0, 300)}`);
+    }
+    const j: any = await res.json();
+    const payments = j.data?.payments || [];
+    all.push(...payments);
+    if (payments.length < 200) break;
+    page += 1;
+    if (page > 50) throw new Error("Moka pagination runaway (>50 pages)");
+  }
+  return all;
+}
+
 /**
- * Auto-sync unsynced Moka sales before opname.
- * Finds dates from system start (Apr 1) to today that have no MOKA_SALE ledger entry,
- * then calls the Moka sync logic for each.
+ * Timestamp-based auto-sync: pulls Moka transactions in window [last_synced_at, NOW]
+ * and deducts inventory + posts journal entries. Throws on Moka API failure so the
+ * caller blocks opname submission rather than recording a fake-loss snapshot.
  */
-async function autoSyncMokaBeforeOpname(): Promise<{ syncedDates: string[]; errors: string[] }> {
-  const syncedDates: string[] = [];
-  const errors: string[] = [];
+async function autoSyncMokaBeforeOpname(): Promise<{
+  syncedTransactions: number;
+  deductedItems: number;
+  totalCogs: number;
+  unmappedItems: { name: string; qty: number }[];
+  windowStart: Date;
+  windowEnd: Date;
+  refId: string;
+}> {
+  const windowEnd = new Date();
 
-  try {
-    // Dynamic import to avoid circular deps
-    const { fetchMokaItemSales, fetchMokaDetailedTransactions } = await import("@/lib/mokaApi");
+  // Determine window start: latest MOKA_SALE ledger entry, or default 30d back
+  const lastSync = await prisma.stockLedger.findFirst({
+    where: { transactionType: "MOKA_SALE" },
+    orderBy: { date: "desc" },
+    select: { date: true },
+  });
+  const windowStart = lastSync?.date || new Date(windowEnd.getTime() - DEFAULT_LOOKBACK_MS);
 
-    // Find all existing MOKA_SALE sync dates
-    const existingSyncs = await prisma.stockLedger.findMany({
-      where: { transactionType: "MOKA_SALE" },
-      select: { referenceId: true },
-      distinct: ["referenceId"],
-    });
-    const syncedSet = new Set(existingSyncs.map(s => s.referenceId));
+  const refId = `moka-sync-${windowEnd.toISOString().slice(0, 10)}-${Math.floor(windowEnd.getTime() / 1000)}`;
 
-    // Generate date range: from Apr 1 to yesterday (today's sales are still happening)
-    const today = new Date();
-    today.setHours(today.getHours() + 7); // UTC to WIB
-    const todayStr = today.toISOString().slice(0, 10);
-
-    // Start from first transaction or Apr 1
-    const firstTxn = await prisma.journalEntry.findFirst({
-      where: { description: { startsWith: "Moka POS" } },
-      orderBy: { date: "asc" },
-      select: { date: true },
-    });
-    const startDate = firstTxn ? firstTxn.date.toISOString().slice(0, 10) : "2026-04-01";
-
-    // Build list of dates to sync (startDate to today inclusive)
-    const datesToSync: string[] = [];
-    const d = new Date(startDate + "T00:00:00+07:00");
-    const end = new Date(todayStr + "T00:00:00+07:00");
-    while (d <= end) {
-      const ds = d.toISOString().slice(0, 10);
-      if (!syncedSet.has(`moka-sync-${ds}`)) {
-        datesToSync.push(ds);
-      }
-      d.setDate(d.getDate() + 1);
-    }
-
-    if (datesToSync.length === 0) return { syncedDates, errors };
-
-    // Sync each date
-    const cafeLocation = await prisma.location.findFirst({ where: { type: "CAFE" } });
-    if (!cafeLocation) return { syncedDates, errors: ["CAFE location not found"] };
-
-    const [products, modifierOptions] = await Promise.all([
-      prisma.product.findMany({
-        where: { deletedAt: null },
-        include: { recipes: { include: { inventoryItem: { select: { id: true, name: true, type: true, unit: true, purchaseUnit: true, unitsPerPkg: true, averageCost: true } } } } },
-      }),
-      prisma.modifierOption.findMany({
-        where: { inventoryItemId: { not: null } },
-        include: { inventoryItem: { select: { id: true, name: true, type: true, unit: true, purchaseUnit: true, unitsPerPkg: true, averageCost: true } } },
-      }),
-    ]);
-
-    const MOKA_ALIASES: Record<string, string> = { "sandman": "tiramisu latte", "twinings tea": "hot tea" };
-    const productByName = new Map(products.map(p => [p.name.trim().toLowerCase(), p]));
-    for (const [mokaName, bbcName] of Object.entries(MOKA_ALIASES)) {
-      const product = productByName.get(bbcName);
-      if (product) productByName.set(mokaName, product);
-    }
-    const modOptionByName = new Map(modifierOptions.map(mo => [mo.name.trim().toLowerCase(), mo]));
-
-    for (const date of datesToSync) {
-      try {
-        const [summaryResponse, detailedTransactions] = await Promise.all([
-          fetchMokaItemSales(date, date),
-          fetchMokaDetailedTransactions(date, date),
-        ]);
-
-        if (detailedTransactions.length === 0) continue;
-
-        // Build deduction map
-        const deductionMap: Record<string, { totalRecipeQty: number; name: string; type: string; purchaseUnit: string | null; unitsPerPkg: number; averageCost: number }> = {};
-        const addDeduction = (invId: string, recipeQty: number, inv: any) => {
-          if (inv.type === "SUPPLY") return;
-          if (!deductionMap[invId]) deductionMap[invId] = { totalRecipeQty: 0, name: inv.name, type: inv.type, purchaseUnit: inv.purchaseUnit, unitsPerPkg: inv.unitsPerPkg || 1, averageCost: inv.averageCost || 0 };
-          deductionMap[invId].totalRecipeQty += recipeQty;
-        };
-
-        for (const payment of detailedTransactions) {
-          if ((payment as any).is_refunded) continue;
-          for (const checkout of (payment as any).checkouts || []) {
-            const mokaName = checkout.item_name?.trim();
-            if (!mokaName) continue;
-            const netQty = checkout.quantity - (checkout.refunded_quantity || 0);
-            if (netQty <= 0) continue;
-            const product = productByName.get(mokaName.toLowerCase());
-            if (!product) continue;
-            for (const recipe of product.recipes) {
-              addDeduction(recipe.inventoryItemId, recipe.quantityNeeded * netQty, recipe.inventoryItem);
-            }
-            for (const mod of checkout.modifiers || []) {
-              const bbcOption = modOptionByName.get(mod.modifier_option_name?.trim()?.toLowerCase());
-              if (bbcOption?.inventoryItem) {
-                addDeduction(bbcOption.inventoryItem.id, ((bbcOption as any).inventoryQty || 1) * netQty, bbcOption.inventoryItem);
-              }
-            }
-          }
-        }
-
-        // Apply deductions in transaction
-        await prisma.$transaction(async (tx) => {
-          for (const [invId, data] of Object.entries(deductionMap)) {
-            const stockDeductQty = data.purchaseUnit ? data.totalRecipeQty / data.unitsPerPkg : data.totalRecipeQty;
-            const currentStock = await tx.stock.findFirst({ where: { locationId: cafeLocation.id, inventoryItemId: invId } });
-            if (!currentStock) continue;
-            const updatedStock = await tx.stock.update({ where: { id: currentStock.id }, data: { quantity: { decrement: stockDeductQty } } });
-            await tx.stockLedger.create({
-              data: { inventoryItemId: invId, locationId: cafeLocation.id, transactionType: "MOKA_SALE", referenceId: `moka-sync-${date}`, quantityChange: -stockDeductQty, balance: updatedStock.quantity, costAtTime: data.averageCost },
-            });
-          }
-
-          // Journal entry
-          const totalNet = summaryResponse.data.total_net_sales;
-          let totalCogs = 0;
-          for (const data of Object.values(deductionMap)) totalCogs += data.totalRecipeQty * data.averageCost;
-          const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } });
-          const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } });
-          const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } });
-          const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
-          if (cashCoa && revCoa && cogsCoa && invCoa && totalNet > 0) {
-            const lines: { coaId: string; debit: number; credit: number }[] = [
-              { coaId: cashCoa.id, debit: totalNet, credit: 0 },
-              { coaId: revCoa.id, debit: 0, credit: totalNet },
-            ];
-            if (totalCogs > 0) {
-              lines.push({ coaId: cogsCoa.id, debit: totalCogs, credit: 0 });
-              lines.push({ coaId: invCoa.id, debit: 0, credit: totalCogs });
-            }
-            await tx.journalEntry.create({ data: { referenceId: `moka-sync-${date}`, description: `Moka POS Sales ${date} (${detailedTransactions.length} txns)`, lines: { create: lines } } });
-          }
-        });
-
-        syncedDates.push(date);
-      } catch (e: any) {
-        errors.push(`${date}: ${e.message}`);
-      }
-    }
-  } catch (e: any) {
-    errors.push(`Auto-sync init error: ${e.message}`);
+  // Skip if last sync was very recent (avoids double-syncing rapid resubmits)
+  if (lastSync && windowEnd.getTime() - lastSync.date.getTime() < MIN_SYNC_INTERVAL_MS) {
+    return {
+      syncedTransactions: 0,
+      deductedItems: 0,
+      totalCogs: 0,
+      unmappedItems: [],
+      windowStart,
+      windowEnd,
+      refId: `noop-recent-sync`,
+    };
   }
 
-  return { syncedDates, errors };
+  const cafeLocation = await prisma.location.findFirst({ where: { type: "CAFE" } });
+  if (!cafeLocation) throw new Error("CAFE location not found — cannot sync Moka");
+
+  // Fetch — let exceptions propagate so opname is blocked on Moka API failure
+  const sinceUnix = Math.floor(windowStart.getTime() / 1000);
+  const untilUnix = Math.floor(windowEnd.getTime() / 1000);
+  const payments = await fetchMokaTransactionsWindow(sinceUnix, untilUnix);
+
+  if (payments.length === 0) {
+    // Still write a marker so windowStart advances even on quiet periods
+    await prisma.stockLedger.create({
+      data: {
+        inventoryItemId: (await prisma.inventoryItem.findFirst({ select: { id: true } }))?.id || "marker",
+        locationId: cafeLocation.id,
+        transactionType: "MOKA_SALE",
+        referenceId: `${refId}-empty-window`,
+        quantityChange: 0,
+        balance: 0,
+        costAtTime: 0,
+      },
+    }).catch(() => {}); // best-effort marker
+    return { syncedTransactions: 0, deductedItems: 0, totalCogs: 0, unmappedItems: [], windowStart, windowEnd, refId };
+  }
+
+  const [products, modifierOptions] = await Promise.all([
+    prisma.product.findMany({
+      where: { deletedAt: null },
+      include: {
+        recipes: {
+          include: {
+            inventoryItem: {
+              select: { id: true, name: true, type: true, unit: true, purchaseUnit: true, unitsPerPkg: true, averageCost: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.modifierOption.findMany({
+      where: { inventoryItemId: { not: null } },
+      include: {
+        inventoryItem: {
+          select: { id: true, name: true, type: true, unit: true, purchaseUnit: true, unitsPerPkg: true, averageCost: true },
+        },
+      },
+    }),
+  ]);
+
+  type ProductWithRecipes = (typeof products)[number];
+  type ModOptionWithInv = (typeof modifierOptions)[number];
+  const productByName = new Map<string, ProductWithRecipes>();
+  for (const p of products) productByName.set(p.name.trim().toLowerCase(), p);
+  for (const [mokaName, bbcName] of Object.entries(MOKA_ALIASES)) {
+    const product = productByName.get(bbcName);
+    if (product) productByName.set(mokaName, product);
+  }
+  const modByName = new Map<string, ModOptionWithInv>();
+  for (const mo of modifierOptions) modByName.set(mo.name.trim().toLowerCase(), mo);
+
+  const deductionMap: Record<string, { totalRecipeQty: number; name: string; purchaseUnit: string | null; unitsPerPkg: number; averageCost: number }> = {};
+  const unmapped = new Map<string, number>();
+  const addDeduction = (invId: string, recipeQty: number, inv: any) => {
+    if (inv.type === "SUPPLY") return;
+    if (!deductionMap[invId]) {
+      deductionMap[invId] = {
+        totalRecipeQty: 0,
+        name: inv.name,
+        purchaseUnit: inv.purchaseUnit,
+        unitsPerPkg: inv.unitsPerPkg || 1,
+        averageCost: inv.averageCost || 0,
+      };
+    }
+    deductionMap[invId].totalRecipeQty += recipeQty;
+  };
+
+  let totalGross = 0;
+  let totalNet = 0;
+
+  for (const payment of payments) {
+    if (payment.is_refunded) continue;
+    totalGross += Number(payment.subtotal || 0);
+    totalNet += Number(payment.subtotal || 0) - Math.abs(Number(payment.total_discount_amount || 0));
+
+    for (const checkout of payment.checkouts || []) {
+      const mokaName = checkout.item_name?.trim();
+      if (!mokaName) continue;
+      const netQty = (checkout.quantity || 0) - (checkout.refunded_quantity || 0);
+      if (netQty <= 0) continue;
+
+      let product = productByName.get(mokaName.toLowerCase());
+      if (!product) {
+        const base = mokaName.split(" - ")[0].trim().toLowerCase();
+        product = productByName.get(base);
+      }
+      if (!product) {
+        unmapped.set(mokaName, (unmapped.get(mokaName) || 0) + netQty);
+        continue;
+      }
+
+      for (const recipe of product.recipes) {
+        addDeduction(recipe.inventoryItemId, recipe.quantityNeeded * netQty, recipe.inventoryItem);
+      }
+      for (const mod of checkout.modifiers || []) {
+        const opt = modByName.get(mod.modifier_option_name?.trim()?.toLowerCase());
+        if (opt?.inventoryItem) {
+          addDeduction(opt.inventoryItem.id, ((opt as any).inventoryQty || 1) * netQty, opt.inventoryItem);
+        }
+      }
+    }
+  }
+
+  let totalCogs = 0;
+
+  await prisma.$transaction(async (tx) => {
+    for (const [invId, data] of Object.entries(deductionMap)) {
+      const stockDeductQty = data.purchaseUnit ? data.totalRecipeQty / data.unitsPerPkg : data.totalRecipeQty;
+      totalCogs += data.totalRecipeQty * data.averageCost;
+
+      const currentStock = await tx.stock.findFirst({ where: { locationId: cafeLocation.id, inventoryItemId: invId } });
+      if (!currentStock) continue;
+      const updated = await tx.stock.update({
+        where: { id: currentStock.id },
+        data: { quantity: { decrement: stockDeductQty } },
+      });
+      await tx.stockLedger.create({
+        data: {
+          inventoryItemId: invId,
+          locationId: cafeLocation.id,
+          transactionType: "MOKA_SALE",
+          referenceId: refId,
+          quantityChange: -stockDeductQty,
+          balance: updated.quantity,
+          costAtTime: data.averageCost,
+        },
+      });
+    }
+
+    const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } });
+    const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } });
+    const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } });
+    const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
+
+    if (cashCoa && revCoa && cogsCoa && invCoa && totalNet > 0) {
+      const lines = [
+        { coaId: cashCoa.id, debit: totalNet, credit: 0 },
+        { coaId: revCoa.id, debit: 0, credit: totalNet },
+      ];
+      if (totalCogs > 0) {
+        lines.push({ coaId: cogsCoa.id, debit: totalCogs, credit: 0 });
+        lines.push({ coaId: invCoa.id, debit: 0, credit: totalCogs });
+      }
+      await tx.journalEntry.create({
+        data: {
+          referenceId: refId,
+          description: `Moka POS Sales window ${windowStart.toISOString()} → ${windowEnd.toISOString()} (${payments.length} txns)`,
+          lines: { create: lines },
+        },
+      });
+    }
+  }, { timeout: 60000 });
+
+  return {
+    syncedTransactions: payments.length,
+    deductedItems: Object.keys(deductionMap).length,
+    totalCogs,
+    unmappedItems: Array.from(unmapped.entries()).map(([name, qty]) => ({ name, qty })),
+    windowStart,
+    windowEnd,
+    refId,
+  };
 }
 
 export async function POST(request: Request) {
@@ -165,8 +261,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing location or items" }, { status: 400 });
     }
 
-    // Auto-sync Moka sales before processing opname
-    const mokaSync = await autoSyncMokaBeforeOpname();
+    // Auto-sync Moka sales before processing opname.
+    // If sync fails (Moka API down, network, etc.), BLOCK opname submit — recording
+    // an opname against stale stock would create fake-loss entries that pollute P&L.
+    let mokaSync: Awaited<ReturnType<typeof autoSyncMokaBeforeOpname>>;
+    try {
+      mokaSync = await autoSyncMokaBeforeOpname();
+    } catch (e: unknown) {
+      const err = e as Error;
+      console.error("[Opname] Moka sync failed — blocking opname submit:", err.message);
+      return NextResponse.json(
+        {
+          error: "Tidak bisa submit opname: Moka sync gagal. Cek Moka API token / koneksi, lalu coba lagi.",
+          mokaSyncError: err.message,
+          hint: "Opname tidak disimpan karena stock state tidak valid tanpa sync Moka terkini. Hubungi admin kalau Moka API memang down.",
+        },
+        { status: 503 }
+      );
+    }
 
     const { records, inventoryItemIds } = await prisma.$transaction(async (tx) => {
       const records = [];
@@ -295,8 +407,14 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         records,
-        mokaSynced: mokaSync.syncedDates,
-        mokaSyncErrors: mokaSync.errors,
+        mokaSync: {
+          syncedTransactions: mokaSync.syncedTransactions,
+          deductedItems: mokaSync.deductedItems,
+          totalCogs: mokaSync.totalCogs,
+          unmappedItems: mokaSync.unmappedItems,
+          windowStart: mokaSync.windowStart,
+          windowEnd: mokaSync.windowEnd,
+        },
       }, { status: 201 });
     }
     try {
@@ -388,8 +506,14 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       records,
-      mokaSynced: mokaSync.syncedDates,
-      mokaSyncErrors: mokaSync.errors,
+      mokaSync: {
+        syncedTransactions: mokaSync.syncedTransactions,
+        deductedItems: mokaSync.deductedItems,
+        totalCogs: mokaSync.totalCogs,
+        unmappedItems: mokaSync.unmappedItems,
+        windowStart: mokaSync.windowStart,
+        windowEnd: mokaSync.windowEnd,
+      },
     }, { status: 201 });
   } catch (error: unknown) {
     const e = error as Error;
