@@ -5,28 +5,78 @@ import { Camera, MapPin, ArrowLeft, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 import { useAlert } from "@/components/ui/AlertContext";
 
+type Employee = { id: string; name: string; role: string; position: string; wageType: string };
+type ShiftTemplate = {
+  id: string; name: string; positionType: string; dayType: string;
+  startTime: string; endTime: string; isActive: boolean;
+};
+
+const isSunday = () => new Date().getDay() === 0;
+const isFriSatSun = () => { const d = new Date().getDay(); return d === 0 || d === 5 || d === 6; };
+const isWeekday = () => new Date().getDay() !== 0; // Mon-Sat in the system
+const isFulltime = (emp: Employee | undefined) =>
+  emp ? emp.position !== "PARTTIME" : false;
+
 export default function AttendancePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  
-  const [employees, setEmployees] = useState<any[]>([]);
-  const [selectedPin, setSelectedPin] = useState("");
-  const [employee, setEmployee] = useState<any | null>(null);
+
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [shiftTemplates, setShiftTemplates] = useState<ShiftTemplate[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+  const [selectedShiftType, setSelectedShiftType] = useState("");
 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
-  
+
   const [loading, setLoading] = useState(false);
   const { showAlert } = useAlert();
 
+  const selectedEmployee = employees.find(e => e.id === selectedEmployeeId);
+
+  // Filter shift templates by employee position + current day
+  const availableShifts = shiftTemplates.filter(t => {
+    const isPT = selectedEmployee ? !isFulltime(selectedEmployee) : false;
+    const isFT = selectedEmployee ? isFulltime(selectedEmployee) : false;
+    const day = new Date().getDay();
+    const isMonThu = day >= 1 && day <= 4;
+    const isMonSat = day >= 1 && day <= 6;
+
+    if (t.positionType === "FULLTIME" && isPT) return false;
+    if (t.positionType === "PARTTIME" && isFT) return false;
+
+    if (t.dayType === "SUNDAY" && !isSunday()) return false;
+
+    if (t.dayType === "WEEKDAY") {
+      if (!isMonThu) return false; // WEEKDAY = Mon-Thu (both FT and PT)
+    }
+
+    if (t.dayType === "WEEKEND") {
+      if (!isFriSatSun()) return false; // WEEKEND = Fri-Sun (both FT and PT)
+    }
+
+    return true;
+  });
+
+  const isReady = selectedEmployeeId && selectedShiftType;
+
+  // Wire stream to video element whenever it becomes visible
   useEffect(() => {
-    console.log("[Camera] Mounting component, initializing camera...");
-    fetch("/api/employees")
-      .then(res => res.json())
-      .then(data => setEmployees(data))
-      .catch(console.error);
+    if (isReady && stream && videoRef.current && !videoRef.current.srcObject) {
+      videoRef.current.srcObject = stream;
+    }
+  }, [isReady, stream]);
+
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/employees").then(r => r.json()),
+      fetch("/api/shift-templates").then(r => r.json()),
+    ]).then(([emps, templates]) => {
+      setEmployees(emps);
+      setShiftTemplates(templates.filter((t: ShiftTemplate) => t.isActive));
+    }).catch(console.error);
 
     let activeStream: MediaStream | null = null;
     let isUnmounted = false;
@@ -34,22 +84,13 @@ export default function AttendancePage() {
     const initCamera = async () => {
       try {
         const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-        console.log("[Camera] Source stream acquired:", mediaStream.id);
-        
-        if (isUnmounted) {
-           console.log("[Camera] Component was already unmounted while waiting for permissions. Stopping stream.", mediaStream.id);
-           mediaStream.getTracks().forEach(track => track.stop());
-           return;
-        }
-        
+        if (isUnmounted) { mediaStream.getTracks().forEach(t => t.stop()); return; }
         activeStream = mediaStream;
         setStream(mediaStream);
         streamRef.current = mediaStream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = mediaStream;
-        }
+        if (videoRef.current) videoRef.current.srcObject = mediaStream;
       } catch (err) {
-        console.error("[Camera] Camera access denied", err);
+        console.error("[Camera] access denied", err);
         showAlert("Akses kamera ditolak atau kamera tidak ditemukan.", { type: "error" });
       }
     };
@@ -57,77 +98,25 @@ export default function AttendancePage() {
     initCamera();
 
     return () => {
-      console.log("[Camera] Unmounting component... stopping tracks");
       isUnmounted = true;
-      let stopCount = 0;
-      if (activeStream) {
-        activeStream.getTracks().forEach(track => {
-            track.stop();
-            stopCount++;
-        });
-        console.log(`[Camera] Stopped ${stopCount} tracks from activeStream`);
-      }
-      if (streamRef.current && streamRef.current !== activeStream) {
-        streamRef.current.getTracks().forEach(track => {
-           track.stop();
-           console.log("[Camera] Stopped additional tracks from streamRef");
-        });
-      }
-      if (stream) {
-        stream.getTracks().forEach(track => {
-            track.stop();
-            console.log("[Camera] Stopped additional tracks from state stream");
-        });
-      }
-      // Global fallback attempt
-      navigator.mediaDevices.getUserMedia({ video: true }).then(s => {
-         s.getTracks().forEach(t => t.stop());
-      }).catch(() => {});
+      if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+      if (streamRef.current && streamRef.current !== activeStream) streamRef.current.getTracks().forEach(t => t.stop());
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      navigator.mediaDevices.getUserMedia({ video: true }).then(s => s.getTracks().forEach(t => t.stop())).catch(() => {});
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (employee && videoRef.current && stream && !photo) {
-      videoRef.current.srcObject = stream;
-    }
-  }, [employee, stream, photo]);
-
-  const startCamera = async () => {
-    try {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
-      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      setStream(mediaStream);
-      streamRef.current = mediaStream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
-      }
-    } catch (err) {
-      console.error("Camera access denied", err);
-      showAlert("Akses kamera ditolak atau kamera tidak ditemukan.", { type: "error" });
-    }
-  };
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-    }
-  };
 
   const capturePhoto = () => {
     if (videoRef.current && canvasRef.current) {
       const ctx = canvasRef.current.getContext("2d");
-      canvasRef.current.width = videoRef.current.videoWidth;
-      canvasRef.current.height = videoRef.current.videoHeight;
-      ctx?.drawImage(videoRef.current, 0, 0);
-      const dataUrl = canvasRef.current.toDataURL("image/jpeg", 0.7);
-      setPhoto(dataUrl);
+      const MAX_WIDTH = 480;
+      const scale = Math.min(1, MAX_WIDTH / videoRef.current.videoWidth);
+      canvasRef.current.width = videoRef.current.videoWidth * scale;
+      canvasRef.current.height = videoRef.current.videoHeight * scale;
+      ctx?.drawImage(videoRef.current, 0, 0, canvasRef.current.width, canvasRef.current.height);
+      setPhoto(canvasRef.current.toDataURL("image/jpeg", 0.7));
     }
-  };
-
-  const retakePhoto = () => {
-    setPhoto(null);
   };
 
   const getLocation = () => {
@@ -137,83 +126,56 @@ export default function AttendancePage() {
       setLoading(false);
       return;
     }
-
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
         setLocation({ lat, lng });
         setLoading(false);
-
-        // Calculate distance to Cafe purely for UI warning
         const CAFE_LAT = -6.29054877320715;
         const CAFE_LNG = 106.63303639560576;
-        const R = 6371e3; // meters
+        const R = 6371e3;
         const dLat = (CAFE_LAT - lat) * Math.PI / 180;
         const dLon = (CAFE_LNG - lng) * Math.PI / 180;
-        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                  Math.cos(lat * Math.PI / 180) * Math.cos(CAFE_LAT * Math.PI / 180) *
-                  Math.sin(dLon/2) * Math.sin(dLon/2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-        const distance = R * c;
-
-        if (distance > 100) {
-            showAlert(`Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, { type: "warning" });
-        }
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * Math.PI / 180) * Math.cos(CAFE_LAT * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        const distance = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        if (distance > 100) showAlert(`Perhatian: Posisi Anda > 100m dari Cafe (${Math.round(distance)}m). Absensi akan ditandai.`, { type: "warning" });
       },
-      (error) => {
-        showAlert("Gagal mendapatkan lokasi: " + error.message, { type: "error" });
-        setLoading(false);
-      },
+      (err) => { showAlert("Gagal mendapatkan lokasi: " + err.message, { type: "error" }); setLoading(false); },
       { enableHighAccuracy: true }
     );
   };
 
-  const handlePinSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const emp = employees.find(emp => emp.pin === selectedPin);
-    if (emp) {
-      setEmployee(emp);
-      getLocation(); // Auto trigger location when logged in
-    } else {
-      showAlert("PIN tidak ditemukan. Coba lagi.", { type: "error" });
-    }
-  };
-
   const submitAttendance = async (type: "CLOCK_IN" | "CLOCK_OUT") => {
-    if (!employee || !photo || !location) {
-      showAlert("Harap ambil foto dan pastikan lokasi terkunci.", { type: "error" });
+    if (!selectedEmployeeId || !selectedShiftType || !photo || !location) {
+      showAlert("Harap pilih karyawan, shift, ambil foto dan pastikan lokasi terkunci.", { type: "error" });
       return;
     }
-
     setLoading(true);
-
     try {
       const res = await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          employeeId: employee.id,
+          employeeId: selectedEmployeeId,
           type,
+          shiftType: selectedShiftType,
           latitude: location.lat,
           longitude: location.lng,
           photoUrl: photo,
         }),
       });
-
       if (!res.ok) {
-        throw new Error("Gagal merekam absensi");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Gagal merekam absensi");
       }
-
       showAlert(`Berhasil ${type === "CLOCK_IN" ? "Clock In" : "Clock Out"}!`, { type: "success" });
-      
-      // Reset after 3 seconds
       setTimeout(() => {
-        setEmployee(null);
-        setSelectedPin("");
+        setSelectedEmployeeId("");
+        setSelectedShiftType("");
         setPhoto(null);
+        setLocation(null);
       }, 3000);
-
     } catch (err: any) {
       showAlert(err.message || "Gagal merekam absensi", { type: "error" });
     } finally {
@@ -234,39 +196,56 @@ export default function AttendancePage() {
       </header>
 
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
-        {/* Status feedback now handled by useAlert modal */}
+        {/* Step 1: Select employee + shift */}
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+          <h2 className="font-bold text-gray-800 text-sm uppercase tracking-wide">Pilih Karyawan & Shift</h2>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Karyawan</label>
+            <select
+              value={selectedEmployeeId}
+              onChange={e => {
+                setSelectedEmployeeId(e.target.value);
+                // Clear shift selection when employee changes (availability may differ)
+                setSelectedShiftType("");
+                if (e.target.value) getLocation();
+              }}
+              className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary bg-gray-50"
+            >
+              <option value="">-- Pilih nama --</option>
+              {employees.map(emp => (
+                <option key={emp.id} value={emp.id}>{emp.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Tipe Shift</label>
+            <select
+              value={selectedShiftType}
+              onChange={e => setSelectedShiftType(e.target.value)}
+              className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-bbc-primary bg-gray-50"
+            >
+              <option value="">-- Pilih shift --</option>
+              {availableShifts.map(st => (
+                <option key={st.id} value={st.name}>{st.name} ({st.startTime}–{st.endTime})</option>
+              ))}
+            </select>
+            {availableShifts.length === 0 && selectedEmployeeId && (
+              <p className="text-[10px] text-orange-500 mt-1">Tidak ada shift tersedia untuk hari ini.</p>
+            )}
+            {isSunday() && selectedEmployee && !isFulltime(selectedEmployee) && (
+              <p className="text-[10px] text-orange-500 mt-1">Overtime hanya untuk karyawan Fulltime.</p>
+            )}
+          </div>
+        </div>
 
-        {!employee ? (
-          <form onSubmit={handlePinSubmit} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-10">
-            <h2 className="text-center font-bold text-gray-800 mb-6">Masukkan PIN Karyawan</h2>
-            <input
-              type="password"
-              pattern="[0-9]*"
-              inputMode="numeric"
-              value={selectedPin}
-              onChange={(e) => setSelectedPin(e.target.value)}
-              placeholder="****"
-              className="w-full text-center text-3xl tracking-widest border-b-2 border-gray-300 focus:border-bbc-primary outline-none py-2 mb-6"
-              required
-            />
-            <button type="submit" className="w-full bg-black text-white p-3 rounded-xl font-bold hover:bg-gray-800 transition">
-              Lanjutkan
-            </button>
-          </form>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 text-center">
-              <p className="text-gray-500 text-sm">Halo,</p>
-              <h2 className="text-xl font-bold text-bbc-primary">{employee.name}</h2>
-              <span className="inline-block mt-1 px-3 py-1 bg-gray-100 text-xs rounded-full font-medium">{employee.role}</span>
-            </div>
-
+        {isReady && (
+          <>
             {/* Camera Area */}
             <div className="bg-black rounded-2xl overflow-hidden relative aspect-[3/4] flex items-center justify-center">
               {!photo ? (
                 <>
                   <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
-                  <button 
+                  <button
                     onClick={capturePhoto}
                     className="absolute bottom-6 left-1/2 -translate-x-1/2 w-16 h-16 bg-white rounded-full border-4 border-gray-300 flex items-center justify-center shadow-xl active:scale-95 transition-transform"
                   >
@@ -275,9 +254,10 @@ export default function AttendancePage() {
                 </>
               ) : (
                 <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photo} alt="Selfie" className="w-full h-full object-cover" />
-                  <button 
-                    onClick={retakePhoto}
+                  <button
+                    onClick={() => setPhoto(null)}
                     className="absolute bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 bg-white/90 text-black rounded-full font-bold shadow-xl flex items-center gap-2"
                   >
                     <RefreshCw className="w-4 h-4" /> Ulangi
@@ -305,24 +285,17 @@ export default function AttendancePage() {
               )}
             </div>
 
-            {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              <button 
+            {/* Action Button */}
+            <div className="mt-2">
+              <button
                 disabled={loading || !photo || !location}
                 onClick={() => submitAttendance("CLOCK_IN")}
-                className="bg-green-500 text-white p-4 rounded-xl font-bold flex flex-col items-center justify-center disabled:opacity-50 active:scale-95 transition-transform"
+                className="w-full bg-green-500 text-white p-4 rounded-xl font-bold flex flex-col items-center justify-center disabled:opacity-50 active:scale-95 transition-transform"
               >
                 <Upload className="w-6 h-6 mb-1" /> CLOCK IN
               </button>
-              <button 
-                disabled={loading || !photo || !location}
-                onClick={() => submitAttendance("CLOCK_OUT")}
-                className="bg-red-500 text-white p-4 rounded-xl font-bold flex flex-col items-center justify-center disabled:opacity-50 active:scale-95 transition-transform"
-              >
-                <Upload className="w-6 h-6 mb-1 rotate-180" /> CLOCK OUT
-              </button>
             </div>
-          </div>
+          </>
         )}
       </div>
     </div>

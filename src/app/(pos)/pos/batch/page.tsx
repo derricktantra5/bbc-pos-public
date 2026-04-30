@@ -149,8 +149,8 @@ export default function BatchProductionPage() {
       }
   };
 
-  // Only SUPPLY items are valid batch production outputs (semi-finished goods in schema)
-  const semiFinishedItems = items.filter(i => i.type === "SUPPLY");
+  // SEMI_FINISHED items are valid batch production outputs (ingredients for recipes)
+  const semiFinishedItems = items.filter(i => i.type === "SEMI_FINISHED");
 
   const handleAddInput = () => {
     setInputs([...inputs, { inputItemId: "", inputQuantity: 1 }]);
@@ -272,32 +272,61 @@ export default function BatchProductionPage() {
                     </div>
                     
                     <div>
-                        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Multiplier Output Qty</label>
+                        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Jumlah Batch</label>
                         <div className="flex items-stretch gap-0">
                             <input
                                 type="number"
-                                min="0.1"
-                                step="0.1"
+                                min="1"
+                                step="1"
                                 required
-                                placeholder="Jml"
-                                value={outputQuantity}
-                                onChange={(e) => handleOutputQuantityChange(e.target.value)}
+                                placeholder="×"
+                                value={outputQuantity !== "" && currentRecipe ? Math.round(Number(outputQuantity) / currentRecipe.baseOutputQuantity) : outputQuantity}
+                                onChange={(e) => {
+                                    const batches = Number(e.target.value) || 0;
+                                    if (currentRecipe) {
+                                        handleOutputQuantityChange(String(batches * currentRecipe.baseOutputQuantity));
+                                    } else {
+                                        handleOutputQuantityChange(e.target.value);
+                                    }
+                                }}
                                 className="w-full border-2 border-r-0 border-gray-200 rounded-l-xl p-3.5 bg-gray-50 focus:bg-white focus:border-bbc-primary transition-colors font-black text-2xl outline-none text-center"
                             />
                             <div className="w-20 border-2 border-l-0 border-gray-200 rounded-r-xl bg-gray-100 flex items-center justify-center font-bold text-gray-500 uppercase text-xs">
-                                {outputItemId ? semiFinishedItems.find(i => i.id === outputItemId)?.unit : "Unit"}
+                                batch
                             </div>
+                        </div>
+                        {/* Quick batch buttons */}
+                        <div className="flex gap-2 mt-2">
+                            {[1, 3, 5, 10, 15, 20].map(n => (
+                                <button
+                                    key={n}
+                                    type="button"
+                                    onClick={() => {
+                                        if (currentRecipe) {
+                                            handleOutputQuantityChange(String(n * currentRecipe.baseOutputQuantity));
+                                        } else {
+                                            handleOutputQuantityChange(String(n));
+                                        }
+                                    }}
+                                    className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all active:scale-95 ${
+                                        outputQuantity !== "" && currentRecipe && Math.round(Number(outputQuantity) / currentRecipe.baseOutputQuantity) === n
+                                            ? "bg-bbc-primary text-white shadow"
+                                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                                    }`}
+                                >
+                                    ×{n}
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
 
-                {currentRecipe && (
-                    <div className="mt-4 bg-green-50/50 p-4 rounded-xl border border-green-200/50 flex flex-col items-center justify-center text-center gap-2 text-green-700">
-                        <Calculator className="w-8 h-8 opacity-50" />
-                        <div>
-                            <p className="font-bold text-sm">Resep Formula Aktif</p>
-                            <p className="text-xs font-medium opacity-80 mt-0.5">Bahan baku di panel kanan akan otomatis menyesuaikan skala multiplier output.</p>
-                        </div>
+                {currentRecipe && outputQuantity !== "" && (
+                    <div className="mt-4 bg-green-50/50 p-4 rounded-xl border border-green-200/50 text-center text-green-700">
+                        <p className="font-bold text-sm">
+                            {Math.round(Number(outputQuantity) / currentRecipe.baseOutputQuantity)} batch = {outputQuantity}g {semiFinishedItems.find(i => i.id === outputItemId)?.name}
+                        </p>
+                        <p className="text-xs font-medium opacity-80 mt-1">Bahan baku otomatis dihitung dari resep × jumlah batch.</p>
                     </div>
                 )}
             </div>

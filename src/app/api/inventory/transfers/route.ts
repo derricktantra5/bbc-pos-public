@@ -1,5 +1,7 @@
+export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendWhatsappMessage } from "@/lib/fonnte";
 
 export async function GET() {
   try {
@@ -31,66 +33,120 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const transfer = await prisma.$transaction(async (tx) => {
-      // 1. Create the transfer record
-      const newTransfer = await tx.stockTransfer.create({
-        data: {
-          fromLocationId,
-          toLocationId,
-          status: "IN_TRANSIT",
-          items: {
-            create: items.map((item: any) => ({
-              inventoryItemId: item.inventoryItemId,
-              quantity: item.quantity,
-            })),
-          },
-        },
-        include: {
-          items: { include: { inventoryItem: true } }
-        }
-      });
+    // Pre-check: fetch all inventory items + current warehouse stock
+    const inventoryItemIds = items.map((i: any) => i.inventoryItemId);
+    const [invItems, sourceStocks] = await Promise.all([
+      prisma.inventoryItem.findMany({
+        where: { id: { in: inventoryItemIds } },
+        include: { supplier: true },
+      }),
+      prisma.stock.findMany({
+        where: { locationId: fromLocationId, inventoryItemId: { in: inventoryItemIds } },
+      }),
+    ]);
 
-      // 2. For each item, validate source stock and deduct immediately
-      for (const item of newTransfer.items) {
-        const sourceStock = await tx.stock.findUnique({
-          where: {
-            locationId_inventoryItemId: {
-              locationId: fromLocationId,
-              inventoryItemId: item.inventoryItemId,
-            }
-          }
-        });
+    const invMap = Object.fromEntries(invItems.map(i => [i.id, i]));
+    const stockMap = Object.fromEntries(sourceStocks.map(s => [s.inventoryItemId, s]));
 
-        if (!sourceStock || sourceStock.quantity < item.quantity) {
-          throw new Error(
-            `Insufficient stock for "${item.inventoryItem.name}" at source. ` +
-            `Available: ${sourceStock?.quantity ?? 0}, Required: ${item.quantity}`
-          );
-        }
+    // Determine actual transfer qty (capped at available) and shortfalls
+    type Shortfall = { name: string; unit: string; requested: number; available: number; shortage: number; supplierId: string | null; unitPrice: number; invId: string; };
+    const shortfalls: Shortfall[] = [];
+    const transferItems: { inventoryItemId: string; quantity: number }[] = [];
 
-        const updatedSource = await tx.stock.update({
-          where: { id: sourceStock.id },
-          data: { quantity: { decrement: item.quantity } }
-        });
+    for (const item of items) {
+      const invItem = invMap[item.inventoryItemId];
+      const stock = stockMap[item.inventoryItemId];
+      const available = stock?.quantity ?? 0;
+      const requested = Number(item.quantity);
+      const actual = Math.min(requested, available);
 
-        // 3. Write TRANSFER_OUT StockLedger entry
-        await tx.stockLedger.create({
-          data: {
-            inventoryItemId: item.inventoryItemId,
-            locationId: fromLocationId,
-            transactionType: "TRANSFER_OUT",
-            referenceId: newTransfer.id,
-            quantityChange: -item.quantity,
-            balance: updatedSource.quantity,
-            costAtTime: item.inventoryItem.averageCost || 0
-          }
-        });
+      if (actual > 0) {
+        transferItems.push({ inventoryItemId: item.inventoryItemId, quantity: actual });
       }
 
-      return newTransfer;
-    });
+      if (actual < requested) {
+        shortfalls.push({
+          name: invItem?.name ?? item.inventoryItemId,
+          unit: invItem?.unit ?? "",
+          requested,
+          available,
+          shortage: requested - actual,
+          supplierId: invItem?.supplierId ?? null,
+          unitPrice: (invItem?.averageCost ?? 0) * (invItem?.unitsPerPkg ?? 1),
+          invId: item.inventoryItemId,
+        });
+      }
+    }
 
-    return NextResponse.json(transfer, { status: 201 });
+    // Create transfer (only items with actual qty > 0)
+    let transfer = null;
+    if (transferItems.length > 0) {
+      transfer = await prisma.$transaction(async (tx) => {
+        const newTransfer = await tx.stockTransfer.create({
+          data: {
+            fromLocationId,
+            toLocationId,
+            status: "IN_TRANSIT",
+            items: {
+              create: transferItems.map(i => ({
+                inventoryItemId: i.inventoryItemId,
+                quantity: i.quantity,
+              })),
+            },
+          },
+          include: { items: { include: { inventoryItem: true } } }
+        });
+
+        for (const item of newTransfer.items) {
+          const sourceStock = await tx.stock.findUnique({
+            where: { locationId_inventoryItemId: { locationId: fromLocationId, inventoryItemId: item.inventoryItemId } }
+          });
+
+          const updatedSource = await tx.stock.update({
+            where: { id: sourceStock!.id },
+            data: { quantity: { decrement: item.quantity } }
+          });
+
+          await tx.stockLedger.create({
+            data: {
+              inventoryItemId: item.inventoryItemId,
+              locationId: fromLocationId,
+              transactionType: "TRANSFER_OUT",
+              referenceId: newTransfer.id,
+              quantityChange: -item.quantity,
+              balance: updatedSource.quantity,
+              costAtTime: item.inventoryItem.averageCost || 0,
+            }
+          });
+        }
+
+        return newTransfer;
+      });
+    }
+
+    // Notify shortfalls via WA (POs created separately via replenishment page)
+    if (shortfalls.length > 0) {
+      const fromLoc = await prisma.location.findUnique({ where: { id: fromLocationId } });
+      const toLoc = await prisma.location.findUnique({ where: { id: toLocationId } });
+
+      const shortfallLines = shortfalls
+        .map((s, i) => `${i + 1}. *${s.name}* — kurang *${s.shortage} ${s.unit}*`)
+        .join("\n");
+
+      const message =
+        `⚠️ *STOK GUDANG KURANG*\n` +
+        `📍 *${fromLoc?.name ?? fromLocationId} → ${toLoc?.name ?? toLocationId}*\n\n` +
+        `*Kekurangan (${shortfalls.length} item):*\n${shortfallLines}\n\n` +
+        `_Buat PO di halaman Replenishment._`;
+
+      sendWhatsappMessage(message, undefined, "inventory");
+    }
+
+    return NextResponse.json({
+      transfer,
+      shortfalls: shortfalls.map(s => ({ name: s.name, requested: s.requested, available: s.available, shortage: s.shortage })),
+    }, { status: 201 });
+
   } catch (error: unknown) {
     const e = error as Error;
     return NextResponse.json({ error: e.message }, { status: 500 });

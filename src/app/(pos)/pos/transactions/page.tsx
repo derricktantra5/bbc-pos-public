@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AlertTriangle, FileText, CheckCircle, RefreshCcw, X, Clock, Receipt, User, DollarSign } from "lucide-react";
+import { AlertTriangle, FileText, CheckCircle, RefreshCcw, X, Clock, Receipt, User, DollarSign, Printer } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import PosPageHeader from "@/components/pos/PosPageHeader";
 
@@ -42,6 +42,19 @@ export default function POSTransactionsPage() {
     const [loading, setLoading] = useState(true);
     const { showAlert } = useAlert();
     const [voidModalOpen, setVoidModalOpen] = useState(false);
+    const [search, setSearch] = useState("");
+
+    const filteredTransactions = transactions.filter(t => {
+        if (!search.trim()) return true;
+        const q = search.toLowerCase();
+        const itemNames = (t.items || []).map((i: any) => i.product?.name || "").join(" ").toLowerCase();
+        return (
+            t.id?.toLowerCase().includes(q) ||
+            t.paymentMethod?.toLowerCase().includes(q) ||
+            String(t.totalGross).includes(q) ||
+            itemNames.includes(q)
+        );
+    });
 
     const fetchTransactions = async () => {
         setLoading(true);
@@ -116,11 +129,18 @@ export default function POSTransactionsPage() {
             <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
                 {/* Left Pane: Transaction List */}
                 <div className="w-full md:w-96 bg-white border-r border-gray-200 flex flex-col h-full">
-                    <div className="p-4 border-b border-gray-100 bg-gray-50/50">
+                    <div className="p-4 border-b border-gray-100 bg-gray-50/50 space-y-3">
                         <h2 className="font-bold text-gray-700 flex items-center gap-2">
                             <Receipt className="w-5 h-5 text-bbc-primary" />
                             Recent Sales
                         </h2>
+                        <input
+                            type="text"
+                            placeholder="Cari ID, metode, jumlah, item..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                        />
                     </div>
                     <div className="flex-1 overflow-y-auto p-3 space-y-2">
                         {loading ? (
@@ -131,7 +151,7 @@ export default function POSTransactionsPage() {
                                 <p className="font-bold text-gray-500">No Transactions</p>
                             </div>
                         ) : (
-                            transactions.map(t => (
+                            filteredTransactions.map(t => (
                                 <button 
                                     key={t.id} 
                                     onClick={() => setSelectedTx(t)}
@@ -252,6 +272,30 @@ export default function POSTransactionsPage() {
                                         ))}
                                     </div>
 
+                                    {/* Price Breakdown */}
+                                    <div className="mt-6 pt-4 border-t border-gray-100 space-y-2">
+                                        <div className="flex justify-between text-sm text-gray-500">
+                                            <span>Subtotal</span>
+                                            <span>Rp {(selectedTx.items || []).reduce((s: number, i: any) => s + i.priceAtSale * i.quantity, 0).toLocaleString("id-ID")}</span>
+                                        </div>
+                                        {Number(selectedTx.discountAmount) > 0 && (
+                                            <div className="flex justify-between text-sm text-green-600">
+                                                <span>Diskon</span>
+                                                <span>- Rp {Number(selectedTx.discountAmount).toLocaleString("id-ID")}</span>
+                                            </div>
+                                        )}
+                                        {Number(selectedTx.taxAmount) > 0 && (
+                                            <div className="flex justify-between text-sm text-gray-500">
+                                                <span>Pajak (PPN)</span>
+                                                <span>Rp {Number(selectedTx.taxAmount).toLocaleString("id-ID")}</span>
+                                            </div>
+                                        )}
+                                        <div className="flex justify-between font-black text-gray-900 text-base pt-2 border-t border-gray-100">
+                                            <span>Total</span>
+                                            <span>Rp {Number(selectedTx.totalGross).toLocaleString("id-ID")}</span>
+                                        </div>
+                                    </div>
+
                                     {selectedTx.member && (
                                         <div className="mt-8 pt-6 border-t border-gray-100">
                                             <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Customer Info</h3>
@@ -271,16 +315,18 @@ export default function POSTransactionsPage() {
                                 {/* Detail Actions */}
                                 {selectedTx.status !== "VOIDED" && (
                                     <div className="p-6 bg-gray-50 border-t border-gray-200 flex justify-end gap-3">
-                                        <button 
+                                        <button
                                             onClick={() => setVoidModalOpen(true)}
                                             className="px-6 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 font-bold rounded-xl transition-all shadow-sm"
                                         >
                                             Void Transaction
                                         </button>
-                                        {/* Future implement print function */}
-                                        {/* <button className="px-6 py-2.5 bg-bbc-primary text-white hover:bg-bbc-primary/90 font-bold rounded-xl transition-all shadow-sm flex items-center gap-2">
-                                            <Printer className="w-4 h-4" /> Print Receipt
-                                        </button> */}
+                                        <button
+                                            onClick={() => window.print()}
+                                            className="px-6 py-2.5 bg-bbc-primary text-white hover:bg-bbc-primary/90 font-bold rounded-xl transition-all shadow-sm flex items-center gap-2"
+                                        >
+                                            <Printer className="w-4 h-4" /> Cetak Ulang
+                                        </button>
                                     </div>
                                 )}
                             </div>

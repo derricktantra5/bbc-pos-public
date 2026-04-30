@@ -34,14 +34,35 @@ export async function POST(request: Request) {
           },
         });
 
-        if (!inputStock || inputStock.quantity < input.inputQuantity) {
-          throw new Error(`Insufficient stock for ${inputInvItem.name} at this location.`);
+        // Convert recipe units (gram) to stock units (BOTTLE/BAG/etc)
+        const unitsPerPkg = inputInvItem.unitsPerPkg || 1;
+        const purchaseUnit = (inputInvItem as any).purchaseUnit;
+        const stockDeductQty = purchaseUnit
+          ? input.inputQuantity / unitsPerPkg
+          : input.inputQuantity;
+
+        // Allow negative stock for batch production (foam ingredients may not be restocked yet)
+        if (!inputStock) {
+          throw new Error(`No stock record for ${inputInvItem.name} at this location.`);
         }
 
-        // Deduct stock
-        await tx.stock.update({
+        // Deduct stock in purchase units
+        const updatedInputStock = await tx.stock.update({
           where: { id: inputStock.id },
-          data: { quantity: inputStock.quantity - input.inputQuantity },
+          data: { quantity: inputStock.quantity - stockDeductQty },
+        });
+
+        // StockLedger for input deduction (in purchase units, matching stock)
+        await tx.stockLedger.create({
+          data: {
+            inventoryItemId: input.inputItemId,
+            locationId,
+            transactionType: "BATCH_INPUT",
+            referenceId: outputItemId,
+            quantityChange: -stockDeductQty,
+            balance: updatedInputStock.quantity,
+            costAtTime: inputInvItem.averageCost || 0,
+          },
         });
 
         // Add to total cost (quantity * average cost of raw material)
@@ -89,11 +110,13 @@ export async function POST(request: Request) {
         },
       });
 
+      let outputBalance = outputQuantity;
       if (outputStock) {
-        await tx.stock.update({
+        const updatedOutput = await tx.stock.update({
           where: { id: outputStock.id },
           data: { quantity: outputStock.quantity + outputQuantity },
         });
+        outputBalance = updatedOutput.quantity;
       } else {
         await tx.stock.create({
           data: {
@@ -104,6 +127,19 @@ export async function POST(request: Request) {
           },
         });
       }
+
+      // StockLedger for output addition
+      await tx.stockLedger.create({
+        data: {
+          inventoryItemId: outputItemId,
+          locationId,
+          transactionType: "BATCH_OUTPUT",
+          referenceId: outputItemId,
+          quantityChange: outputQuantity,
+          balance: outputBalance,
+          costAtTime: newAverageCost,
+        },
+      });
 
       const deducredItemIds = inputs.map((i: any) => i.inputItemId);
       return { success: true, message: "Batch production successful", newAverageCost, deducredItemIds };

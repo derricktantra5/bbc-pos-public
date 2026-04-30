@@ -8,7 +8,7 @@ export async function PUT(
     try {
         const { id } = params;
         const body = await request.json();
-        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers, modifierIds, variants } = body;
+        const { name, categoryId, basePrice, gojekPrice, grabPrice, imageUrl, hasModifiers, modifierIds, variants, baristaEnabled, baristaPrice } = body;
 
         if (!name || basePrice === undefined) {
             return NextResponse.json(
@@ -64,6 +64,8 @@ export async function PUT(
                 imageUrl: imageUrl || null,
                 hasModifiers: Boolean(hasModifiers),
                 modifierIds: modifierIds ? JSON.stringify(modifierIds) : null,
+                baristaEnabled: baristaEnabled !== undefined ? Boolean(baristaEnabled) : undefined,
+                baristaPrice: baristaPrice !== undefined ? Number(baristaPrice) : undefined,
             },
             include: {
                 variants: true
@@ -87,8 +89,9 @@ export async function DELETE(
     try {
         const { id } = params;
 
-        await prisma.product.delete({
+        await prisma.product.update({
             where: { id },
+            data: { deletedAt: new Date() },
         });
 
         return NextResponse.json({ message: "Product deleted successfully" });

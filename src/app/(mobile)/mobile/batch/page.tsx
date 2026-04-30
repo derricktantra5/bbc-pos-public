@@ -1,257 +1,402 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, Save, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Save, Calculator, PackageCheck, Check } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAlert } from "@/components/ui/AlertContext";
 
+type BatchRecipe = {
+  outputItemId: string;
+  outputItemName: string;
+  outputUnit: string;
+  baseOutputQuantity: number;
+  items: { inputItemId: string; inputItemName: string; inputUnit: string; quantityNeeded: number }[];
+};
+
+type FoamEntry = {
+  recipe: BatchRecipe;
+  batches: number; // 0 = not selected
+};
+
+type HistoryEntry = {
+  date: string;
+  inventoryItemName: string;
+  transactionType: string;
+  quantityChange: number;
+  balance: number;
+};
+
 export default function BatchProductionPage() {
-  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<"produce" | "history">(searchParams.get("tab") === "riwayat" ? "history" : "produce");
   const [locations, setLocations] = useState<any[]>([]);
-  const [items, setItems] = useState<any[]>([]); // ALL items
-
   const [locationId, setLocationId] = useState("");
-  const [outputItemId, setOutputItemId] = useState("");
-  const [outputQuantity, setOutputQuantity] = useState<number | "">("");
-
-  const [inputs, setInputs] = useState<any[]>([{ inputItemId: "", inputQuantity: 1 }]);
-
+  const [foams, setFoams] = useState<FoamEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [loadingData, setLoadingData] = useState(true);
+  const [results, setResults] = useState<{ name: string; success: boolean; error?: string }[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const { showAlert } = useAlert();
 
+  // Auto-select cafe location
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const [locRes, itmRes] = await Promise.all([
-          fetch("/api/locations"),
-          fetch("/api/inventory"), // Assuming this returns all items RAW and SEMI
-        ]);
-        if (locRes.ok) setLocations(await locRes.json());
-        if (itmRes.ok) setItems(await itmRes.json());
-      } catch (err) {
-        console.error("Failed to fetch dependencies", err);
-      }
-    }
-    fetchData();
+    fetch("/api/locations")
+      .then(r => r.json())
+      .then(locs => {
+        setLocations(locs);
+        const cafe = locs.find((l: any) => l.type === "CAFE");
+        if (cafe) setLocationId(cafe.id);
+      })
+      .catch(console.error);
   }, []);
 
-  const rawItems = items.filter(i => i.type === "INGREDIENT");
-  const semiFinishedItems = items.filter(i => i.type === "SUPPLY");
+  // Load all semi-finished items and their batch recipes
+  useEffect(() => {
+    fetch("/api/inventory")
+      .then(r => r.json())
+      .then(async (items) => {
+        const semiFinished = items.filter((i: any) => i.type === "SEMI_FINISHED" && !i.deletedAt);
+        const entries: FoamEntry[] = [];
 
-  const handleAddInput = () => {
-    setInputs([...inputs, { inputItemId: "", inputQuantity: 1 }]);
+        for (const item of semiFinished) {
+          try {
+            const res = await fetch(`/api/inventory/batch-recipes/${item.id}`);
+            if (!res.ok) continue;
+            const recipe = await res.json();
+            if (!recipe?.items?.length) continue;
+
+            entries.push({
+              recipe: {
+                outputItemId: item.id,
+                outputItemName: item.name,
+                outputUnit: item.unit,
+                baseOutputQuantity: recipe.baseOutputQuantity,
+                items: recipe.items.map((ri: any) => ({
+                  inputItemId: ri.inputItemId,
+                  inputItemName: ri.inputItem?.name || ri.inputItemId,
+                  inputUnit: ri.inputItem?.unit || "gram",
+                  quantityNeeded: ri.quantityNeeded,
+                })),
+              },
+              batches: 0,
+            });
+          } catch { /* skip items without recipes */ }
+        }
+
+        setFoams(entries);
+        setLoadingData(false);
+      })
+      .catch(() => setLoadingData(false));
+  }, []);
+
+  const setBatches = (index: number, count: number) => {
+    setFoams(prev => prev.map((f, i) => i === index ? { ...f, batches: count } : f));
   };
 
-  const handleRemoveInput = (index: number) => {
-    setInputs(inputs.filter((_, i) => i !== index));
-  };
+  const selectedCount = foams.filter(f => f.batches > 0).length;
 
-  const updateInput = (index: number, field: string, val: string | number) => {
-    const newInputs = [...inputs];
-    newInputs[index][field] = val;
-    setInputs(newInputs);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setIsLoading(true);
-
-    try {
-      if (!locationId || !outputItemId || !outputQuantity) {
-        throw new Error("Please fill out Location, Target Output, and Quantity.");
-      }
-      if (inputs.some(i => !i.inputItemId || Number(i.inputQuantity) <= 0)) {
-        throw new Error("Ensure all materials are selected and quantities > 0.");
-      }
-
-      const res = await fetch("/api/inventory/batch-production", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          locationId,
-          outputItemId,
-          outputQuantity: Number(outputQuantity),
-          inputs: inputs.map(i => ({
-            inputItemId: i.inputItemId,
-            inputQuantity: Number(i.inputQuantity),
-          })),
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to submit batch production");
-      }
-
-      showAlert("Batch production recorded successfully!", { type: "success" });
-      router.push("/pos");
-    } catch (err: unknown) {
-      const e = err as Error;
-      setError(e.message);
-    } finally {
-      setIsLoading(false);
+  const handleSubmitAll = async () => {
+    const selected = foams.filter(f => f.batches > 0);
+    if (selected.length === 0) {
+      showAlert("Pilih minimal 1 foam untuk diproduksi.", { type: "warning" });
+      return;
     }
+    if (!locationId) {
+      showAlert("Pilih lokasi terlebih dahulu.", { type: "error" });
+      return;
+    }
+
+    setIsLoading(true);
+    setResults([]);
+    const newResults: { name: string; success: boolean; error?: string }[] = [];
+
+    for (const foam of selected) {
+      const multiplier = foam.batches;
+      const outputQty = foam.recipe.baseOutputQuantity * multiplier;
+      const inputs = foam.recipe.items.map(i => ({
+        inputItemId: i.inputItemId,
+        inputQuantity: Number((i.quantityNeeded * multiplier).toFixed(2)),
+      }));
+
+      try {
+        const res = await fetch("/api/inventory/batch-production", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            locationId,
+            outputItemId: foam.recipe.outputItemId,
+            outputQuantity: outputQty,
+            inputs,
+          }),
+        });
+
+        if (!res.ok) {
+          const d = await res.json();
+          newResults.push({ name: foam.recipe.outputItemName, success: false, error: d.error });
+        } else {
+          newResults.push({ name: foam.recipe.outputItemName, success: true });
+        }
+      } catch (err: any) {
+        newResults.push({ name: foam.recipe.outputItemName, success: false, error: err.message });
+      }
+    }
+
+    setResults(newResults);
+    const successCount = newResults.filter(r => r.success).length;
+    const failCount = newResults.filter(r => !r.success).length;
+
+    if (failCount === 0) {
+      showAlert(`${successCount} foam berhasil diproduksi!`, { type: "success" });
+      // Reset all to 0
+      setFoams(prev => prev.map(f => ({ ...f, batches: 0 })));
+    } else {
+      showAlert(`${successCount} berhasil, ${failCount} gagal. Cek detail di bawah.`, { type: "error" });
+    }
+
+    setIsLoading(false);
   };
+
+  const fetchHistory = () => {
+    setLoadingHistory(true);
+    fetch("/api/inventory/batch-history")
+      .then(r => r.json())
+      .then(data => {
+        setHistory(data);
+        setLoadingHistory(false);
+      })
+      .catch(() => setLoadingHistory(false));
+  };
+
+  const QUICK_BUTTONS = [1, 3, 5, 10, 15, 20, 25, 30, 40, 50, 75];
 
   return (
-    <div className="flex flex-col h-full bg-white max-w-md mx-auto relative shadow-lg">
+    <div className="flex flex-col h-full bg-gray-50 max-w-md mx-auto relative shadow-lg">
       <header className="bg-bbc-primary text-white p-4 flex items-center shadow-md shrink-0">
-        <Link href="/mobile" className="mr-4 p-1 hover:bg-white/20 rounded">
+        <Link href="/mobile/tools" className="mr-4 p-1 hover:bg-white/20 rounded">
           <ArrowLeft className="w-6 h-6" />
         </Link>
         <div className="flex-1">
           <h1 className="font-bold text-lg leading-none">Batch Production</h1>
-          <p className="text-xs opacity-80">Device 1 Mobile Features</p>
+          <p className="text-xs opacity-80">Pilih foam & jumlah batch, simpan sekaligus</p>
         </div>
+        {selectedCount > 0 && (
+          <span className="bg-white text-bbc-primary text-xs font-black px-2.5 py-1 rounded-full">
+            {selectedCount} dipilih
+          </span>
+        )}
       </header>
 
-      <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 space-y-6">
-        {error && (
-          <div className="bg-red-100 text-red-700 p-3 rounded-lg text-sm mb-4">
-            {error}
+      {/* Tabs */}
+      <div className="flex border-b border-gray-200 bg-white shrink-0">
+        <button
+          onClick={() => setTab("produce")}
+          className={`flex-1 py-3 text-sm font-bold text-center transition-colors ${
+            tab === "produce" ? "text-bbc-primary border-b-2 border-bbc-primary" : "text-gray-400"
+          }`}
+        >Produksi</button>
+        <button
+          onClick={() => {
+            setTab("history");
+            if (history.length === 0) fetchHistory();
+          }}
+          className={`flex-1 py-3 text-sm font-bold text-center transition-colors ${
+            tab === "history" ? "text-bbc-primary border-b-2 border-bbc-primary" : "text-gray-400"
+          }`}
+        >Riwayat</button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-28">
+        {/* === HISTORY TAB === */}
+        {tab === "history" && (
+          <div className="space-y-4">
+            {loadingHistory ? (
+              <div className="text-center text-gray-400 py-12">Memuat riwayat...</div>
+            ) : !history || (!(history as any).batchHistory?.length && !(history as any).opnameHistory?.length) ? (
+              <div className="text-center text-gray-400 py-12">Belum ada riwayat.</div>
+            ) : (
+              <>
+                {/* Batch Production History */}
+                {(history as any).batchHistory?.length > 0 && (
+                  <div>
+                    <h3 className="font-bold text-sm text-gray-600 mb-2 uppercase tracking-wide">Batch Production</h3>
+                    {(history as any).batchHistory.map((day: any) => (
+                      <div key={day.date} className="bg-white rounded-xl border border-gray-200 p-3 mb-2">
+                        <p className="text-xs font-bold text-gray-500 mb-2">{day.date}</p>
+                        <div className="space-y-1">
+                          {day.outputs.map((o: any, i: number) => (
+                            <div key={i} className="flex justify-between text-sm">
+                              <span className="font-medium text-green-700">+ {o.name}</span>
+                              <span className="font-bold text-green-600">{o.quantity}g</span>
+                            </div>
+                          ))}
+                          {day.inputs.map((inp: any, i: number) => (
+                            <div key={i} className="flex justify-between text-xs text-gray-400">
+                              <span>- {inp.name}</span>
+                              <span>{inp.quantity.toFixed(1)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Opname History */}
+                {(history as any).opnameHistory?.length > 0 && (
+                  <div>
+                    <h3 className="font-bold text-sm text-gray-600 mb-2 uppercase tracking-wide">Stock Opname</h3>
+                    {(history as any).opnameHistory.map((day: any) => (
+                      <div key={day.date} className="bg-white rounded-xl border border-gray-200 p-3 mb-2">
+                        <p className="text-xs font-bold text-gray-500 mb-2">{day.date} · {day.items.length} selisih</p>
+                        <div className="space-y-1">
+                          {day.items.slice(0, 10).map((item: any, i: number) => (
+                            <div key={i} className="flex justify-between text-xs">
+                              <span className="text-gray-600">{item.name}</span>
+                              <span className={`font-bold ${item.change > 0 ? "text-green-600" : "text-red-500"}`}>
+                                {item.change > 0 ? "+" : ""}{item.change.toFixed(2)}
+                              </span>
+                            </div>
+                          ))}
+                          {day.items.length > 10 && (
+                            <p className="text-[10px] text-gray-400 text-center">+{day.items.length - 10} lainnya</p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Lokasi Produksi</label>
-            <select
-              required
-              value={locationId}
-              onChange={(e) => setLocationId(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg p-3 bg-gray-50 focus:bg-white transition-colors"
-            >
-              <option value="">-- Pilih Lokasi --</option>
-              {locations.map((loc) => (
-                <option key={loc.id} value={loc.id}>{loc.name}</option>
-              ))}
-            </select>
-          </div>
+        {/* === PRODUCE TAB === */}
+        {tab === "produce" && <>
+        {/* Location (auto-selected, hidden if only 1) */}
+        {locations.length > 1 && (
+          <select value={locationId} onChange={e => setLocationId(e.target.value)}
+            className="w-full border-2 border-gray-200 rounded-xl p-3 bg-white font-bold outline-none text-sm">
+            <option value="">-- Lokasi --</option>
+            {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        )}
 
-          <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
-            <h2 className="font-semibold text-green-800 mb-3 flex items-center">
-              <span className="bg-green-200 text-green-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">1</span>
-              Target Output (Semi-Finished)
-            </h2>
-            <div className="space-y-3">
-              <select
-                required
-                value={outputItemId}
-                onChange={(e) => setOutputItemId(e.target.value)}
-                className="w-full border border-green-300 rounded-lg p-3 bg-white"
+        {loadingData ? (
+          <div className="text-center text-gray-400 py-12">Memuat resep foam...</div>
+        ) : foams.length === 0 ? (
+          <div className="text-center text-gray-400 py-12">Tidak ada semi-finished item dengan resep.</div>
+        ) : (
+          foams.map((foam, idx) => {
+            const isSelected = foam.batches > 0;
+            const totalOutput = foam.recipe.baseOutputQuantity * foam.batches;
+
+            return (
+              <div key={foam.recipe.outputItemId}
+                className={`rounded-2xl border-2 overflow-hidden transition-all ${
+                  isSelected ? "border-green-400 bg-green-50 shadow-md" : "border-gray-200 bg-white"
+                }`}
               >
-                <option value="">-- Pilih Hasil Produksi --</option>
-                {semiFinishedItems.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </select>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="0.1"
-                  step="0.1"
-                  required
-                  placeholder="Jumlah (Qty)"
-                  value={outputQuantity}
-                  onChange={(e) => {
-                  let val = e.target.value;
-                  if (val.includes('-')) val = val.replace('-', '');
-                  setOutputQuantity(val ? Number(val) : "");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === '-' || e.key === 'e') e.preventDefault();
-                }}
-                  className="w-full border border-green-300 rounded-lg p-3 bg-white"
-                />
-                <span className="text-sm font-medium text-green-700 whitespace-nowrap bg-green-100 px-3 py-3 rounded-lg">
-                  {outputItemId ? semiFinishedItems.find(i => i.id === outputItemId)?.unit : "Unit"}
-                </span>
-              </div>
-            </div>
-          </div>
+                {/* Header */}
+                <div className="p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-xl ${isSelected ? "bg-green-500 text-white" : "bg-gray-100 text-gray-400"}`}>
+                      {isSelected ? <Check className="w-5 h-5" /> : <PackageCheck className="w-5 h-5" />}
+                    </div>
+                    <div>
+                      <p className="font-bold text-gray-900">{foam.recipe.outputItemName}</p>
+                      <p className="text-[10px] text-gray-400">
+                        1 batch = {foam.recipe.baseOutputQuantity}g · Bahan: {foam.recipe.items.map(i => i.inputItemName).join(", ")}
+                      </p>
+                    </div>
+                  </div>
+                  {isSelected && (
+                    <span className="text-xs font-black text-green-700 bg-green-200 px-2 py-1 rounded-full">
+                      {totalOutput}g
+                    </span>
+                  )}
+                </div>
 
-          <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="font-semibold text-orange-800 flex items-center">
-                <span className="bg-orange-200 text-orange-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">2</span>
-                Bahan Baku yang Dipakai
-              </h2>
-            </div>
-
-            <div className="space-y-3">
-              {inputs.map((input, idx) => (
-                <div key={idx} className="flex flex-col gap-2 p-3 bg-white border border-orange-100 rounded-lg shadow-sm">
-                  <div className="flex justify-between">
-                    <select
-                      required
-                      value={input.inputItemId}
-                      onChange={(e) => updateInput(idx, "inputItemId", e.target.value)}
-                      className="flex-1 border border-gray-300 rounded-lg p-2 text-sm"
-                    >
-                      <option value="">-- Pilih Bahan --</option>
-                      {items.map((item) => (
-                        <option key={item.id} value={item.id}>{item.name} ({item.unit})</option>
-                      ))}
-                    </select>
+                {/* Quick batch buttons */}
+                <div className="px-4 pb-4">
+                  <div className="grid grid-cols-6 gap-1.5">
                     <button
                       type="button"
-                      onClick={() => handleRemoveInput(idx)}
-                      disabled={inputs.length === 1}
-                      className="ml-2 p-2 text-red-500 bg-red-50 rounded-lg disabled:opacity-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      onClick={() => setBatches(idx, 0)}
+                      className={`py-2 rounded-lg text-xs font-bold transition-all active:scale-95 ${
+                        foam.batches === 0
+                          ? "bg-gray-300 text-white" : "bg-gray-100 text-gray-400"
+                      }`}
+                    >—</button>
+                    {QUICK_BUTTONS.map(n => (
+                      <button key={n} type="button"
+                        onClick={() => setBatches(idx, n)}
+                        className={`py-2 rounded-lg text-xs font-bold transition-all active:scale-95 ${
+                          foam.batches === n
+                            ? "bg-green-600 text-white shadow" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                      >×{n}</button>
+                    ))}
                   </div>
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    required
-                    placeholder="Jumlah Dipakai"
-                    value={input.inputQuantity}
-                    onChange={(e) => {
-                      let val = e.target.value;
-                      if (val.includes('-')) val = val.replace('-', '');
-                      updateInput(idx, "inputQuantity", val);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === '-' || e.key === 'e') e.preventDefault();
-                    }}
-                    className="w-full border border-gray-300 rounded-lg p-2 text-sm"
-                  />
+
+                  {/* Custom input */}
+                  {isSelected && !QUICK_BUTTONS.includes(foam.batches) && (
+                    <p className="text-xs text-green-600 font-bold mt-2 text-center">Custom: ×{foam.batches}</p>
+                  )}
+
+                  {/* Ingredient breakdown when selected */}
+                  {isSelected && (
+                    <div className="mt-3 bg-white/80 rounded-xl p-3 space-y-1">
+                      {foam.recipe.items.map((input, iIdx) => (
+                        <div key={iIdx} className="flex justify-between text-xs">
+                          <span className="text-gray-500">{input.inputItemName}</span>
+                          <span className="font-bold text-gray-700">
+                            {(input.quantityNeeded * foam.batches).toFixed(1)} {input.inputUnit}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ))}
+              </div>
+            );
+          })
+        )}
 
-              <button
-                type="button"
-                onClick={handleAddInput}
-                className="w-full py-2 border-2 border-dashed border-orange-300 text-orange-700 font-medium rounded-lg flex items-center justify-center hover:bg-orange-100 transition-colors"
-              >
-                <Plus className="w-4 h-4 mr-2" /> Tambah Bahan Baku
-              </button>
-            </div>
+        {/* Results */}
+        {results.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="font-bold text-sm text-gray-600">Hasil Produksi:</h3>
+            {results.map((r, i) => (
+              <div key={i} className={`p-3 rounded-xl text-sm font-bold ${
+                r.success ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+              }`}>
+                {r.success ? "✅" : "❌"} {r.name} {r.error ? `— ${r.error}` : ""}
+              </div>
+            ))}
           </div>
-        </div>
-      </form>
+        )}
+        </>}
+      </div>
 
-      <div className="p-4 bg-white border-t shrink-0">
+      {/* Submit button — only on produce tab */}
+      {tab === "produce" && (
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md p-4 bg-white border-t shadow-lg">
         <button
-          onClick={handleSubmit}
-          disabled={isLoading}
-          className="w-full bg-black text-white p-4 rounded-xl font-bold flex items-center justify-center shadow-lg hover:bg-gray-800 disabled:bg-gray-400 active:scale-95 transition-transform"
+          onClick={handleSubmitAll}
+          disabled={isLoading || selectedCount === 0}
+          className="w-full bg-black text-white p-4 rounded-xl font-bold flex items-center justify-center shadow-lg hover:bg-gray-800 disabled:opacity-40 active:scale-95 transition-transform"
         >
-          {isLoading ? (
-            "Memproses..."
-          ) : (
+          {isLoading ? "Memproses..." : (
             <>
-              <Save className="w-5 h-5 mr-2" /> Simpan Batch Production
+              <Save className="w-5 h-5 mr-2" />
+              Produksi {selectedCount} Foam
             </>
           )}
         </button>
       </div>
+      )}
     </div>
   );
 }

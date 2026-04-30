@@ -26,12 +26,14 @@ export async function checkAndAlertLowStock(inventoryItemIds: string[]) {
       const totalStock = item.stocks.reduce((acc, curr) => acc + curr.quantity, 0);
 
       // Warning Condition
-      if (totalStock <= item.minStock) {
+      if (totalStock < item.minStock) {
+        const displayUnit = (item as any).purchaseUnit || item.unit;
+        const displayStock = Math.round(totalStock * 100) / 100;
         alertMessages.push(
           `🔴 *Peringatan Stok Kurang!*\n` +
           `Barang: *${item.name}*\n` +
-          `Sisa Stok Keseluruhan: *${totalStock}* ${item.unit}\n` +
-          `Batas Minimum: *${item.minStock}* ${item.unit}\n` +
+          `Sisa Stok: *${displayStock}* ${displayUnit}\n` +
+          `Batas Minimum: *${item.minStock}* ${displayUnit}\n` +
           `Mohon segera ajukan Purchase Order atau Stock Transfer.`
         );
       }

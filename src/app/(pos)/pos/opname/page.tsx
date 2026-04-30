@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Save, ShieldAlert, CheckCircle, MapPinned, CheckSquare, Square } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Save, ShieldAlert, CheckCircle, MapPinned, CheckSquare, Square, BookmarkCheck, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import PosPageHeader from "@/components/pos/PosPageHeader";
 import { useAlert } from "@/components/ui/AlertContext";
@@ -17,6 +17,8 @@ export default function StockOpnamePage() {
   const [gpsLoading, setGpsLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<Date | null>(null);
 
   const [opnameData, setOpnameData] = useState<Record<string, number | "">>({});
 
@@ -105,20 +107,32 @@ export default function StockOpnamePage() {
 
     async function fetchStocksForLocation() {
       try {
-        const res = await fetch("/api/inventory", { signal: controller.signal });
-        if (!res.ok) return;
-        const allItems = await res.json();
+        const [invRes, draftRes] = await Promise.all([
+          fetch("/api/inventory", { signal: controller.signal }),
+          fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { signal: controller.signal }).catch(() => null),
+        ]);
+        if (!invRes.ok) return;
+        const allItems = await invRes.json();
+        const draft = draftRes?.ok ? await draftRes.json().catch(() => null) : null;
 
-        // Deduplicate by id (safety net)
         const unique = Array.from(new Map(allItems.map((i: any) => [i.id, i])).values()) as any[];
         setItems(unique);
 
         const initialData: Record<string, number | ""> = {};
-        unique.forEach((i: any) => {
-          initialData[i.id] = "";
-        });
-        setOpnameData(initialData);
+        unique.forEach((i: any) => { initialData[i.id] = ""; });
 
+        if (draft?.data && typeof draft.data === "object") {
+          const restored = { ...initialData };
+          Object.keys(draft.data as Record<string, unknown>).forEach(id => {
+            if (id in restored) restored[id] = (draft.data as Record<string, number | "">)[id];
+          });
+          setOpnameData(restored);
+          setDraftSavedAt(new Date(draft.savedAt));
+          showAlert("Draft opname sebelumnya dimuat.", { type: "info" });
+        } else {
+          setOpnameData(initialData);
+          setDraftSavedAt(null);
+        }
       } catch (err: any) {
         if (err.name !== "AbortError") console.error(err);
       }
@@ -129,10 +143,40 @@ export default function StockOpnamePage() {
   }, [locationId]);
 
   const handleInputChange = (itemId: string, val: string) => {
-    setOpnameData(prev => ({
-      ...prev,
-      [itemId]: val === "" ? "" : Number(val)
-    }));
+    setOpnameData(prev => ({ ...prev, [itemId]: val === "" ? "" : Number(val) }));
+  };
+
+  const addFraction = (itemId: string, fraction: number) => {
+    setOpnameData(prev => {
+      const cur = prev[itemId];
+      const base = cur === "" ? 0 : Math.floor(Number(cur));
+      return { ...prev, [itemId]: base + fraction };
+    });
+  };
+
+  const saveDraft = useCallback(async () => {
+    if (!locationId) return;
+    setIsSavingDraft(true);
+    try {
+      await fetch("/api/inventory/opname/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locationId, data: opnameData }),
+      });
+      setDraftSavedAt(new Date());
+      showAlert("Draft opname disimpan.", { type: "success" });
+    } catch { /* ignore */ } finally {
+      setIsSavingDraft(false);
+    }
+  }, [locationId, opnameData]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clearDraft = async () => {
+    if (!locationId) return;
+    await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
+    const init: Record<string, number | ""> = {};
+    items.forEach((i: any) => { init[i.id] = ""; });
+    setOpnameData(init);
+    setDraftSavedAt(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -168,13 +212,11 @@ export default function StockOpnamePage() {
       }
 
       setSuccess(true);
-      
-      // Determine transfer handover parameters
-      // Automatically suggest transferring from the first location that is NOT the current one (usually Warehouse)
+      await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
+
       const otherLoc = locations.find(l => l.id !== locationId)?.id || "";
-      
       showAlert("Opname berhasil! Mengarahkan ke form transfer...", { type: "success" });
-      
+
       setTimeout(() => {
         setSuccess(false);
         router.push(`/pos/transfer?from=${otherLoc}&to=${locationId}&refillBuffer=true`);
@@ -240,15 +282,22 @@ export default function StockOpnamePage() {
                     <div className="flex justify-between items-start text-sm">
                     <div>
                         <span className="font-bold text-gray-900 text-base block mb-0.5">{item.name}</span>
-                        <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-500 rounded font-bold uppercase tracking-wider">{item.unit}</span>
+                        <span className="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-500 rounded font-bold uppercase tracking-wider">{(item as any).purchaseUnit ?? item.unit}</span>
                     </div>
                     </div>
                     
                     <div className="flex items-center gap-3 mt-1">
                         <div className="flex flex-col flex-1 gap-2">
-                            <div className="text-xs text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex justify-between items-center">
-                                <span>Sistem:</span>
-                                <span className="font-black text-gray-900">{sysQty}</span>
+                            <div className="text-xs text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex justify-between items-center gap-2">
+                                <span className="shrink-0">Sistem:</span>
+                                <span className="font-black text-gray-900 flex items-center gap-1">
+                                    {sysQty % 1 !== 0 ? (
+                                        <>
+                                            <span className="text-amber-600">~{sysQty}</span>
+                                            <span className="text-[9px] font-bold bg-amber-100 text-amber-600 border border-amber-200 px-1.5 py-0.5 rounded-full uppercase tracking-wider">est.</span>
+                                        </>
+                                    ) : sysQty}
+                                </span>
                             </div>
                             <button
                             type="button"
@@ -263,17 +312,28 @@ export default function StockOpnamePage() {
                             Sesuai Fisik
                             </button>
                         </div>
-                        <div className="flex-1 relative self-stretch flex items-end">
-                            <span className="absolute left-3 bottom-0 top-0 flex items-center text-gray-400 font-bold">=</span>
-                            <input 
-                            type="number" 
-                            min="0" 
-                            step="0.01"
-                            placeholder="Aktual Fisik"
-                            value={opnameData[item.id] === undefined ? "" : opnameData[item.id]}
-                            onChange={(e) => handleInputChange(item.id, e.target.value)}
-                            className="w-full h-full border-2 border-gray-200 focus:border-bbc-primary p-3 rounded-xl font-bold text-lg text-gray-800 text-center pl-8 transition-colors outline-none"
-                            />
+                        <div className="flex-1 flex flex-col gap-2">
+                            <div className="relative flex items-center">
+                              <span className="absolute left-3 text-gray-400 font-bold">=</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="Aktual Fisik"
+                                value={opnameData[item.id] === undefined ? "" : opnameData[item.id]}
+                                onChange={(e) => handleInputChange(item.id, e.target.value)}
+                                className="w-full border-2 border-gray-200 focus:border-bbc-primary p-3 rounded-xl font-bold text-lg text-gray-800 text-center pl-8 transition-colors outline-none"
+                              />
+                            </div>
+                            <div className="flex gap-1">
+                              {([["¼", 0.25], ["½", 0.5], ["¾", 0.75]] as [string, number][]).map(([label, val]) => (
+                                <button key={label} type="button"
+                                  onClick={() => addFraction(item.id, val)}
+                                  className="flex-1 text-xs font-bold bg-gray-100 hover:bg-bbc-primary hover:text-white text-gray-600 py-1.5 rounded-lg transition-colors">
+                                  +{label}
+                                </button>
+                              ))}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -293,11 +353,24 @@ export default function StockOpnamePage() {
       </div>
 
       {locationId && (
-        <div className="p-4 md:p-6 bg-white border-t shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] sticky bottom-0 z-20">
-          <button 
-            type="submit" 
-            form="opnameForm" 
-            disabled={isLoading} 
+        <div className="p-4 md:p-6 bg-white border-t shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.05)] sticky bottom-0 z-20 space-y-2">
+          <div className="flex gap-2 max-w-6xl mx-auto">
+            <button type="button" onClick={saveDraft} disabled={isSavingDraft}
+              className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-bold flex justify-center items-center gap-2 hover:bg-gray-200 disabled:opacity-40 active:scale-95 transition-transform text-sm">
+              <BookmarkCheck className="w-4 h-4" />
+              {isSavingDraft ? "Menyimpan..." : draftSavedAt ? `Draft · ${draftSavedAt.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}` : "Simpan Sementara"}
+            </button>
+            {draftSavedAt && (
+              <button type="button" onClick={clearDraft}
+                className="p-3 bg-red-50 text-red-500 rounded-xl hover:bg-red-100 transition-colors">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <button
+            type="submit"
+            form="opnameForm"
+            disabled={isLoading}
             className="w-full max-w-6xl mx-auto bg-black text-white p-4 rounded-xl font-bold flex justify-center items-center shadow-lg hover:bg-gray-800 disabled:opacity-50 active:scale-95 transition-transform text-lg"
           >
             {isLoading ? "Menyimpan..." : <><Save className="w-6 h-6 mr-2" /> Konfirmasi Stock Opname</>}

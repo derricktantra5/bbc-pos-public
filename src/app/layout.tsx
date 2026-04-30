@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AlertProvider } from "@/components/ui/AlertContext";
+import SessionProvider from "@/components/SessionProvider";
 
 const openSauceOne = localFont({
   src: [
@@ -47,9 +48,11 @@ export default function RootLayout({
       <body
         className={`${openSauceOne.variable} font-sans antialiased`}
       >
-        <AlertProvider>
-          {children}
-        </AlertProvider>
+        <SessionProvider>
+          <AlertProvider>
+            {children}
+          </AlertProvider>
+        </SessionProvider>
       </body>
     </html>
   );

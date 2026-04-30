@@ -3,13 +3,16 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { User, Wrench, MapPin } from "lucide-react";
+import { MapPin, LogOut, UserCircle } from "lucide-react";
 import { usePosLocation, PosLocation } from "./PosLocationContext";
+import { useSession, signOut } from "next-auth/react";
 
 export default function PosHeader() {
     const { location, setLocation } = usePosLocation();
     const [locations, setLocations] = useState<PosLocation[]>([]);
     const [isSelecting, setIsSelecting] = useState(false);
+    const { data: session } = useSession();
+    const username = session?.user.name ?? session?.user.username ?? "Barista";
 
     useEffect(() => {
         if (isSelecting || !location) {
@@ -61,20 +64,26 @@ export default function PosHeader() {
                 </div>
             )}
 
-            <div className="flex items-center gap-4">
-                <div className="text-right">
-                    <p className="font-semibold text-sm text-gray-900">Budi Barista</p>
-                    <p className="text-xs text-gray-500">Cashier</p>
-                </div>
-                <div className="w-10 h-10 rounded-full bg-gray-200 border-2 border-white shadow-sm flex items-center justify-center text-gray-500 overflow-hidden">
-                    <User className="w-5 h-5 opacity-70" />
-                </div>
-            </div>
 
             {/* Click-away backdrop */}
             {isSelecting && (
                 <div className="fixed inset-0 z-40" onClick={() => setIsSelecting(false)} />
             )}
+
+            {/* User chip + logout */}
+            <div className="flex items-center gap-2 ml-auto">
+                <div className="flex items-center gap-2 bg-gray-100 rounded-full px-3 py-1.5">
+                    <UserCircle className="w-4 h-4 text-bbc-primary" />
+                    <span className="text-sm font-bold text-gray-700">{username}</span>
+                </div>
+                <button
+                    onClick={() => signOut({ callbackUrl: "/login" })}
+                    title="Logout"
+                    className="p-2 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                >
+                    <LogOut className="w-4 h-4" />
+                </button>
+            </div>
         </header>
     );
 }

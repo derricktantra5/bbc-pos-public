@@ -246,7 +246,7 @@ export default function StockTransferPage() {
                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider absolute -top-2.5 left-3 bg-white px-1 z-10">Transfer Qty</label>
                         <input type="number" min="0.1" step="0.1" required placeholder="0.0" value={item.quantity} onChange={(e) => updateItem(idx, "quantity", e.target.value)} className="w-full border-2 border-gray-200 border-r-0 p-4 rounded-l-xl bg-white focus:border-bbc-primary outline-none font-black text-xl text-center relative z-0" />
                         <span className="bg-gray-100 border-2 border-gray-200 border-l-0 text-gray-500 font-bold px-4 rounded-r-xl flex items-center justify-center text-xs uppercase w-20">
-                            {item.inventoryItemId ? inventoryItems.find(i=>i.id===item.inventoryItemId)?.unit : "-"}
+                            {item.inventoryItemId ? (inventoryItems.find(i=>i.id===item.inventoryItemId) as any)?.purchaseUnit ?? inventoryItems.find(i=>i.id===item.inventoryItemId)?.unit ?? "-" : "-"}
                         </span>
                     </div>
                     <div className="flex items-center shrink-0">
@@ -303,7 +303,7 @@ export default function StockTransferPage() {
                     {transfer.items.map((item: any) => (
                       <div key={item.id} className="text-sm flex justify-between items-center border-b border-gray-100/50 last:border-0 pb-2 last:pb-0">
                         <span className="text-gray-700 font-bold">{item.inventoryItem?.name}</span>
-                        <span className="font-black text-gray-900 bg-white px-2 py-1 rounded-md shadow-sm border border-gray-200 border-b-2">{item.quantity} <span className="text-[10px] text-gray-500">{item.inventoryItem?.unit}</span></span>
+                        <span className="font-black text-gray-900 bg-white px-2 py-1 rounded-md shadow-sm border border-gray-200 border-b-2">{item.quantity} <span className="text-[10px] text-gray-500">{item.inventoryItem?.purchaseUnit ?? item.inventoryItem?.unit}</span></span>
                       </div>
                     ))}
                   </div>

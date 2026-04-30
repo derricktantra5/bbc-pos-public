@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { X, ArrowUp, ArrowDown } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
@@ -17,6 +18,8 @@ export interface ProductFormData {
     hasModifiers: boolean;
     modifierIds?: string[];
     variants?: { id?: string; name: string; price: number; gojekPrice?: number | null; grabPrice?: number | null; sortOrder?: number }[];
+    baristaEnabled?: boolean;
+    baristaPrice?: number;
 }
 
 interface ProductFormModalProps {
@@ -44,6 +47,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
 
     const [loading, setLoading] = useState(false);
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [fetchingCogs, setFetchingCogs] = useState(false);
     const { showAlert } = useAlert();
 
     useEffect(() => {
@@ -80,7 +84,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
             } catch(e) {}
             setFormData({ ...initialData, description: initialData.description || "", modifierIds: parsedIds, variants: parsedVariants });
         } else {
-            setFormData({ name: "", description: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [], variants: [] });
+            setFormData({ name: "", description: "", categoryId: "", basePrice: 0, gojekPrice: 0, grabPrice: 0, imageUrl: "", hasModifiers: false, modifierIds: [], variants: [], baristaEnabled: false, baristaPrice: 0 });
         }
     }, [initialData, isOpen]);
 
@@ -92,8 +96,22 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
         } else {
             setFormData(prev => ({
                 ...prev,
-                [name]: ["basePrice", "gojekPrice", "grabPrice"].includes(name) ? Number(value) : value,
+                [name]: ["basePrice", "gojekPrice", "grabPrice", "baristaPrice"].includes(name) ? Number(value) : value,
             }));
+        }
+    };
+
+    const handleFetchCogs = async () => {
+        if (!formData.id) return;
+        setFetchingCogs(true);
+        try {
+            const res = await fetch(`/api/products/${formData.id}/cogs`);
+            if (res.ok) {
+                const { cogs } = await res.json();
+                setFormData(prev => ({ ...prev, baristaPrice: cogs }));
+            }
+        } finally {
+            setFetchingCogs(false);
         }
     };
 
@@ -210,44 +228,101 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         </div>
                     </div>
 
-                        </div>
-                        {/* Right Column */}
-                        <div className="space-y-4">
-                                       <div className="flex flex-col gap-2 mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                        <div className="flex items-center gap-2">
+                    {/* Barista Price */}
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
                             <input
                                 type="checkbox"
-                                id="hasModifiers"
-                                name="hasModifiers"
-                                checked={formData.hasModifiers}
+                                name="baristaEnabled"
+                                checked={formData.baristaEnabled ?? false}
                                 onChange={handleChange}
-                                className="w-4 h-4 text-bbc-primary border-gray-300 rounded focus:ring-bbc-primary"
-                            	/>
-                            <label htmlFor="hasModifiers" className="text-sm font-semibold text-gray-700">
-                                Require Modifiers
-                            </label>
+                                className="w-4 h-4 accent-amber-600"
+                            />
+                            <span className="text-sm font-semibold text-amber-800">Aktifkan Harga Barista</span>
+                        </label>
+                        {formData.baristaEnabled && (
+                            <div className="flex gap-2 items-end">
+                                <div className="flex-1">
+                                    <label className="block text-xs font-semibold text-amber-700 mb-1">Harga Barista (Rp)</label>
+                                    <input
+                                        type="number"
+                                        name="baristaPrice"
+                                        min="0"
+                                        value={formData.baristaPrice ?? 0}
+                                        onChange={handleChange}
+                                        className="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white"
+                                    />
+                                </div>
+                                {formData.id && (
+                                    <button
+                                        type="button"
+                                        onClick={handleFetchCogs}
+                                        disabled={fetchingCogs}
+                                        className="px-3 py-2 text-xs font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg disabled:opacity-50 whitespace-nowrap"
+                                    >
+                                        {fetchingCogs ? "..." : "= COGS"}
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
                         </div>
+                        {/* Right Column */}
+                        <div className="space-y-5">
+                                       <div className="flex flex-col gap-2 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                        <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider mb-2 border-b border-gray-200 pb-2">Modifier Settings</h3>
+                        <label htmlFor="hasModifiers" className="flex items-center gap-3 cursor-pointer select-none">
+                            <div className="relative flex items-center justify-center shrink-0">
+                                <input
+                                    type="checkbox"
+                                    id="hasModifiers"
+                                    name="hasModifiers"
+                                    checked={formData.hasModifiers}
+                                    onChange={handleChange}
+                                    className="sr-only peer"
+                                />
+                                <div className="w-5 h-5 rounded border-2 border-gray-300 peer-checked:bg-bbc-primary peer-checked:border-bbc-primary flex items-center justify-center transition-all">
+                                    {formData.hasModifiers && (
+                                        <svg viewBox="0 0 12 12" className="w-3 h-3 text-white" fill="none">
+                                            <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                                        </svg>
+                                    )}
+                                </div>
+                            </div>
+                            <span className="text-sm font-semibold text-gray-700">Require Modifiers</span>
+                        </label>
                         {formData.hasModifiers && (
-                            <div className="pl-6 flex flex-col gap-2 mt-2 border-t border-gray-200 pt-2">
-                                <p className="text-xs text-gray-500 font-medium mb-2">Select applicable modifiers:</p>
+                            <div className="pl-2 flex flex-col gap-2 mt-2 border-t border-gray-200 pt-3">
+                                <p className="text-xs text-gray-500 font-medium mb-1">Select applicable modifiers:</p>
                                 <div className="grid grid-cols-2 gap-2">
-                                    {modifiers.map(mod => (
-                                        <label key={mod.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer bg-white p-2 rounded border border-gray-100 shadow-sm hover:border-bbc-primary/30 transition-colors">
-                                            <input 
-                                                type="checkbox" 
-                                                checked={formData.modifierIds?.includes(mod.id) || false}
-                                                onChange={(e) => {
-                                                    const checked = e.target.checked;
-                                                    let currentIds = formData.modifierIds || [];
-                                                    if (checked) currentIds = [...currentIds, mod.id];
-                                                    else currentIds = currentIds.filter(id => id !== mod.id);
-                                                    setFormData(prev =>({ ...prev, modifierIds: currentIds }));
-                                                }}
-                                                className="w-4 h-4 rounded text-bbc-primary focus:ring-bbc-primary"
-                                            />
-                                            {mod.name}
-                                        </label>
-                                    ))}
+                                    {modifiers.map(mod => {
+                                        const isChecked = formData.modifierIds?.includes(mod.id) || false;
+                                        return (
+                                            <label key={mod.id} className={`flex items-center gap-2.5 cursor-pointer p-2.5 rounded-lg border transition-all select-none ${isChecked ? 'border-bbc-primary bg-bbc-primary/5' : 'border-gray-200 bg-white hover:border-bbc-primary/30'}`}>
+                                                <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 transition-all ${isChecked ? 'bg-bbc-primary border-bbc-primary' : 'border-gray-300'}`}>
+                                                    {isChecked && (
+                                                        <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 text-white" fill="none">
+                                                            <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                                                        </svg>
+                                                    )}
+                                                </div>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    onChange={(e) => {
+                                                        const checked = e.target.checked;
+                                                        let currentIds = formData.modifierIds || [];
+                                                        if (checked) currentIds = [...currentIds, mod.id];
+                                                        else currentIds = currentIds.filter(id => id !== mod.id);
+                                                        setFormData(prev => ({ ...prev, modifierIds: currentIds }));
+                                                    }}
+                                                    className="sr-only"
+                                                />
+                                                <span className={`text-sm font-semibold ${isChecked ? 'text-bbc-primary' : 'text-gray-700'}`}>{mod.name}</span>
+                                            </label>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
@@ -255,9 +330,10 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
 
 
                     {/* VARIANTS SECTION */}
-                    <div className="flex flex-col gap-2 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                        <div className="flex items-center justify-between mb-2">
-                            <label className="block text-sm font-semibold text-gray-700">Product Variants</label>
+                    <div className="flex flex-col gap-3 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                        <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider border-b border-gray-200 pb-2">Product Variants</h3>
+                        <div className="flex items-center justify-between">
+                            <label className="block text-xs text-gray-500 font-medium">Define size/flavor variants with individual pricing</label>
                             <button 
                                 type="button" 
                                 onClick={() => setFormData(prev => ({ 
@@ -271,7 +347,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         </div>
                         
                         {(formData.variants || []).map((variant, index) => (
-                            <div key={index} className="flex flex-col gap-2 mb-3 border-b border-gray-200 pb-3 relative bg-white p-2 rounded border border-gray-100 shadow-sm">
+                            <div key={index} className="flex flex-col gap-2 mb-3 border-b border-gray-200 pb-3 relative bg-white p-3 rounded-lg border border-gray-100 shadow-sm">
                                 <div className="absolute right-2 top-2 flex flex-col gap-1">
                                     <button
                                         type="button"
@@ -388,7 +464,7 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, initialData
                         <label className="block text-sm font-semibold text-gray-700 mb-1">Product Image (Optional)</label>
                         <div className="flex items-center gap-4">
                             {formData.imageUrl && (
-                                <img src={formData.imageUrl} alt="Preview" className="w-16 h-16 object-cover rounded-lg border border-gray-200" />
+                                <Image src={formData.imageUrl} alt="Preview" width={64} height={64} className="object-cover rounded-lg border border-gray-200" />
                             )}
                             <div className="flex-1">
                                 <input

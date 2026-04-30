@@ -57,8 +57,10 @@ export default function BatchRecipesPage() {
                 recRes.json()
             ]);
 
-            setIngredientsList(iData.filter((i: InventoryItem) => i.type === "INGREDIENT" || i.type === "SEMI_FINISHED"));
-            setSemiFinishedList(iData.filter((i: InventoryItem) => i.type === "SEMI_FINISHED" || i.type === "INGREDIENT"));
+            // Inputs can be any type — SEMI_FINISHED allowed for multi-stage production (syrup → concentrate)
+            setIngredientsList(iData);
+            // Output targets are only SEMI_FINISHED items
+            setSemiFinishedList(iData.filter((i: InventoryItem) => i.type === "SEMI_FINISHED"));
             
             setAllRecipes(rData);
         } catch (error) {
@@ -124,7 +126,7 @@ export default function BatchRecipesPage() {
             });
             if (!res.ok) throw new Error("Failed to save formula");
             showAlert("Batch Recipe saved successfully!", { type: "success" });
-            fetchAllData(); // Refresh table
+            await fetchAllData(); // Refresh table
         } catch (error) {
              showAlert("Error saving recipe", { type: "error" });
         } finally {

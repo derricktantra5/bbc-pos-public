@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = 'force-dynamic';
-import { startOfMonth, endOfMonth, startOfDay, endOfDay } from "date-fns";
 
 export async function GET(request: Request) {
     try {
@@ -11,26 +10,37 @@ export async function GET(request: Request) {
         const fromParam = searchParams.get("from");
         const toParam = searchParams.get("to");
 
+        // Jakarta = UTC+7. All dates are interpreted as Jakarta local dates.
+        // "2026-04-03" means 2026-04-02T17:00:00Z to 2026-04-03T16:59:59Z in UTC.
+        const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+
         let startDate: Date;
         let endDate: Date;
 
         if (fromParam && toParam) {
-            startDate = new Date(fromParam);
-            endDate = new Date(toParam);
+            // Parse as YYYY-MM-DD (local Jakarta date)
+            const [sy, sm, sd] = fromParam.split("-").map(Number);
+            const [ey, em, ed] = toParam.split("-").map(Number);
+            startDate = new Date(Date.UTC(sy, sm - 1, sd) - JAKARTA_OFFSET_MS); // start of day Jakarta in UTC
+            endDate = new Date(Date.UTC(ey, em - 1, ed, 23, 59, 59, 999) - JAKARTA_OFFSET_MS); // end of day Jakarta in UTC
         } else if (monthParam) {
             const [year, month] = monthParam.split("-").map(Number);
-            const targetDate = new Date(year, month - 1, 1);
-            startDate = startOfMonth(targetDate);
-            endDate = endOfMonth(targetDate);
+            startDate = new Date(Date.UTC(year, month - 1, 1) - JAKARTA_OFFSET_MS);
+            const lastDay = new Date(year, month, 0).getDate();
+            endDate = new Date(Date.UTC(year, month - 1, lastDay, 23, 59, 59, 999) - JAKARTA_OFFSET_MS);
         } else {
-            const today = new Date();
-            startDate = startOfMonth(today);
-            endDate = endOfMonth(today);
+            // Default: current month in Jakarta
+            const now = new Date(Date.now() + JAKARTA_OFFSET_MS);
+            const y = now.getUTCFullYear();
+            const m = now.getUTCMonth();
+            startDate = new Date(Date.UTC(y, m, 1) - JAKARTA_OFFSET_MS);
+            const lastDay = new Date(y, m + 1, 0).getDate();
+            endDate = new Date(Date.UTC(y, m, lastDay, 23, 59, 59, 999) - JAKARTA_OFFSET_MS);
         }
 
         const dateFilter = {
-            gte: startOfDay(startDate),
-            lte: endOfDay(endDate),
+            gte: startDate,
+            lte: endDate,
         };
 
         // Fetch all non-voided transactions and their items for the period
@@ -47,7 +57,9 @@ export async function GET(request: Request) {
         });
 
         // 1. Overview Metrics
-        const totalRevenue = transactions.reduce((sum, t) => sum + t.totalGross, 0);
+        const totalGross = transactions.reduce((sum, t) => sum + t.totalGross, 0);
+        const totalDiscount = transactions.reduce((sum, t) => sum + (t.discountAmount || 0), 0);
+        const netSales = totalGross - totalDiscount;
         const totalTransactions = transactions.length;
 
         // Items Breakdown
@@ -102,10 +114,12 @@ export async function GET(request: Request) {
                 end: endDate.toISOString()
             },
             overview: {
-                totalRevenue,
-                totalCollected: totalRevenue, // alias used by the UI
+                totalGross,
+                netSales,
+                totalDiscount,
                 totalTransactions,
-                totalCups
+                totalCups,
+                avgPerTransaction: totalTransactions > 0 ? Math.round(netSales / totalTransactions) : 0,
             },
             topProducts,
             categorySummary: categoryList,

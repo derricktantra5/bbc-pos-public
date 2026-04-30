@@ -8,42 +8,56 @@ export default async function BackofficeDashboard({
 }: {
     searchParams: { from?: string; to?: string };
 }) {
-    const fromDate = searchParams.from ? new Date(searchParams.from) : undefined;
-    const toDate = searchParams.to ? new Date(searchParams.to) : undefined;
+    // Parse YYYY-MM-DD as WIB (UTC+7) to avoid UTC midnight shifting the date
+    const parseWIB = (s: string) => {
+        const [y, m, d] = s.split('-').map(Number);
+        return new Date(y, m - 1, d); // local time (server is UTC, but date field stores WIB dates)
+    };
+    const fromDate = searchParams.from ? parseWIB(searchParams.from) : undefined;
+    const toDate = searchParams.to ? parseWIB(searchParams.to) : undefined;
 
     // Filters that depend on the selected date
+    // NOTE: use `date` field (actual transaction date), NOT `createdAt` (DB insert time)
     const dateFilter: any = {};
     if (fromDate || toDate) {
-        dateFilter.createdAt = {};
-        if (fromDate) dateFilter.createdAt.gte = fromDate;
+        dateFilter.date = {};
+        if (fromDate) {
+            const start = new Date(fromDate);
+            start.setHours(0, 0, 0, 0);
+            dateFilter.date.gte = start;
+        }
         if (toDate) {
             const end = new Date(toDate);
             end.setHours(23, 59, 59, 999);
-            dateFilter.createdAt.lte = end;
+            dateFilter.date.lte = end;
         }
     }
 
-    // 1. Grab Total Asset Value from Ledger (CASH + ASSET ledger groups)
-    const assetLines = await prisma.journalLine.aggregate({
-        _sum: { debit: true, credit: true },
-        where: { 
-            coa: { ledgerGroup: { in: ['CASH', 'ASSET'] } },
-            ...(toDate ? { journalEntry: { createdAt: { lte: toDate } } } : {})
-        }
+    // 1. Total Asset Value = real stock × averageCost × unitsPerPkg (synced with /finance/assets page)
+    const allStocks = await prisma.stock.findMany({
+        where: { inventoryItem: { type: { in: ['INGREDIENT', 'SEMI_FINISHED'] }, deletedAt: null } },
+        include: { inventoryItem: { select: { averageCost: true, unitsPerPkg: true } } },
     });
-    
-    const assetDebit = Number(assetLines._sum.debit || 0);
-    const assetCredit = Number(assetLines._sum.credit || 0);
-    const totalAssetValue = assetDebit - assetCredit;
+    const totalAssetValue = allStocks.reduce((sum, s) => {
+        const val = s.quantity * (s.inventoryItem.averageCost || 0) * (s.inventoryItem.unitsPerPkg || 1);
+        return sum + val;
+    }, 0);
 
-    // 2. Low Stock Items
-    const lowStockCount = await prisma.stock.count({
-        where: { quantity: { lt: 10 } }
+    // 2. Low Stock Items — fetch with names, respect minStock/bufferLimit, exclude SEMI_FINISHED
+    const lowStockRaw = await prisma.stock.findMany({
+        where: { quantity: { lt: 10 } },
+        include: { inventoryItem: { select: { name: true, unit: true, minStock: true, type: true } } },
+        orderBy: { quantity: "asc" },
     });
+    const lowStockItems = lowStockRaw.filter(s =>
+        s.inventoryItem.type !== "SEMI_FINISHED" &&
+        s.quantity < (s.bufferLimit > 0 ? s.bufferLimit : (s.inventoryItem.minStock ?? 10))
+    );
+    const lowStockCount = lowStockItems.length;
 
     // 3. Transactions 
     const rawTransactions = await prisma.transaction.findMany({
-        orderBy: { createdAt: 'desc' },
+        orderBy: { date: 'desc' },
         where: { 
             status: 'COMPLETED',
             ...dateFilter
@@ -51,7 +65,12 @@ export default async function BackofficeDashboard({
     });
 
     let salesTotal = 0;
-    rawTransactions.forEach(t => { salesTotal += Number(t.totalGross); });
+    const paymentBreakdown: Record<string, number> = {};
+    rawTransactions.forEach(t => {
+        salesTotal += Number(t.totalGross);
+        const method = String(t.paymentMethod);
+        paymentBreakdown[method] = (paymentBreakdown[method] || 0) + Number(t.totalGross);
+    });
 
     // 4. Calculate Sales Data
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -70,7 +89,7 @@ export default async function BackofficeDashboard({
         }
 
         rawTransactions.forEach(t => {
-            const dayStr = `${t.createdAt.getDate()}/${t.createdAt.getMonth()+1}`;
+            const dayStr = `${t.date.getDate()}/${t.date.getMonth()+1}`;
             if (salesMap[dayStr] !== undefined) {
                  salesMap[dayStr] += Number(t.totalGross);
             }
@@ -85,8 +104,8 @@ export default async function BackofficeDashboard({
         sevenDaysAgo.setHours(0, 0, 0, 0);
 
         const weeklyTx = await prisma.transaction.findMany({
-            where: { createdAt: { gte: sevenDaysAgo }, status: 'COMPLETED' },
-            select: { createdAt: true, totalGross: true }
+            where: { date: { gte: sevenDaysAgo }, status: 'COMPLETED' },
+            select: { date: true, totalGross: true }
         });
 
         const salesMap: Record<string, number> = {};
@@ -99,7 +118,7 @@ export default async function BackofficeDashboard({
         }
 
         weeklyTx.forEach(t => {
-            const dayStr = days[t.createdAt.getDay()];
+            const dayStr = days[t.date.getDay()];
             if (salesMap[dayStr] !== undefined) {
                  salesMap[dayStr] += Number(t.totalGross);
             }
@@ -146,7 +165,7 @@ export default async function BackofficeDashboard({
     }
 
     rawTransactions.forEach(t => {
-        const hrStr = t.createdAt.getHours().toString().padStart(2, '0') + ':00';
+        const hrStr = t.date.getHours().toString().padStart(2, '0') + ':00';
         if (hoursMap[hrStr] !== undefined) {
             hoursMap[hrStr]++;
         } else {
@@ -161,72 +180,146 @@ export default async function BackofficeDashboard({
 
     return (
         <div className="space-y-6">
+            <style dangerouslySetInnerHTML={{ __html: `
+                .card-details > summary { list-style: none; cursor: pointer; }
+                .card-details > summary::-webkit-details-marker { display: none; }
+                .card-details-toggle { transition: transform 0.2s; display: inline-block; }
+                .card-details[open] .card-details-toggle { transform: rotate(180deg); }
+            `}} />
             <DashboardHeader />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-white bg-texture-light p-6 rounded-xl shadow-md border border-gray-200 relative overflow-hidden group hover:shadow-lg transition-shadow">
-                    <div className="absolute -right-6 -top-6 text-gray-100 group-hover:scale-110 transition-transform duration-500">
-                        <Scale className="w-32 h-32 opacity-80" />
-                    </div>
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-green-100 text-green-600 flex items-center justify-center shrink-0">
-                                <Building2 className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Total Asset Value</h3>
+                {/* Asset Card */}
+                <details className="card-details bg-white bg-texture-light rounded-xl shadow-md border border-gray-200 overflow-hidden group hover:shadow-lg transition-shadow">
+                    <summary className="p-6 relative overflow-hidden">
+                        <div className="absolute -right-6 -top-6 text-gray-100 group-hover:scale-110 transition-transform duration-500">
+                            <Scale className="w-32 h-32 opacity-80" />
                         </div>
-                        <p className="text-3xl font-black text-gray-800 mt-4">
-                            Rp {totalAssetValue.toLocaleString("id-ID")}
-                        </p>
-                        <p className="text-xs text-green-600 font-bold mt-2 flex items-center gap-1">
-                            <TrendingUp className="w-3 h-3" /> Ledger 1xxx Data
-                        </p>
+                        <div className="relative z-10">
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-green-100 text-green-600 flex items-center justify-center shrink-0">
+                                        <Building2 className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Total Asset Value</h3>
+                                </div>
+                                <span className="card-details-toggle text-gray-400 text-xs">▼</span>
+                            </div>
+                            <p className="text-3xl font-black text-gray-800 mt-4">
+                                Rp {totalAssetValue.toLocaleString("id-ID")}
+                            </p>
+                            <p className="text-xs text-green-600 font-bold mt-2 flex items-center gap-1">
+                                <TrendingUp className="w-3 h-3" /> Stock Valuation
+                            </p>
+                        </div>
+                    </summary>
+                    <div className="px-6 pb-4 pt-0 border-t border-gray-100 space-y-1.5">
+                        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Breakdown</p>
+                        <div className="flex justify-between text-sm">
+                            <span className="text-gray-500">Inventory On-Hand</span>
+                            <span className="font-semibold text-gray-800">Rp {totalAssetValue > 0 ? totalAssetValue.toLocaleString("id-ID") : "0"}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-gray-400 pt-1 border-t border-gray-100">
+                            <span>qty × avgCost × unitsPerPkg</span>
+                            <span>All locations</span>
+                        </div>
                     </div>
-                </div>
+                </details>
 
-                <div className="bg-white bg-texture-light p-6 rounded-xl shadow-md border border-gray-200 relative overflow-hidden group hover:shadow-lg transition-shadow">
-                    <div className="absolute -right-6 -top-6 text-red-50 group-hover:scale-110 transition-transform duration-500">
-                        <Package className="w-32 h-32 opacity-80" />
-                    </div>
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                                <Box className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Low Stock Items</h3>
+                {/* Low Stock Card */}
+                <details className="card-details bg-white bg-texture-light rounded-xl shadow-md border border-gray-200 overflow-hidden group hover:shadow-lg transition-shadow">
+                    <summary className="p-6 relative overflow-hidden">
+                        <div className="absolute -right-6 -top-6 text-red-50 group-hover:scale-110 transition-transform duration-500">
+                            <Package className="w-32 h-32 opacity-80" />
                         </div>
-                        <p className="text-3xl font-black text-gray-800 mt-4">{lowStockCount}</p>
-                        <p className="text-xs text-red-500 font-bold mt-2 flex items-center gap-1">
-                            <TrendingDown className="w-3 h-3" /> Requires Restock
-                        </p>
+                        <div className="relative z-10">
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                                        <Box className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="font-open-sauce font-bold text-gray-500 text-sm uppercase tracking-wider">Low Stock Items</h3>
+                                </div>
+                                <span className="card-details-toggle text-gray-400 text-xs">▼</span>
+                            </div>
+                            <p className="text-3xl font-black text-gray-800 mt-4">{lowStockCount}</p>
+                            <p className="text-xs text-red-500 font-bold mt-2 flex items-center gap-1">
+                                <TrendingDown className="w-3 h-3" /> Requires Restock
+                            </p>
+                        </div>
+                    </summary>
+                    <div className="px-6 pb-4 pt-0 border-t border-gray-100">
+                        <p className="text-xs text-gray-400 font-semibold uppercase tracking-wider pt-3 mb-2">Items Needing Restock</p>
+                        {lowStockItems.length === 0 ? (
+                            <p className="text-xs text-green-600 font-semibold py-2">✓ All stock levels are healthy</p>
+                        ) : (
+                            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                {lowStockItems.map(s => {
+                                    const threshold = s.bufferLimit > 0 ? s.bufferLimit : (s.inventoryItem.minStock ?? 10);
+                                    return (
+                                        <div key={s.id} className="flex justify-between items-center text-sm py-1 border-b border-gray-50 last:border-0">
+                                            <span className="text-gray-700 font-medium truncate max-w-[60%]">{s.inventoryItem.name}</span>
+                                            <span className="text-xs font-bold text-red-500 shrink-0">
+                                                {s.quantity} / {threshold} {s.inventoryItem.unit}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        <div className="flex justify-between text-xs text-gray-400 pt-2 mt-1 border-t border-gray-100">
+                            <span>Below buffer / min stock</span>
+                            <span>Go to Inventory to restock</span>
+                        </div>
                     </div>
-                </div>
+                </details>
 
-                <div className="bg-bbc-primary bg-texture-dark p-6 rounded-xl shadow-md border border-bbc-primary/50 relative overflow-hidden group hover:shadow-lg transition-shadow">
-                    <div className="absolute -right-6 -top-6 text-white/5 group-hover:scale-110 transition-transform duration-500">
-                        <LineChart className="w-32 h-32 opacity-80" />
-                    </div>
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-2 mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
-                                <BadgeDollarSign className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-open-sauce font-bold text-white/70 text-sm uppercase tracking-wider">Total Sales Value</h3>
+                {/* Sales Card */}
+                <details className="card-details bg-bbc-primary bg-texture-dark rounded-xl shadow-md border border-bbc-primary/50 overflow-hidden group hover:shadow-lg transition-shadow">
+                    <summary className="p-6 relative overflow-hidden">
+                        <div className="absolute -right-6 -top-6 text-white/5 group-hover:scale-110 transition-transform duration-500">
+                            <LineChart className="w-32 h-32 opacity-80" />
                         </div>
-                        <p className="text-3xl font-black text-white mt-4">
-                            Rp {salesTotal.toLocaleString("id-ID")}
-                        </p>
-                        <p className="text-xs text-white/50 font-medium mt-2">
-                            {fromDate ? "Selected Range" : "Last 7 Days"}
-                        </p>
+                        <div className="relative z-10">
+                            <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
+                                        <BadgeDollarSign className="w-4 h-4" />
+                                    </div>
+                                    <h3 className="font-open-sauce font-bold text-white/70 text-sm uppercase tracking-wider">Total Sales Value</h3>
+                                </div>
+                                <span className="card-details-toggle text-white/40 text-xs">▼</span>
+                            </div>
+                            <p className="text-3xl font-black text-white mt-4">
+                                Rp {salesTotal.toLocaleString("id-ID")}
+                            </p>
+                            <p className="text-xs text-white/50 font-medium mt-2">
+                                {fromDate ? "Selected Range" : "Last 7 Days"} · {rawTransactions.length} transactions
+                            </p>
+                        </div>
+                    </summary>
+                    <div className="px-6 pb-4 pt-0 border-t border-white/10 space-y-1.5">
+                        <p className="text-xs text-white/40 font-semibold uppercase tracking-wider pt-3 mb-2">By Payment Method</p>
+                        {Object.entries(paymentBreakdown).length === 0 ? (
+                            <p className="text-xs text-white/40 italic">No transactions in range</p>
+                        ) : (
+                            Object.entries(paymentBreakdown)
+                                .sort((a, b) => b[1] - a[1])
+                                .map(([method, amount]) => (
+                                    <div key={method} className="flex justify-between text-sm">
+                                        <span className="text-white/60">{method.replace('_', ' ')}</span>
+                                        <span className="font-semibold text-white">Rp {amount.toLocaleString("id-ID")}</span>
+                                    </div>
+                                ))
+                        )}
                     </div>
-                </div>
+                </details>
             </div>
 
-            <DashboardCharts 
-                salesData={realSalesDataOrdered} 
-                topItems={realTopItems} 
-                hourlyData={realHourlyData} 
+            <DashboardCharts
+                salesData={realSalesDataOrdered}
+                topItems={realTopItems}
+                hourlyData={realHourlyData}
             />
         </div>
     );

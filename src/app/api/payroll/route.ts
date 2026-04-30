@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -16,14 +17,15 @@ export async function GET() {
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { employeeId, periodStart, periodEnd } = body;
-        
+        const { employeeId, periodStart, periodEnd, customKasbonDeduction } = body;
+
         if (!employeeId || !periodStart || !periodEnd) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
 
         const employee = await prisma.employee.findUnique({
-            where: { id: employeeId }
+            where: { id: employeeId },
+            include: { allowance: true },
         });
 
         if (!employee) {
@@ -34,58 +36,157 @@ export async function POST(req: Request) {
         const endDate = new Date(periodEnd);
         endDate.setHours(23, 59, 59, 999);
 
-        // 1. Calculate Late Deductions
-        // Assuming fine is Rp 50,000 per late arrival. Should make this dynamic later but hardcode for now.
-        const LATE_FINE_PER_DAY = 50000;
-        const lateAttendances = await prisma.attendance.count({
+        // Get allowance config (use defaults if missing)
+        const allowance = (employee as any).allowance || {
+            mealPerShift: 25000,
+            mealLongShiftX2: true,
+            transportMonthly: 0,
+            revenueBonus: false,
+            revenueBonusRate: 0,
+            punctualityBonus: 0,
+        };
+
+        // 1. Get all CLOCK_IN attendances in period with shiftTemplate
+        const attendances = await prisma.attendance.findMany({
             where: {
                 employeeId,
                 type: "CLOCK_IN",
-                isLate: true,
-                timestamp: { gte: startDate, lte: endDate }
-            }
+                timestamp: { gte: startDate, lte: endDate },
+            },
+            include: { shiftTemplate: true },
         });
-        
-        const totalLateDeduction = lateAttendances * LATE_FINE_PER_DAY;
 
-        // 2. Calculate Kasbon Deductions (UNPAID up to endDate)
+        const wageType = (employee as any).wageType || "PER_MONTH";
+        const shiftRate = (employee as any).shiftRate || 0;
+        let baseSalary = employee.baseSalary || 0;
+        let shiftEarnings = 0;
+        let mealAllowance = 0;
+
+        if (wageType === "PER_SHIFT") {
+            // 2. shift_earnings: isLongShift ? shiftRate*2 : shiftRate
+            for (const att of attendances) {
+                const tmpl = (att as any).shiftTemplate;
+                const baseMultiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
+                const hoursWorked = (att as any).hoursWorked;
+                const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
+                const multiplier = baseMultiplier * hoursFraction;
+                shiftEarnings += shiftRate * multiplier;
+
+                const mealMultiplier = (tmpl?.isLongShift && allowance.mealLongShiftX2) ? 2 : 1;
+                mealAllowance += allowance.mealPerShift * mealMultiplier * hoursFraction;
+            }
+            baseSalary = shiftEarnings; // For PER_SHIFT, baseSalary = total shift earnings
+        } else {
+            // PER_MONTH: baseSalary is fixed, still count meal per shift worked
+            for (const att of attendances) {
+                const tmpl = (att as any).shiftTemplate;
+                const mealMultiplier = (tmpl?.isLongShift && allowance.mealLongShiftX2) ? 2 : 1;
+                const hoursWorked = (att as any).hoursWorked;
+                const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
+                mealAllowance += allowance.mealPerShift * mealMultiplier * hoursFraction;
+            }
+            shiftEarnings = baseSalary;
+        }
+
+        // 4. Transport allowance (monthly fixed)
+        const transportAllowance = allowance.transportMonthly || 0;
+
+        // 5. Revenue bonus
+        let revenueBonusAmount = 0;
+        if (allowance.revenueBonus && allowance.revenueBonusRate > 0) {
+            // Find dominant location by most attendances with a scheduledShift
+            const attendancesWithShift = await prisma.attendance.findMany({
+                where: {
+                    employeeId,
+                    type: "CLOCK_IN",
+                    timestamp: { gte: startDate, lte: endDate },
+                    scheduledShiftId: { not: null },
+                },
+                select: { scheduledShiftId: true },
+            });
+
+            // Get transactions for the period to calculate gross sales
+            // Use the cafe location (first CAFE type location)
+            const cafeLocation = await prisma.location.findFirst({ where: { type: "CAFE" } });
+            if (cafeLocation) {
+                const grossSales = await prisma.transaction.aggregate({
+                    where: {
+                        locationId: cafeLocation.id,
+                        date: { gte: startDate, lte: endDate },
+                        status: "COMPLETED",
+                    },
+                    _sum: { totalGross: true },
+                });
+                const totalGross = grossSales._sum.totalGross || 0;
+                revenueBonusAmount = totalGross * allowance.revenueBonusRate;
+            }
+        }
+
+        // 6. Late deductions: sum from attendance records (DB-driven, not hardcoded)
+        const totalLateDeduction = attendances.reduce(
+            (sum, att) => sum + ((att as any).latePenalty || 0),
+            0
+        );
+
+        // 7. Punctuality bonus: if no late penalty in period → grant bonus
+        const punctualityBonusAmount = totalLateDeduction === 0 ? (allowance.punctualityBonus || 0) : 0;
+
+        // 8. Legacy tunjangan field (kept for compatibility)
+        const tunjangan = (employee as any).tunjangan || 0;
+
+        // 9. Calculate kasbon deductions
         const unpaidKasbons = await prisma.cashAdvance.findMany({
-            where: {
-                employeeId,
-                status: "UNPAID",
-                date: { lte: endDate }
-            }
+            where: { employeeId, status: "UNPAID", date: { lte: endDate } },
+            orderBy: { date: "asc" },
         });
 
-        const totalCashAdvanceDeduction = unpaidKasbons.reduce((sum, k) => sum + k.amount, 0);
+        const autoKasbonTotal = unpaidKasbons.reduce((sum, k) => sum + k.amount, 0);
+        const totalCashAdvanceDeduction = customKasbonDeduction !== undefined && customKasbonDeduction !== null
+            ? Math.min(Number(customKasbonDeduction), autoKasbonTotal)
+            : autoKasbonTotal;
 
-        // 3. Compute Net Salary
-        const baseSalary = employee.baseSalary || 0;
-        const rawNetSalary = baseSalary - totalLateDeduction - totalCashAdvanceDeduction;
-        const netSalary = Math.max(0, rawNetSalary); // Can't go below 0 usually, but maybe keep negative? Let's cap at 0 for safety but allow negative if debt is huge. Let's not cap if they owe us.
+        // Mark which kasbons to pay
+        const kasbonsToPay: string[] = [];
+        let runningTotal = 0;
+        for (const k of unpaidKasbons) {
+            if (runningTotal + k.amount <= totalCashAdvanceDeduction + 0.01) {
+                kasbonsToPay.push(k.id);
+                runningTotal += k.amount;
+            } else {
+                break;
+            }
+        }
 
-        // 4. Create Payroll and Mark Kasbon as PAID via Transaction
+        // 10. Compute net salary
+        // netSalary = shiftEarnings + mealAllowance + transportAllowance + revenueBonusAmount + punctualityBonusAmount + tunjangan - totalLateDeduction - totalCashAdvanceDeduction
+        const totalEarnings = shiftEarnings + mealAllowance + transportAllowance + revenueBonusAmount + punctualityBonusAmount + tunjangan;
+        const netSalary = totalEarnings - totalLateDeduction - totalCashAdvanceDeduction;
+
+        // 11. Create Payroll
         const payroll = await prisma.$transaction(async (tx) => {
-            // Mark all matched kasbon as PAID
-            if (unpaidKasbons.length > 0) {
+            if (kasbonsToPay.length > 0) {
                 await tx.cashAdvance.updateMany({
-                    where: { id: { in: unpaidKasbons.map(k => k.id) } },
-                    data: { status: "PAID" }
+                    where: { id: { in: kasbonsToPay } },
+                    data: { status: "PAID" },
                 });
             }
 
-            // Create payroll record
             return await tx.payroll.create({
                 data: {
                     employeeId,
                     periodStart: startDate,
                     periodEnd: endDate,
-                    baseSalary,
+                    baseSalary: totalEarnings, // includes all earnings
                     totalLateDeduction,
                     totalCashAdvanceDeduction,
-                    netSalary: rawNetSalary // allow negative
+                    netSalary,
+                    shiftEarnings,
+                    mealAllowance,
+                    transportAllowance,
+                    revenueBonusAmount,
+                    punctualityBonusAmount,
                 },
-                include: { employee: true }
+                include: { employee: true },
             });
         });
 

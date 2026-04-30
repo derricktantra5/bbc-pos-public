@@ -3,13 +3,14 @@
 import { useState, useEffect } from "react";
 import { downloadCSV } from "@/lib/exportCsv";
 import CategoryFormModal from "@/components/CategoryFormModal";
-import { FolderTree , Search, Download, Edit2, Trash2 } from "lucide-react";
+import { FolderTree , Search, Download, Edit2, Trash2, GripVertical } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 export default function CategoriesPage() {
   const { showConfirm, showAlert } = useAlert();
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
 
     const [searchQuery, setSearchQuery] = useState("");
     
@@ -17,7 +18,7 @@ export default function CategoriesPage() {
         Object.values(item).some(val => 
             val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
         )
-    );
+    ).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
@@ -48,6 +49,59 @@ export default function CategoriesPage() {
       fetchCategories();
     } catch (err) {
       showAlert("Failed to delete category. It may have products linked.", { type: "error" });
+    }
+  };
+
+  const handleDragStart = (id: string) => {
+    setDraggedId(id);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = async (targetId: string) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      return;
+    }
+
+    const draggedIndex = categories.findIndex(c => c.id === draggedId);
+    const targetIndex = categories.findIndex(c => c.id === targetId);
+
+    if (draggedIndex === -1 || targetIndex === -1) {
+      setDraggedId(null);
+      return;
+    }
+
+    // Reorder array
+    const newCategories = [...categories];
+    const [draggedItem] = newCategories.splice(draggedIndex, 1);
+    newCategories.splice(targetIndex, 0, draggedItem);
+
+    // Update sort orders
+    const updates = newCategories.map((cat, idx) => ({
+      id: cat.id,
+      sortOrder: idx
+    }));
+
+    try {
+      await Promise.all(
+        updates.map(update =>
+          fetch(`/api/categories/${update.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sortOrder: update.sortOrder })
+          })
+        )
+      );
+      setCategories(newCategories);
+    } catch (err) {
+      showAlert("Failed to reorder categories", { type: "error" });
+      fetchCategories();
+    } finally {
+      setDraggedId(null);
     }
   };
 
@@ -112,10 +166,18 @@ export default function CategoriesPage() {
                   </td>
                 </tr>
               ) : (
-                categories.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50 transition-colors group">
+                filteredData.map((item) => (
+                  <tr 
+                    key={item.id} 
+                    className={`hover:bg-gray-50 transition-colors group cursor-move ${draggedId === item.id ? 'bg-blue-50 opacity-60' : ''}`}
+                    draggable
+                    onDragStart={() => handleDragStart(item.id)}
+                    onDragOver={handleDragOver}
+                    onDrop={() => handleDrop(item.id)}
+                  >
                     <td className="px-6 py-4 font-bold text-gray-900">
                       <div className="flex items-center gap-2">
+                        <GripVertical className="w-4 h-4 text-gray-300 group-hover:text-bbc-primary/40" />
                         <FolderTree className="w-4 h-4 text-bbc-primary/60" />
                         {item.name}
                       </div>

@@ -10,6 +10,19 @@ export interface EmployeeFormData {
     baseSalary: number;
     pin?: string;
     kasbonBal?: number;
+    wageType?: string;
+    shiftRate?: number;
+    tunjangan?: number;
+    position?: string;
+    defaultDays?: string;
+    allowance?: {
+        mealPerShift?: number;
+        mealLongShiftX2?: boolean;
+        transportMonthly?: number;
+        revenueBonus?: boolean;
+        revenueBonusRate?: number;
+        punctualityBonus?: number;
+    };
 }
 
 interface EmployeeFormModalProps {
@@ -24,23 +37,28 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
         name: "",
         baseSalary: 0,
         pin: "1234",
+        wageType: "PER_MONTH",
+        shiftRate: 0,
+        tunjangan: 0,
+        position: "FULLTIME",
     });
     const [loading, setLoading] = useState(false);
     const { showAlert } = useAlert();
 
     useEffect(() => {
         if (initialData) {
-            setFormData(initialData);
+            setFormData({ wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, position: "FULLTIME", ...initialData });
         } else {
-            setFormData({ name: "", baseSalary: 0, pin: "1234" });
+            setFormData({ name: "", baseSalary: 0, pin: "1234", wageType: "PER_MONTH", shiftRate: 0, tunjangan: 0, position: "FULLTIME" });
         }
     }, [initialData, isOpen]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
+        const numericFields = ["baseSalary", "shiftRate", "tunjangan"];
         setFormData(prev => ({
             ...prev,
-            [name]: name === "baseSalary" ? Number(value) : value,
+            [name]: numericFields.includes(name) ? Number(value) : value,
         }));
     };
 
@@ -90,9 +108,40 @@ export default function EmployeeFormModal({ isOpen, onClose, onSaved, initialDat
                         <input required type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                     </div>
 
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Posisi</label>
+                            <select name="position" value={formData.position || "FULLTIME"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                                <option value="HEADBAR">Head Bar</option>
+                                <option value="FULLTIME">Full-Time</option>
+                                <option value="PARTTIME">Part-Time</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Tipe Gaji</label>
+                            <select name="wageType" value={formData.wageType || "PER_MONTH"} onChange={handleChange} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary bg-white">
+                                <option value="PER_MONTH">Per Bulan</option>
+                                <option value="PER_SHIFT">Per Shift</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {formData.wageType === "PER_MONTH" ? (
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Gaji Pokok / Bulan (Rp)</label>
+                            <input required type="number" name="baseSalary" value={formData.baseSalary || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                        </div>
+                    ) : (
+                        <div>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">Rate per Shift (Rp)</label>
+                            <input required type="number" name="shiftRate" value={formData.shiftRate || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                            <input type="hidden" name="baseSalary" value={formData.baseSalary || 0} readOnly />
+                        </div>
+                    )}
+
                     <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-1">Base Salary (Rp)</label>
-                        <input required type="number" name="baseSalary" value={formData.baseSalary || ""} onChange={handleChange} min="0" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Tunjangan Tetap / Bulan (Rp)</label>
+                        <input type="number" name="tunjangan" value={formData.tunjangan || ""} onChange={handleChange} min="0" placeholder="0 jika tidak ada" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary" />
                     </div>
 
                     <div>

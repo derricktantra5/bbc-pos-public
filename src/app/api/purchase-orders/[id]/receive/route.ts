@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendWhatsappMessage } from "@/lib/fonnte";
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
     try {
         const body = await req.json();
-        const { items, isCredit } = body;
+        const { items, isCredit, invoiceNumber, photoUrl } = body;
 
         const po = await prisma.purchaseOrder.findUnique({
             where: { id: params.id },
@@ -14,15 +15,19 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         if (!po) return NextResponse.json({ error: "PO not found" }, { status: 404 });
 
         let amountBilled = 0;
+        let receiptId = "";
 
         await prisma.$transaction(async (tx) => {
             const receipt = await tx.pOReceipt.create({
                 data: {
                     purchaseOrderId: po.id,
                     amountBilled: 0,
-                    paymentStatus: isCredit ? "UNPAID" : "PAID"
+                    paymentStatus: (po as any).isPrepaid ? "PAID" : (isCredit ? "UNPAID" : "PAID"),
+                    invoiceNumber: invoiceNumber ?? null,
+                    photoUrl: photoUrl ?? null,
                 }
             });
+            receiptId = receipt.id;
 
             for (const reqItem of items) {
                 const { poItemId, quantityReceived } = reqItem;
@@ -56,11 +61,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
                 if (itemData) {
                     const currentAvgCost = itemData.averageCost || 0;
+                    const unitsPerPkg = itemData.unitsPerPkg || 1;
                     const newTotalStock = currentStockTotal + quantityReceived;
                     let newAvgCost = currentAvgCost;
-                    
+
+                    // MAC per base unit (gram/ml): both sides in Rp, denominator in base units
+                    // quantityReceived & currentStockTotal are in purchaseUnit (BAG/BOTTLE)
+                    // unitPrice is Rp/purchaseUnit; averageCost is Rp/base-unit
                     if (newTotalStock > 0) {
-                        newAvgCost = ((currentStockTotal * currentAvgCost) + (quantityReceived * poItem.unitPrice)) / newTotalStock;
+                        newAvgCost = (
+                            (currentStockTotal * unitsPerPkg * currentAvgCost) +
+                            (quantityReceived * poItem.unitPrice)
+                        ) / (newTotalStock * unitsPerPkg);
                     }
 
                     await tx.inventoryItem.update({
@@ -131,38 +143,65 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                     });
                 }
                 
-                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "AS-01" } });
+                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "INV-01" } });
                 let cashCoa = await tx.chartOfAccount.findFirst({ where: { name: { contains: "Cash" } } });
                 
-                if (invCoa && (apCoa || cashCoa)) {
+                // Determine credit account: prepaid → Cash (already paid), credit → AP, COD → Cash
+                const isPrepaid = (po as any).isPrepaid;
+                const creditCoa = isPrepaid ? (cashCoa?.id || apCoa.id)
+                    : isCredit ? apCoa.id
+                    : (cashCoa?.id || apCoa.id);
+
+                if (invCoa) {
                     await tx.journalEntry.create({
                         data: {
                             date: new Date(),
                             referenceId: receipt.id,
-                            description: `PO Receipt ${po.id.substring(0, 5)} - Goods Arrival`,
+                            description: `PO Receipt ${po.id.substring(0, 5)} - ${isPrepaid ? "Prepaid" : isCredit ? "Credit" : "Cash"} Goods Arrival`,
                             lines: {
                                 create: [
                                     { coaId: invCoa.id, debit: amountBilled, credit: 0 },
-                                    { coaId: isCredit ? apCoa.id : (cashCoa?.id || apCoa.id), debit: 0, credit: amountBilled }
+                                    { coaId: creditCoa, debit: 0, credit: amountBilled }
                                 ]
                             }
                         }
                     });
                 }
 
-                if (!isCredit && cashCoa) {
+                // Create AP payment record for non-credit receipts
+                if ((!isCredit || isPrepaid) && cashCoa) {
                     await tx.aPPayment.create({
                         data: {
                             receiptId: receipt.id,
                             amount: amountBilled,
-                            method: "CASH"
+                            method: isPrepaid ? "PREPAID" : "CASH"
                         }
                     });
                 }
             }
         });
 
-        return NextResponse.json({ success: true });
+        // Send WA notification (after transaction)
+        const poWithDetails = await prisma.purchaseOrder.findUnique({
+            where: { id: params.id },
+            include: {
+                items: { include: { inventoryItem: { select: { name: true, purchaseUnit: true, unit: true } } } }
+            }
+        });
+        const supplier = (po as any).legacySupplier || "Supplier";
+        const date = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+        const itemLines = items
+            .filter((i: any) => i.quantityReceived > 0)
+            .map((reqItem: any) => {
+                const poItem = poWithDetails?.items.find((pi: any) => pi.id === reqItem.poItemId);
+                const unit = poItem?.inventoryItem?.purchaseUnit || poItem?.inventoryItem?.unit || "";
+                return `- ${poItem?.inventoryItem?.name || "Item"} × ${reqItem.quantityReceived} ${unit}`;
+            }).join("\n");
+        const waMsg = `📦 BARANG DITERIMA\nSupplier: ${supplier}\n${itemLines}${invoiceNumber ? `\n📄 Surat Jalan: ${invoiceNumber}` : ""}\n🕐 ${date}`;
+        sendWhatsappMessage(waMsg, undefined, "inventory").catch(() => {});
+        sendWhatsappMessage(waMsg, process.env.OPENCLAW_WA_BARISTA).catch(() => {});
+
+        return NextResponse.json({ success: true, receiptId });
     } catch (error: any) {
         console.error(error);
         return NextResponse.json({ error: error.message }, { status: 500 });

@@ -125,3 +125,28 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
+
+export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const { id } = params;
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id },
+      include: { receipts: true }
+    });
+
+    if (!po) return NextResponse.json({ error: "PO not found" }, { status: 404 });
+    if (po.status !== "PENDING") return NextResponse.json({ error: "Hanya PO dengan status PENDING yang bisa dihapus." }, { status: 400 });
+    if (po.receipts.length > 0) return NextResponse.json({ error: "PO sudah memiliki penerimaan barang dan tidak dapat dihapus." }, { status: 400 });
+
+    await prisma.purchaseOrder.update({
+      where: { id },
+      data: { deletedAt: new Date() }
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    console.error("DELETE Purchase Order Error:", error);
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
+  }
+}

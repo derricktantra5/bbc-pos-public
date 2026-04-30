@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { addStampsToMembership, redeemMemberReward } from "@/lib/membershipApi";
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { items, paymentMethod, memberId, totalGross, locationId, discountAmount } = body;
+        const { items, paymentMethod, memberId, totalGross, locationId, discountAmount, rewardData } = body;
+        // rewardData: { type: string; stamp: number } | null — reward applied at POS
 
         if (!items || items.length === 0 || !paymentMethod || totalGross === undefined || !locationId) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -59,22 +61,41 @@ export async function POST(request: Request) {
                     basePrice = currentItemVariant 
                         ? (currentItemVariant.gojekPrice || (currentItemVariant.price * 1.2)) 
                         : (product.gojekPrice || (product.basePrice * 1.2));
+                } else if (paymentMethod === "BARISTA") {
+                    // Per-product barista price (replaces global discount rate)
+                    if (product.baristaEnabled && product.baristaPrice) {
+                        basePrice = product.baristaPrice;
+                    }
                 }
 
                 let modPrice = 0;
                 if (item.modifiers && item.modifiers.options) {
+                    // Pre-fetch modifier options from DB for accurate COGS + inventory qty
+                    const modOptionIds = item.modifiers.options.map((o: any) => o.id).filter(Boolean);
+                    const dbModOptions = modOptionIds.length > 0
+                        ? await tx.modifierOption.findMany({
+                            where: { id: { in: modOptionIds } },
+                            include: { inventoryItem: { select: { id: true, averageCost: true } } },
+                        })
+                        : [];
+                    const dbModMap = new Map(dbModOptions.map((o: any) => [o.id, o]));
+
                     modPrice = item.modifiers.options.reduce((sum: number, opt: any) => {
                         let delta = opt.priceDelta || 0;
                         if (paymentMethod === "GRABFOOD") delta = opt.grabPriceDelta || (delta > 0 ? delta * 1.2 : 0);
                         if (paymentMethod === "GOFOOD") delta = opt.gojekPriceDelta || (delta > 0 ? delta * 1.2 : 0);
-                        
-                        // Queue modifier stock deductions
-                        if (opt.inventoryItemId) {
-                            const modInvQty = opt.inventoryQty || 1;
+
+                        // Queue modifier stock deductions — use DB data for accurate COGS
+                        const dbOpt = dbModMap.get(opt.id);
+                        const invItemId = dbOpt?.inventoryItemId || opt.inventoryItemId;
+                        if (invItemId) {
+                            const modInvQty = dbOpt?.inventoryQty || opt.inventoryQty || 1;
                             const modTotalQty = modInvQty * item.quantity;
+                            const avgCost = dbOpt?.inventoryItem?.averageCost || 0;
                             stockDeductions.push({
-                                inventoryItemId: opt.inventoryItemId,
-                                quantity: modTotalQty
+                                inventoryItemId: invItemId,
+                                quantity: modTotalQty,
+                                avgCost,
                             });
                         }
 
@@ -116,16 +137,22 @@ export async function POST(request: Request) {
             }
 
             // Group modifiers and recipes deductions to get correct COGS for modifiers too
-            const groupedDeductions: Record<string, { quantity: number; avgCost: number }> = {};
+            const groupedDeductions: Record<string, { quantity: number; avgCost: number; purchaseUnit: string | null; unitsPerPkg: number }> = {};
             for (const ded of stockDeductions) {
                 if (!groupedDeductions[ded.inventoryItemId]) {
                     const invItem = await tx.inventoryItem.findUnique({ where: { id: ded.inventoryItemId } });
-                    groupedDeductions[ded.inventoryItemId] = { quantity: 0, avgCost: invItem?.averageCost || 0 };
+                    groupedDeductions[ded.inventoryItemId] = {
+                        quantity: 0,
+                        avgCost: invItem?.averageCost || 0,
+                        purchaseUnit: invItem?.purchaseUnit ?? null,
+                        unitsPerPkg: invItem?.unitsPerPkg ?? 1,
+                    };
                 }
                 groupedDeductions[ded.inventoryItemId].quantity += ded.quantity;
             }
-            
+
             // Recalculate totalCogs cleanly from groupedDeductions!
+            // COGS is always in recipe units: quantity (recipe unit) × averageCost (Rp per recipe unit)
             totalCogs = 0;
             for (const [invId, data] of Object.entries(groupedDeductions)) {
                 totalCogs += data.quantity * data.avgCost;
@@ -148,6 +175,12 @@ export async function POST(request: Request) {
 
               // Apply grouped stock deductions to Stock and StockLedger
               for (const [invId, data] of Object.entries(groupedDeductions)) {
+                  // Convert recipe-unit quantity → purchase-unit quantity for stock deduction
+                  // e.g. 120 ml ÷ 19000 ml/GALON = 0.00632 GALON deducted from stock
+                  const stockDeductQty = data.purchaseUnit
+                      ? data.quantity / (data.unitsPerPkg || 1)
+                      : data.quantity;
+
                   // Decrement stock in location
                   const currentStock = await tx.stock.findFirst({
                       where: { locationId: cafeLocation.id, inventoryItemId: invId }
@@ -156,17 +189,17 @@ export async function POST(request: Request) {
                   if (currentStock) {
                       const updatedStock = await tx.stock.update({
                           where: { id: currentStock.id },
-                          data: { quantity: { decrement: data.quantity } }
+                          data: { quantity: { decrement: stockDeductQty } }
                       });
 
-                      // Write Stock Ledger
+                      // Write Stock Ledger (quantity in purchase units, matching stock tracking)
                       await tx.stockLedger.create({
                           data: {
                               inventoryItemId: invId,
                               locationId: cafeLocation.id,
                               transactionType: "SALE",
                               referenceId: createdTransaction.id,
-                              quantityChange: -data.quantity,
+                              quantityChange: -stockDeductQty,
                               balance: updatedStock.quantity,
                               costAtTime: data.avgCost
                           }
@@ -235,6 +268,32 @@ export async function POST(request: Request) {
 
               return createdTransaction;
         });
+
+        // Fire-and-forget: sync stamps + reward redemption to live membership system
+        if (memberId) {
+            prisma.member.findUnique({ where: { id: memberId }, select: { phone: true } })
+                .then((member) => {
+                    if (member?.phone) {
+                        // 1. Sync stamps
+                        const cupCount = items.reduce((sum: number, item: { productId: string; quantity: number }) => sum + item.quantity, 0);
+                        if (cupCount > 0) {
+                            addStampsToMembership(member.phone, cupCount).catch((err: unknown) => {
+                                console.error("[Checkout] Failed to sync stamps to membership API:", err);
+                            });
+                        }
+                        // 2. Sync reward redemption — mark used reward as claimed in bbc-nodejs
+                        if (rewardData?.type && rewardData?.stamp) {
+                            redeemMemberReward(member.phone, [{ type: rewardData.type, stamp: rewardData.stamp }])
+                                .catch((err: unknown) => {
+                                    console.error("[Checkout] Failed to sync reward redemption:", err);
+                                });
+                        }
+                    }
+                })
+                .catch((err: unknown) => {
+                    console.error("[Checkout] Failed to look up member for sync:", err);
+                });
+        }
 
         return NextResponse.json(transactionResult, { status: 201 });
     } catch (error: any) {

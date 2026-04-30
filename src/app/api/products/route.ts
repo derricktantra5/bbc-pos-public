@@ -1,18 +1,34 @@
+export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
     try {
         const products = await prisma.product.findMany({
+            where: { deletedAt: null },
             orderBy: { createdAt: "desc" },
             include: { 
                 category: true,
                 variants: {
                     where: { isActive: true }
+                },
+                productModifiers: {
+                    orderBy: { sortOrder: "asc" },
+                    select: { modifierId: true }
                 }
             },
         });
-        return NextResponse.json(products);
+
+        // Serialize productModifiers → modifierIds JSON array (keeps modal working as-is)
+        const serialized = products.map((p) => ({
+            ...p,
+            modifierIds: p.productModifiers.length > 0
+                ? JSON.stringify(p.productModifiers.map((pm) => pm.modifierId))
+                : p.modifierIds ?? null,
+            productModifiers: undefined, // strip from response
+        }));
+
+        return NextResponse.json(serialized);
     } catch (error) {
         console.error("Error fetching products:", error);
         return NextResponse.json(

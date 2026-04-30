@@ -109,88 +109,121 @@ export default function BalanceSheetPage() {
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-bbc-primary"></div>
                 </div>
             ) : data && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-20">
-                    {/* ASSETS */}
-                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
-                        <div className="p-5 border-b border-gray-200 bg-blue-50/50">
-                            <h2 className="text-xl font-bold text-blue-900 border-b-2 border-blue-200 inline-block pb-1">Assets</h2>
-                        </div>
-                        <div className="p-6 space-y-4 flex-1">
-                            <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                <span className="font-medium">Cash & Bank</span>
-                                <span className="font-semibold">{formatRp(data.assets.cash)}</span>
-                            </div>
-                            <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                <span className="font-medium">Inventory Value</span>
-                                <span className="font-semibold">{formatRp(data.assets.inventory)}</span>
-                            </div>
-                            <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                <span className="font-medium">Other Fixed Assets</span>
-                                <span className="font-semibold">{formatRp(data.assets.otherAssets)}</span>
-                            </div>
-                        </div>
-                        <div className="p-6 bg-blue-50 border-t border-blue-100">
-                            <div className="flex justify-between items-center">
-                                <span className="text-lg font-bold text-blue-900">Total Assets</span>
-                                <span className="text-2xl font-black text-blue-700">{formatRp(data.totalAssets)}</span>
-                            </div>
-                        </div>
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden pb-10 print:shadow-none">
+                    {/* Company Header */}
+                    <div className="px-12 pt-10 pb-6 border-b-2 border-gray-300 text-center space-y-1">
+                        <p className="text-xs font-bold uppercase tracking-widest text-gray-500">PT BIG BREW COFFEE INDONESIA</p>
+                        <h2 className="text-2xl font-black text-gray-900 uppercase tracking-wide">NERACA (BALANCE SHEET)</h2>
+                        <p className="text-sm font-semibold text-gray-600">
+                            Per {new Date(date).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                        </p>
+                        <p className="text-xs text-gray-400 font-medium">(Dalam Rupiah Penuh)</p>
                     </div>
 
-                    {/* LIABILITIES & EQUITY */}
-                    <div className="flex flex-col gap-6">
-                        {/* LIABILITIES */}
-                        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                            <div className="p-5 border-b border-gray-200 bg-orange-50/50">
-                                <h2 className="text-xl font-bold text-orange-900 border-b-2 border-orange-200 inline-block pb-1">Liabilities</h2>
+                    <div className="px-12 py-8 max-w-4xl mx-auto font-mono text-sm">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+                            {/* ASSETS */}
+                            <div>
+                                <div className="py-2 border-b-2 border-gray-400 mb-4">
+                                    <span className="font-black text-gray-900 uppercase tracking-wider text-xs">ASET</span>
+                                </div>
+                                <div className="space-y-1">
+                                    <p className="font-bold text-gray-700 text-xs uppercase tracking-wide mb-2">Aset Lancar</p>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700">
+                                        <span>Kas &amp; Bank</span>
+                                        <span>{formatRp(data.assets.cash)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700">
+                                        <span>Persediaan Bahan Baku</span>
+                                        <span>{formatRp(data.assets.inventory)}</span>
+                                    </div>
+
+                                    <p className="font-bold text-gray-700 text-xs uppercase tracking-wide mt-4 mb-2">Aset Tidak Lancar</p>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700 border-b border-dashed border-gray-200 pb-3">
+                                        <span>Aset Tetap (Bersih)</span>
+                                        <span>{formatRp(data.assets.otherAssets)}</span>
+                                    </div>
+
+                                    <div className="flex justify-between items-center py-3 font-black text-gray-900 bg-blue-50 rounded px-3 mt-2">
+                                        <span>JUMLAH ASET</span>
+                                        <span className="text-blue-700">{formatRp(data.totalAssets)}</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="p-6 space-y-4">
-                                <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                    <span className="font-medium">Tax Payable (PB1)</span>
-                                    <span className="font-semibold">{formatRp(data.liabilities.taxPayable)}</span>
+
+                            {/* LIABILITIES & EQUITY */}
+                            <div>
+                                <div className="py-2 border-b-2 border-gray-400 mb-4">
+                                    <span className="font-black text-gray-900 uppercase tracking-wider text-xs">LIABILITAS &amp; EKUITAS</span>
                                 </div>
-                                <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                    <span className="font-medium">Other Liabilities</span>
-                                    <span className="font-semibold">{formatRp(data.liabilities.otherLiabilities)}</span>
-                                </div>
-                                <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-                                    <span className="font-bold text-gray-800">Total Liabilities</span>
-                                    <span className="text-lg font-bold text-orange-700">{formatRp(data.liabilities.total)}</span>
+                                <div className="space-y-1">
+                                    <p className="font-bold text-gray-700 text-xs uppercase tracking-wide mb-2">Liabilitas Jangka Pendek</p>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700">
+                                        <span>Utang Pajak (PB1)</span>
+                                        <span>{formatRp(data.liabilities.taxPayable)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700 border-b border-dashed border-gray-200 pb-3">
+                                        <span>Liabilitas Lain-lain</span>
+                                        <span>{formatRp(data.liabilities.otherLiabilities)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center py-2 pl-4 font-semibold text-gray-800">
+                                        <span>Jumlah Liabilitas</span>
+                                        <span className="text-orange-600">{formatRp(data.liabilities.total)}</span>
+                                    </div>
+
+                                    <p className="font-bold text-gray-700 text-xs uppercase tracking-wide mt-4 mb-2">Ekuitas Pemilik</p>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700">
+                                        <span>Modal Disetor</span>
+                                        <span>{formatRp(data.equity.ownerEquity)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center py-1.5 pl-4 text-gray-700 border-b border-dashed border-gray-200 pb-3">
+                                        <span>Saldo Laba (Rugi) Ditahan</span>
+                                        <span className={data.equity.retainedEarnings < 0 ? "text-red-600" : "text-green-700"}>{formatRp(data.equity.retainedEarnings)}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center py-2 pl-4 font-semibold text-gray-800">
+                                        <span>Jumlah Ekuitas</span>
+                                        <span className="text-purple-700">{formatRp(data.equity.total)}</span>
+                                    </div>
+
+                                    <div className="flex justify-between items-center py-3 font-black text-gray-900 bg-purple-50 rounded px-3 mt-2">
+                                        <span>JUMLAH LIABILITAS &amp; EKUITAS</span>
+                                        <span className="text-purple-700">{formatRp(data.totalLiabilitiesAndEquity)}</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* EQUITY */}
-                        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                            <div className="p-5 border-b border-gray-200 bg-purple-50/50">
-                                <h2 className="text-xl font-bold text-purple-900 border-b-2 border-purple-200 inline-block pb-1">Equity</h2>
-                            </div>
-                            <div className="p-6 space-y-4">
-                                <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                    <span className="font-medium">Owner Equity (Modal)</span>
-                                    <span className="font-semibold">{formatRp(data.equity.ownerEquity)}</span>
-                                </div>
-                                <div className="flex justify-between text-gray-700 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-                                    <span className="font-medium">Retained Earnings (Net Income)</span>
-                                    <span className={`font-semibold ${data.equity.retainedEarnings < 0 ? 'text-red-500' : 'text-green-600'}`}>
-                                        {formatRp(data.equity.retainedEarnings)}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-                                    <span className="font-bold text-gray-800">Total Equity</span>
-                                    <span className="text-lg font-bold text-purple-700">{formatRp(data.equity.total)}</span>
-                                </div>
-                            </div>
+                        {/* Balance check */}
+                        <div className={`mt-8 p-4 rounded-xl text-center font-bold text-sm border-2 ${
+                            data.isBalanced ? "bg-green-50 border-green-300 text-green-800" : "bg-red-50 border-red-300 text-red-800"
+                        }`}>
+                            {data.isBalanced
+                                ? "✓ Neraca Seimbang (Balanced)"
+                                : `⚠ Selisih: ${formatRp(Math.abs(data.totalAssets - data.totalLiabilitiesAndEquity))}`
+                            }
                         </div>
 
-                        {/* TOTAL L&E */}
-                        <div className={`p-6 rounded-2xl shadow-sm border ${data.isBalanced ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-                            <div className="flex justify-between items-center">
+                        {/* Signature Block */}
+                        <div className="mt-12 pt-8 border-t border-gray-300">
+                            <p className="text-xs text-gray-500 text-center mb-10 font-sans">
+                                Ditetapkan di Jakarta, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                            </p>
+                            <div className="grid grid-cols-3 gap-4 text-center font-sans text-xs">
                                 <div>
-                                    <span className={`text-lg font-bold ${data.isBalanced ? 'text-green-900' : 'text-red-900'}`}>Total Liabilities & Equity</span>
-                                    {!data.isBalanced && <p className="text-xs text-red-600 mt-1 font-semibold">Ledger is unbalanced! Diff: {formatRp(data.totalAssets - data.totalLiabilitiesAndEquity)}</p>}
+                                    <div className="h-16 border-b border-gray-400 mb-2"></div>
+                                    <p className="font-bold text-gray-700">Direktur Utama</p>
+                                    <p className="text-gray-400 mt-0.5">___________________</p>
                                 </div>
-                                <span className={`text-2xl font-black ${data.isBalanced ? 'text-green-700' : 'text-red-700'}`}>{formatRp(data.totalLiabilitiesAndEquity)}</span>
+                                <div>
+                                    <div className="h-16 border-b border-gray-400 mb-2"></div>
+                                    <p className="font-bold text-gray-700">Direktur Keuangan</p>
+                                    <p className="text-gray-400 mt-0.5">___________________</p>
+                                </div>
+                                <div>
+                                    <div className="h-16 border-b border-gray-400 mb-2"></div>
+                                    <p className="font-bold text-gray-700">Akuntan Publik</p>
+                                    <p className="text-gray-400 mt-0.5">___________________</p>
+                                </div>
                             </div>
                         </div>
                     </div>

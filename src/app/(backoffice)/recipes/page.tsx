@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Plus, Trash2, ChefHat, Save, Eye, Edit2, ChevronDown, ChevronUp } from "lucide-react";
+import React, { useEffect, useState, useMemo } from "react";
+import { Plus, Trash2, ChefHat, Save, Edit2, ChevronDown, ChevronUp, Search } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 
 interface ProductVariant {
@@ -41,10 +41,12 @@ interface AllRecipeRow {
     variantId: string | null;
     variantName: string;
     ingredientCount: number;
+    cogs: number;
     ingredients: {
         name: string;
         quantity: number;
         unit: string;
+        cost: number;
     }[];
 }
 
@@ -59,7 +61,17 @@ export default function RecipesPage() {
     const [saving, setSaving] = useState(false);
     const [allRecipes, setAllRecipes] = useState<AllRecipeRow[]>([]);
     const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+    const [ingSearch, setIngSearch] = useState("");
+    const [ingTypeFilter, setIngTypeFilter] = useState("");
     const { showAlert, showConfirm } = useAlert();
+
+    const filteredInventoryItems = useMemo(() => {
+        return inventoryItems.filter(item => {
+            const matchesSearch = !ingSearch || item.name.toLowerCase().includes(ingSearch.toLowerCase());
+            const matchesType = !ingTypeFilter || (item as any).type === ingTypeFilter;
+            return matchesSearch && matchesType;
+        });
+    }, [inventoryItems, ingSearch, ingTypeFilter]);
 
     const fetchAllData = async () => {
         try {
@@ -279,6 +291,31 @@ export default function RecipesPage() {
                                 </button>
                             </div>
 
+                            {/* Ingredient search + type filter */}
+                            <div className="px-4 py-3 bg-gray-50/80 border-b border-gray-100 flex gap-2">
+                                <div className="relative flex-1">
+                                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                                    <input
+                                        type="text"
+                                        placeholder="Cari bahan..."
+                                        value={ingSearch}
+                                        onChange={e => setIngSearch(e.target.value)}
+                                        className="w-full pl-8 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-bbc-primary bg-white"
+                                    />
+                                </div>
+                                <select
+                                    value={ingTypeFilter}
+                                    onChange={e => setIngTypeFilter(e.target.value)}
+                                    className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-bbc-primary text-gray-600"
+                                >
+                                    <option value="">Semua Tipe</option>
+                                    <option value="INGREDIENT">Ingredient</option>
+                                    <option value="SEMI_FINISHED">Semi-Finished</option>
+                                    <option value="SUPPLY">Supply</option>
+                                    <option value="PASTRY">Pastry</option>
+                                </select>
+                            </div>
+
                             {loading ? (
                                 <div className="p-8 text-center text-gray-500 italic">Fetching current recipe data...</div>
                             ) : rows.length === 0 ? (
@@ -301,13 +338,13 @@ export default function RecipesPage() {
                                             {rows.map((row, index) => (
                                                 <tr key={index} className="hover:bg-bbc-primary/5 transition-colors group">
                                                     <td className="px-4 py-2">
-                                                        <select 
-                                                            value={row.inventoryItemId} 
-                                                            onChange={(e) => updateRow(index, "inventoryItemId", e.target.value)} 
+                                                        <select
+                                                            value={row.inventoryItemId}
+                                                            onChange={(e) => updateRow(index, "inventoryItemId", e.target.value)}
                                                             className="w-full border-none bg-transparent text-sm focus:ring-0 font-medium text-gray-700"
                                                         >
-                                                            <option value="">Choose item...</option>
-                                                            {inventoryItems.map(item => (
+                                                            <option value="">Pilih bahan{ingSearch ? ` (${filteredInventoryItems.length} hasil)` : ""}...</option>
+                                                            {filteredInventoryItems.map(item => (
                                                                 <option key={item.id} value={item.id}>{item.name}</option>
                                                             ))}
                                                         </select>
@@ -363,13 +400,14 @@ export default function RecipesPage() {
                                 <th className="px-6 py-4">Product / Category</th>
                                 <th className="px-6 py-4">Variant</th>
                                 <th className="px-6 py-4 text-center">Ingredients</th>
+                                <th className="px-6 py-4 text-right">COGS</th>
                                 <th className="px-6 py-4 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {allRecipes.length === 0 ? (
                                 <tr>
-                                    <td colSpan={4} className="px-6 py-12 text-center text-gray-400 italic">No recipes have been built yet.</td>
+                                    <td colSpan={5} className="px-6 py-12 text-center text-gray-400 italic">No recipes have been built yet.</td>
                                 </tr>
                             ) : (
                                 allRecipes.map((recipe) => {
@@ -392,6 +430,9 @@ export default function RecipesPage() {
                                                 </td>
                                                 <td className="px-6 py-4 text-center">
                                                     <span className="text-sm font-bold text-bbc-primary">{recipe.ingredientCount} items</span>
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <span className="text-sm font-bold text-gray-900">Rp {recipe.cogs.toLocaleString("id-ID")}</span>
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center justify-end gap-2">
@@ -421,12 +462,13 @@ export default function RecipesPage() {
                                             </tr>
                                             {isExpanded && (
                                                 <tr className="bg-gray-50/50">
-                                                    <td colSpan={4} className="px-8 py-4 border-t border-gray-100">
+                                                    <td colSpan={5} className="px-8 py-4 border-t border-gray-100">
                                                         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                                                             {recipe.ingredients.map((ing, idx) => (
                                                                 <div key={idx} className="bg-white p-2 rounded border border-gray-100 shadow-sm">
                                                                     <div className="text-[10px] uppercase font-bold text-gray-400">{ing.name}</div>
                                                                     <div className="text-sm font-bold text-gray-700">{ing.quantity} {ing.unit}</div>
+                                                                    {ing.cost > 0 && <div className="text-[10px] text-green-600 font-semibold">Rp {ing.cost.toLocaleString("id-ID")}</div>}
                                                                 </div>
                                                             ))}
                                                         </div>

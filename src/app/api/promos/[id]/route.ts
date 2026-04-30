@@ -27,8 +27,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
     try {
-        await prisma.promo.delete({
+        await prisma.promo.update({
             where: { id: params.id },
+            data: { deletedAt: new Date() }
         });
         return NextResponse.json({ message: "Promo deleted successfully" });
     } catch (error) {

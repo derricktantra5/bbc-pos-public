@@ -4,13 +4,14 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-    Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck, 
+import {
+    Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck,
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
-    ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store, 
+    ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store,
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
-    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote
+    LayoutDashboard, Utensils, Box, UsersRound, Calculator, BarChart3, Heart, CalendarDays, Banknote, Settings, LogOut, Trash2, Clock, RefreshCw
 } from "lucide-react";
+import { useSession, signOut } from "next-auth/react";
 
 const navGroups = [
     {
@@ -37,9 +38,12 @@ const navGroups = [
         icon: Box,
         items: [
             { label: "Inventory Items", href: "/inventory", icon: Warehouse },
+            { label: "Replenishment", href: "/inventory/replenishment", icon: RefreshCw },
             { label: "Batch Recipes", href: "/inventory/batch-recipes", icon: Layers },
+            { label: "Opname History", href: "/inventory/opname-history", icon: ClipboardCheck },
             { label: "Suppliers", href: "/suppliers", icon: Store },
             { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Truck },
+            { label: "Moka Sync", href: "/moka-sync", icon: RefreshCw },
         ]
     },
     {
@@ -49,6 +53,8 @@ const navGroups = [
             { label: "Employees Master", href: "/employees", icon: Users },
             { label: "Attendance Logs", href: "/employees/attendance", icon: ClipboardCheck },
             { label: "Shift Logs", href: "/employees/shifts", icon: CalendarDays },
+            { label: "Jadwal Shift", href: "/employees/schedule", icon: CalendarDays },
+            { label: "Shift Templates", href: "/employees/shift-types", icon: Clock },
             { label: "Cash Advances", href: "/employees/kasbon", icon: CreditCard },
             { label: "Payroll", href: "/employees/payroll", icon: FileText },
         ]
@@ -81,6 +87,14 @@ const navGroups = [
         items: [
             { label: "Members", href: "/members", icon: Award },
         ]
+    },
+    {
+        title: "Configuration",
+        icon: Settings,
+        items: [
+            { label: "Store Settings", href: "/settings", icon: Settings },
+            { label: "Trash Bin", href: "/trash", icon: Trash2 },
+        ]
     }
 ];
 
@@ -92,6 +106,10 @@ export default function BackofficeLayout({
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
     const pathname = usePathname();
+    const { data: session } = useSession();
+
+    const displayName = session?.user.username ?? "Owner";
+    const initials = displayName.slice(0, 2).toUpperCase();
 
     // Auto-open groups that contain the active path
     useEffect(() => {
@@ -185,13 +203,20 @@ export default function BackofficeLayout({
                 
                 <div className="p-4 border-t border-white/10 shrink-0 bg-transparent">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-bbc-primary flex items-center justify-center font-bold text-lg shadow-inner">
-                            A
+                        <div className="w-10 h-10 rounded-full bg-bbc-primary flex items-center justify-center font-bold text-sm shadow-inner shrink-0">
+                            {initials}
                         </div>
-                        <div>
-                            <p className="text-sm font-bold text-white">Admin User</p>
-                            <p className="text-xs text-white/50">Owner</p>
+                        <div className="flex-1 min-w-0">
+                            <p className="text-sm font-bold text-white truncate">{displayName}</p>
+                            <p className="text-xs text-white/50 capitalize">{(session?.user.role ?? "owner").toLowerCase()}</p>
                         </div>
+                        <button
+                            onClick={() => signOut({ callbackUrl: "/login" })}
+                            title="Logout"
+                            className="p-2 rounded-lg text-white/40 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                        >
+                            <LogOut className="w-4 h-4" />
+                        </button>
                     </div>
                 </div>
             </aside>

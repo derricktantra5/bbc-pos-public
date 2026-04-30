@@ -1,9 +1,11 @@
+export const dynamic = "force-dynamic";
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
     const coaList = await prisma.chartOfAccount.findMany({
+      where: { deletedAt: null },
       orderBy: [
         { ledgerGroup: 'asc' },
         { code: 'asc' }

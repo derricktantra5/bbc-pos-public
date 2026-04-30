@@ -24,8 +24,9 @@ model ChartOfAccount {
   expenses     Expense[]
   journalLines JournalLine[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("chart_of_accounts")
 }
@@ -39,6 +40,11 @@ model StoreSetting {
   website        String?
   printerAddress String?  @map("printer_address")
   logoUrl        String?  @map("logo_url")
+  taxRate             Float    @default(10) @map("tax_rate") // PPN percentage, default 10%
+  baristaDiscountRate Float    @default(50) @map("barista_discount_rate") // % discount for barista pricing on Pastry/IQOS
+  fonnteToken         String?  @map("fonnte_token")     // Fonnte API token for WhatsApp alerts
+  fonnteGroupId       String?  @map("fonnte_group_id")  // Default WA group recipient
+  posPin              String   @default("1234") @map("pos_pin") // Global POS security PIN
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
@@ -51,36 +57,57 @@ model Supplier {
   contact String?
   address String? @db.Text
 
-  purchaseOrders PurchaseOrder[]
+  purchaseOrders  PurchaseOrder[]
+  inventoryItems  InventoryItem[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("suppliers")
 }
 
 model Category {
-  id   String @id @default(uuid())
-  name String @unique // "Coffee", "Non-Coffee", "Pastry"
+  id        String @id @default(uuid())
+  name      String @unique // "Coffee", "Non-Coffee", "Pastry"
+  sortOrder Int    @default(0) @map("sort_order")
 
   products Product[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("categories")
 }
 
 model Modifier {
-  id   String @id @default(uuid())
-  name String @unique // "Ice", "Sugar", "Shot"
+  id           String @id @default(uuid())
+  name         String @unique // "ICE LEVEL", "FOAM", "BEANS"
+  selectionMin Int    @default(0) @map("selection_min") // 0 = optional, 1 = required
+  selectionMax Int    @default(1) @map("selection_max") // max options customer can pick
 
-  options ModifierOption[]
+  options  ModifierOption[]
+  products ProductModifier[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("modifiers")
+}
+
+model ProductModifier {
+  id         String @id @default(uuid())
+  productId  String @map("product_id")
+  modifierId String @map("modifier_id")
+  sortOrder  Int    @default(0) @map("sort_order")
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  modifier Modifier @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, modifierId])
+  @@map("product_modifiers")
 }
 
 model ModifierOption {
@@ -120,6 +147,7 @@ model Location {
   opnames        StockOpname[]
   shifts         Shift[]
   transactions   Transaction[]
+  opnameDraft    OpnameDraft?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -127,28 +155,45 @@ model Location {
   @@map("locations")
 }
 
+model OpnameDraft {
+  id         String   @id @default(uuid())
+  locationId String   @unique @map("location_id")
+  data       Json     // Record<inventoryItemId, number | "">
+  savedAt    DateTime @default(now()) @map("saved_at") @updatedAt
+
+  location   Location @relation(fields: [locationId], references: [id])
+
+  @@map("opname_drafts")
+}
+
 model InventoryItem {
   id            String @id @default(uuid())
   name          String @unique
   type          String // "INGREDIENT", "SEMI_FINISHED", "SUPPLY"
-  unit          String // "gram", "ml", "pcs"
+  unit          String // Recipe unit: "gram", "ml", "pcs", "liter", "kg", "shot", "serving"
+  purchaseUnit  String? @map("purchase_unit") // Purchase/counting unit: "BOTTLE", "KG", "GALON", "BAG", "PACK", etc. Null = same as unit
   minStock      Float  @default(0) @map("min_stock")
-  averageCost   Float  @default(0) @map("average_cost") // MA Cost calculated ON RECEIPT
+  averageCost   Float  @default(0) @map("average_cost") // MA Cost per recipe unit (e.g., Rp/ml). Calculated ON RECEIPT
   fixedCogs     Float  @default(0) @map("fixed_cogs") // Legacy field, kept for compatibility
-  defaultSource String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
+  defaultSource    String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
+  deliveryTarget   String @default("WAREHOUSE") @map("delivery_target") // "WAREHOUSE" | "CAFE" — where PO is received
+  unitsPerPkg      Float  @default(1) @map("units_per_pkg") // recipe units per purchase unit (e.g., 700 ml per BOTTLE of Monin). Used for stock deduction conversion
+  supplierId    String? @map("supplier_id")
 
-  stocks          Stock[]
-  recipeDetails   RecipeDetail[]
-  transferItems   TransferItem[]
-  purchaseItems   PurchaseOrderItem[]
-  opnames         StockOpname[]
-  ledgerEntries   StockLedger[]
-  modifierOptions ModifierOption[]
-  batchRecipesAsOutput BatchRecipe[] @relation("BatchOutput")
-  batchRecipeItems     BatchRecipeItem[] @relation("BatchInput")
+  supplier             Supplier?           @relation(fields: [supplierId], references: [id])
+  stocks               Stock[]
+  recipeDetails        RecipeDetail[]
+  transferItems        TransferItem[]
+  purchaseItems        PurchaseOrderItem[]
+  opnames              StockOpname[]
+  ledgerEntries        StockLedger[]
+  modifierOptions      ModifierOption[]
+  batchRecipesAsOutput BatchRecipe[]       @relation("BatchOutput")
+  batchRecipeItems     BatchRecipeItem[]   @relation("BatchInput")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("inventory_items")
 }
@@ -224,24 +269,28 @@ model TransferItem {
 // ============================================
 
 model Product {
-  id           String  @id @default(uuid())
-  name         String @unique
-  categoryId   String? @map("category_id")
-  description  String? @db.Text
-  basePrice    Float   @map("base_price")
-  gojekPrice   Float   @default(0) @map("gojek_price")
-  grabPrice    Float   @default(0) @map("grab_price")
-  imageUrl     String? @map("image_url") // Optional image path for POS display
-  hasModifiers Boolean @default(false) @map("has_modifiers")
-  modifierIds  String? @db.Text
+  id              String  @id @default(uuid())
+  name            String  @unique
+  categoryId      String? @map("category_id")
+  description     String? @db.Text
+  basePrice       Float   @map("base_price")
+  gojekPrice      Float   @default(0) @map("gojek_price")
+  grabPrice       Float   @default(0) @map("grab_price")
+  imageUrl        String? @map("image_url") // Optional image path for POS display
+  hasModifiers    Boolean @default(false) @map("has_modifiers")
+  modifierIds     String? @db.Text
+  baristaEnabled  Boolean @default(false) @map("barista_enabled") // Per-product barista pricing
+  baristaPrice    Float   @default(0) @map("barista_price")       // Fixed barista price (replaces global discount)
 
   category         Category?         @relation(fields: [categoryId], references: [id])
   variants         ProductVariant[]
   recipes          RecipeDetail[]
   transactionItems TransactionItem[]
+  productModifiers ProductModifier[]
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("products")
 }
@@ -282,9 +331,9 @@ model RecipeDetail {
 }
 
 model BatchRecipe {
-  id                 String  @id @default(uuid())
-  outputItemId       String  @map("output_item_id")
-  baseOutputQuantity Float   @map("base_output_quantity")
+  id                 String @id @default(uuid())
+  outputItemId       String @map("output_item_id")
+  baseOutputQuantity Float  @map("base_output_quantity")
 
   outputItem InventoryItem     @relation("BatchOutput", fields: [outputItemId], references: [id])
   items      BatchRecipeItem[]
@@ -296,10 +345,10 @@ model BatchRecipe {
 }
 
 model BatchRecipeItem {
-  id             String  @id @default(uuid())
-  batchRecipeId  String  @map("batch_recipe_id")
-  inputItemId    String  @map("input_item_id")
-  quantityNeeded Float   @map("quantity_needed")
+  id             String @id @default(uuid())
+  batchRecipeId  String @map("batch_recipe_id")
+  inputItemId    String @map("input_item_id")
+  quantityNeeded Float  @map("quantity_needed")
 
   batchRecipe BatchRecipe   @relation(fields: [batchRecipeId], references: [id], onDelete: Cascade)
   inputItem   InventoryItem @relation("BatchInput", fields: [inputItemId], references: [id])
@@ -315,11 +364,12 @@ model BatchRecipeItem {
 // ============================================
 
 model Member {
-  id       String @id @default(uuid())
-  name     String
-  phone    String @unique
-  cupCount Int    @default(0) @map("cup_count")
-  qrCode   String? @unique @map("qr_code") // UUID-based QR identifier
+  id            String  @id @default(uuid())
+  name          String
+  phone         String  @unique
+  cupCount      Int     @default(0) @map("cup_count")
+  qrCode        String? @unique @map("qr_code") // UUID-based QR identifier
+  walletBalance Float   @default(0) @map("wallet_balance") // Pre-loaded credit for drinks
 
   transactions Transaction[]
 
@@ -337,13 +387,14 @@ model Transaction {
   id             String   @id @default(uuid())
   date           DateTime @default(now())
   totalGross     Float    @map("total_gross")
-  paymentMethod  String   @map("payment_method") // "CASH", "EDC", "GRABFOOD", "GOFOOD", "QRIS"
+  paymentMethod  String   @map("payment_method") // "CASH", "EDC_BCA", "EDC_MANDIRI", "BARISTA", "GRABFOOD", "GOFOOD"
   cogsTotal      Float    @default(0) @map("cogs_total")
   taxAmount      Float    @default(0) @map("tax_amount")
   discountAmount Float    @default(0) @map("discount_amount")
   memberId       String?  @map("member_id")
   locationId     String?  @map("location_id")
 
+  source     String  @default("BBC_POS") @map("source") // BBC_POS, MOKA
   status     String  @default("COMPLETED") // COMPLETED, VOIDED
   voidReason String? @map("void_reason")
 
@@ -379,35 +430,69 @@ model TransactionItem {
 // EMPLOYEES, ATTENDANCE & KASBON
 // ============================================
 
+model User {
+  id           String    @id @default(uuid())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  role         String    @default("BARISTA") // "OWNER" | "BARISTA"
+  isActive     Boolean   @default(true) @map("is_active")
+  employeeId   String?   @map("employee_id")
+  employee     Employee? @relation(fields: [employeeId], references: [id])
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
 model Employee {
-  id         String @id @default(uuid())
-  name       String
-  role       String @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
-  baseSalary Float  @map("base_salary")
-  pin        String @default("1234")
+  id          String  @id @default(uuid())
+  name        String
+  role        String  @default("BARISTA") // "BARISTA", "MANAGER", "ADMIN"
+  baseSalary  Float   @map("base_salary")
+  pin         String  @default("1234")
+  position    String  @default("FULLTIME") // "HEADBAR" | "FULLTIME" | "PARTTIME"
+  wageType    String  @default("PER_MONTH") @map("wage_type") // "PER_MONTH" | "PER_SHIFT"
+  shiftRate   Float   @default(0) @map("shift_rate") // rate per shift (used when wageType = PER_SHIFT)
+  tunjangan   Float   @default(0) // monthly fixed allowance added on top of base/shift salary
+  defaultDays String? @map("default_days") // JSON: ["MON","TUE","WED","THU"]
 
-  attendances  Attendance[]
-  cashAdvances CashAdvance[]
-  payrolls     Payroll[]
+  attendances     Attendance[]
+  cashAdvances    CashAdvance[]
+  payrolls        Payroll[]
+  users           User[]
+  allowance       EmployeeAllowance?
+  scheduledShifts ScheduledShift[]
+  coverShifts     ScheduledShift[]   @relation("CoverRelation")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("employees")
 }
 
 model Attendance {
-  id           String   @id @default(uuid())
-  employeeId   String   @map("employee_id")
-  type         String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
-  timestamp    DateTime @default(now())
-  photoUrl     String?  @map("photo_url") @db.Text
-  latitude     Float?
-  longitude    Float?
-  isLate       Boolean  @default(false) @map("is_late")
-  isOutOfRange Boolean  @default(false) @map("is_out_of_range")
+  id               String   @id @default(uuid())
+  employeeId       String   @map("employee_id")
+  type             String   @default("CLOCK_IN") // "CLOCK_IN" or "CLOCK_OUT"
+  shiftType        String?  @map("shift_type")   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
+  timestamp        DateTime @default(now())
+  photoUrl         String?  @map("photo_url") @db.MediumText
+  latitude         Float?
+  longitude        Float?
+  isLate           Boolean  @default(false) @map("is_late")
+  isOutOfRange     Boolean  @default(false) @map("is_out_of_range")
+  shiftTemplateId  String?  @map("shift_template_id")
+  scheduledShiftId String?  @map("scheduled_shift_id")
+  lateMinutes      Int      @default(0) @map("late_minutes")
+  latePenalty      Float    @default(0) @map("late_penalty")
+  hoursWorked      Float?   @map("hours_worked") // NULL = full shift (8h), otherwise prorated
+  customStartTime  String?  @map("custom_start_time") // "19:00" — override jam masuk for late calc
+  customEndTime    String?  @map("custom_end_time") // "14:30" — override jam pulang for proration
 
-  employee Employee @relation(fields: [employeeId], references: [id])
+  employee       Employee        @relation(fields: [employeeId], references: [id])
+  shiftTemplate  ShiftTemplate?  @relation(fields: [shiftTemplateId], references: [id])
+  scheduledShift ScheduledShift? @relation(fields: [scheduledShiftId], references: [id])
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -426,6 +511,7 @@ model Expense {
   coa ChartOfAccount? @relation(fields: [coaId], references: [id])
 
   createdAt    DateTime       @default(now()) @map("created_at")
+  deletedAt    DateTime?      @map("deleted_at")
   JournalEntry JournalEntry[]
 
   @@map("expenses")
@@ -443,14 +529,17 @@ model PurchaseOrder {
   date           DateTime @default(now())
   status         String   @default("PENDING") // PENDING, PARTIAL_RECEIVED, COMPLETED, CANCELLED
   totalAmount    Float    @map("total_amount")
+  isPrepaid      Boolean  @default(false) @map("is_prepaid") // Sudah dibayar di muka
+  source         String?  @map("source") // e.g. "replenishment" — origin of the PO
 
   location Location            @relation(fields: [locationId], references: [id])
   supplier Supplier?           @relation(fields: [supplierId], references: [id])
   items    PurchaseOrderItem[]
   receipts POReceipt[]         @relation("POToReceipt")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("purchase_orders")
 }
@@ -477,6 +566,8 @@ model POReceipt {
   date            DateTime @default(now())
   amountBilled    Float    @map("amount_billed")
   paymentStatus   String   @default("UNPAID") // UNPAID, PARTIAL, PAID
+  invoiceNumber   String?  @map("invoice_number") // Nomor faktur / surat jalan supplier
+  photoUrl        String?  @db.MediumText @map("photo_url") // Base64 delivery photo from barista
 
   purchaseOrder PurchaseOrder   @relation("POToReceipt", fields: [purchaseOrderId], references: [id])
   items         POReceiptItem[]
@@ -539,8 +630,9 @@ model CashAdvance {
   description String?  @db.Text
   date        DateTime @default(now())
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("cash_advances")
 }
@@ -556,6 +648,11 @@ model Payroll {
   totalCashAdvanceDeduction Float    @default(0) @map("total_cash_advance_deduction")
   netSalary                 Float    @map("net_salary")
   date                      DateTime @default(now())
+  shiftEarnings             Float    @default(0) @map("shift_earnings")
+  mealAllowance             Float    @default(0) @map("meal_allowance")
+  transportAllowance        Float    @default(0) @map("transport_allowance")
+  revenueBonusAmount        Float    @default(0) @map("revenue_bonus_amount")
+  punctualityBonusAmount    Float    @default(0) @map("punctuality_bonus_amount")
 
   createdAt    DateTime       @default(now()) @map("created_at")
   JournalEntry JournalEntry[]
@@ -617,6 +714,81 @@ model Tax {
   @@map("taxes")
 }
 
+model ShiftType {
+  id        String   @id @default(uuid())
+  name      String   // e.g. "Pagi", "Long Shift", "Middle", "Malam"
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("shift_types")
+}
+
+model ShiftTemplate {
+  id                   String   @id @default(uuid())
+  name                 String   // "Pagi Weekday", "Sore Weekend", "Middle", "Malam"
+  positionType         String   @default("ALL") @map("position_type") // "FULLTIME" | "PARTTIME" | "ALL"
+  dayType              String   @default("ALL") @map("day_type") // "WEEKDAY" | "WEEKEND" | "ALL"
+  startTime            String   @map("start_time") // "08:30"
+  endTime              String   @map("end_time") // "16:45"
+  isLongShift          Boolean  @default(false) @map("is_long_shift")
+  wageMultiplier       Float    @default(1.0) @map("wage_multiplier")
+  lateToleranceMinutes Int      @default(0) @map("late_tolerance_minutes")
+  isActive             Boolean  @default(true) @map("is_active")
+  attendances          Attendance[]
+  scheduledShifts      ScheduledShift[]
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("shift_templates")
+}
+
+model ScheduledShift {
+  id              String   @id @default(uuid())
+  employeeId      String   @map("employee_id")
+  shiftTemplateId String   @map("shift_template_id")
+  scheduledDate   DateTime @map("scheduled_date")
+  status          String   @default("SCHEDULED") // "SCHEDULED"|"COVERED"|"ABSENT"|"CANCELLED"
+  coveredById     String?  @map("covered_by_id")
+
+  employee      Employee      @relation(fields: [employeeId], references: [id])
+  shiftTemplate ShiftTemplate @relation(fields: [shiftTemplateId], references: [id])
+  coveredBy     Employee?     @relation("CoverRelation", fields: [coveredById], references: [id])
+  attendances   Attendance[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("scheduled_shifts")
+}
+
+model EmployeeAllowance {
+  id               String   @id @default(uuid())
+  employeeId       String   @unique @map("employee_id")
+  employee         Employee @relation(fields: [employeeId], references: [id])
+  mealPerShift     Float    @default(25000) @map("meal_per_shift")
+  mealLongShiftX2  Boolean  @default(true) @map("meal_long_shift_x2")
+  transportMonthly Float    @default(0) @map("transport_monthly")
+  revenueBonus     Boolean  @default(false) @map("revenue_bonus")
+  revenueBonusRate Float    @default(0) @map("revenue_bonus_rate")
+  punctualityBonus Float    @default(0) @map("punctuality_bonus")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("employee_allowances")
+}
+
+model LatePenaltyRule {
+  id            String   @id @default(uuid())
+  minMinutes    Int      @map("min_minutes")
+  maxMinutes    Int?     @map("max_minutes") // null = unlimited
+  penaltyAmount Float    @map("penalty_amount")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("late_penalty_rules")
+}
+
 model Promo {
   id        String   @id @default(uuid())
   name      String // e.g. "Opening Promo"
@@ -624,9 +796,10 @@ model Promo {
   type      String // "PERCENTAGE", "FLAT"
   value     Float
   targetIds String?  @map("target_ids") @db.Text // JSON array of product/category IDs
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   @@map("promos")
 }
@@ -638,6 +811,7 @@ model Shift {
   closedAt   DateTime? @map("closed_at")
   openedBy   String?   @map("opened_by")
   closedBy   String?   @map("closed_by")
+  shiftType  String    @default("PAGI") @map("shift_type") // "PAGI" | "MIDDLE" | "MALAM" | "LONG"
 
   startingCash Float  @default(0) @map("starting_cash")
   expectedCash Float  @default(0) @map("expected_cash")

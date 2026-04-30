@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { 
-  format, addMonths, subMonths, startOfMonth, endOfMonth, 
-  startOfWeek, endOfWeek, isSameMonth, isSameDay, addDays, 
-  isWithinInterval, isBefore, startOfDay, endOfDay,
-  startOfToday, startOfYesterday, endOfYesterday, subWeeks, 
+import {
+  format, addMonths, subMonths, startOfMonth, endOfMonth,
+  startOfWeek, endOfWeek, isSameMonth, isSameDay, addDays, subDays,
+  isWithinInterval, isBefore, startOfDay, endOfDay, isAfter,
+  startOfToday, startOfYesterday, endOfYesterday, subWeeks,
   startOfYear, endOfYear, subYears
 } from "date-fns";
 import { id } from "date-fns/locale";
@@ -117,6 +117,9 @@ export default function DateRangePicker({ value, onChange, placeholder = "Pilih 
     if (newRange.from) {
       setCurrentMonth(startOfMonth(newRange.from));
     }
+    // Apply immediately — no need to press "Terapkan"
+    onChange(newRange);
+    setIsOpen(false);
   };
 
   const handleDayClick = (date: Date) => {
@@ -210,17 +213,51 @@ export default function DateRangePicker({ value, onChange, placeholder = "Pilih 
     return placeholder;
   };
 
+  const shiftPeriod = (direction: "prev" | "next") => {
+    if (!value.from || !value.to) return;
+    // Calculate span using startOfDay to avoid endOfDay 23:59:59 rounding issue
+    const days = Math.round((startOfDay(value.to).getTime() - startOfDay(value.from).getTime()) / 86400000) + 1;
+    const newFrom = direction === "prev" ? subDays(value.from, days) : addDays(value.from, days);
+    const newTo = direction === "prev" ? subDays(value.to, days) : addDays(value.to, days);
+    if (direction === "next" && isAfter(newFrom, new Date())) return;
+    onChange({
+      from: startOfDay(newFrom),
+      to: direction === "next" && isAfter(newTo, new Date()) ? endOfDay(new Date()) : endOfDay(newTo),
+    });
+  };
+
+  const canGoNext = value.to ? !isSameDay(value.to, new Date()) && !isAfter(value.to, new Date()) : false;
+
   return (
     <div className={`relative ${className}`} ref={popoverRef}>
-      {/* Trigger Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 transition-colors focus:ring-2 focus:ring-bbc-primary focus:outline-none"
-      >
-        <CalendarIcon className="w-5 h-5 text-gray-500" />
-        <span className="font-medium whitespace-nowrap">{formatButtonDisplay()}</span>
-      </button>
+      {/* Trigger with nav arrows */}
+      <div className="flex items-center gap-0">
+        <button
+          type="button"
+          onClick={() => shiftPeriod("prev")}
+          className="p-2.5 bg-white border border-gray-300 border-r-0 rounded-l-lg text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors"
+          title="Periode sebelumnya"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex items-center gap-2 bg-white border border-gray-300 px-4 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50 transition-colors focus:ring-2 focus:ring-bbc-primary focus:outline-none"
+        >
+          <CalendarIcon className="w-5 h-5 text-gray-500" />
+          <span className="font-medium whitespace-nowrap">{formatButtonDisplay()}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => shiftPeriod("next")}
+          disabled={!canGoNext}
+          className="p-2.5 bg-white border border-gray-300 border-l-0 rounded-r-lg text-gray-500 hover:bg-gray-50 hover:text-gray-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          title="Periode berikutnya"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
 
       {/* Popover */}
       {isOpen && (
