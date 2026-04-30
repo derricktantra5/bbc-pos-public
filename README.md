@@ -28,12 +28,11 @@ npx prisma studio    # DB browser
 ```bash
 ssh bbc-vps
 cd /var/www/bbc-pos
-git pull origin polish
+git pull origin main
 npm run build
 pm2 restart bbc-pos
 ```
 
 ## Key Docs
 - `CLAUDE.md` — Project conventions & rules
-- `AGENTS.md` — WA bot API reference
 - `docs/` — Architecture & schema docs
