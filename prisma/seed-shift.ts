@@ -44,29 +44,29 @@ async function main() {
     }
 
     // 3. Update employee positions + defaultDays + create allowances
-    // Known employees: Suji=HEADBAR, Vera/Antoni/Steven=FULLTIME, Adellyo/Ezra/Wen=PARTTIME
+    // Known employees: Employee 1=HEADBAR, Employee 2/3/4=FULLTIME, Employee 5/6/7=PARTTIME
     const positionMap: Record<string, string> = {
-        "suji":    "HEADBAR",
-        "vera":    "FULLTIME",
-        "antoni":  "FULLTIME",
-        "steven":  "FULLTIME",
-        "adellyo": "PARTTIME",
-        "ezra":    "PARTTIME",
-        "wen":     "PARTTIME",
+        "employee1": "HEADBAR",
+        "employee2": "FULLTIME",
+        "employee3": "FULLTIME",
+        "employee4": "FULLTIME",
+        "employee5": "PARTTIME",
+        "employee6": "PARTTIME",
+        "employee7": "PARTTIME",
     };
 
     const DAYS_ALL = JSON.stringify(["MON","TUE","WED","THU","FRI","SAT","SUN"]);
-    const DAYS_ADELLYO = JSON.stringify(["MON","TUE","WED","THU"]);
-    const DAYS_WEN = JSON.stringify(["FRI","SAT","SUN"]);
+    const DAYS_EMP5 = JSON.stringify(["MON","TUE","WED","THU"]);
+    const DAYS_EMP7 = JSON.stringify(["FRI","SAT","SUN"]);
 
     const defaultDaysMap: Record<string, string> = {
-        "suji":    DAYS_ALL,
-        "vera":    DAYS_ALL,
-        "antoni":  DAYS_ALL,
-        "steven":  DAYS_ALL,
-        "adellyo": DAYS_ADELLYO,
-        "wen":     DAYS_WEN,
-        "ezra":    DAYS_ALL,
+        "employee1": DAYS_ALL,
+        "employee2": DAYS_ALL,
+        "employee3": DAYS_ALL,
+        "employee4": DAYS_ALL,
+        "employee5": DAYS_EMP5,
+        "employee7": DAYS_EMP7,
+        "employee6": DAYS_ALL,
     };
 
     const allowanceByPosition: Record<string, {

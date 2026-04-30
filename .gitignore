@@ -36,6 +36,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# security / internal
+AGENTS.md
+.env.development
+.env.staging
+
 /src/generated/prisma
 .env.production
 android/
