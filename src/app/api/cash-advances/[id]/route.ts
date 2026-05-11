@@ -4,9 +4,15 @@ import { prisma } from "@/lib/prisma";
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
     try {
         const body = await req.json();
+        const { monthlyDeduction, description, status } = body;
+        const updateData: any = {};
+        if (monthlyDeduction !== undefined) updateData.monthlyDeduction = monthlyDeduction ? parseFloat(monthlyDeduction) : null;
+        if (description !== undefined) updateData.description = description;
+        if (status !== undefined) updateData.status = status;
+
         const cashAdvance = await prisma.cashAdvance.update({
             where: { id: params.id },
-            data: body // can submit status "PAID" or updated amount manually
+            data: updateData
         });
         return NextResponse.json(cashAdvance);
     } catch (error: any) {

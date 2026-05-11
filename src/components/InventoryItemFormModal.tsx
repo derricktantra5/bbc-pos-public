@@ -202,6 +202,27 @@ export default function InventoryItemFormModal({ isOpen, onClose, onSaved, initi
                         </div>
                     )}
 
+                    {/* caseSize — items per case/dus (e.g. 6 PCS per DUS for milk) */}
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">
+                            Case Size — items per DUS / pack besar
+                        </label>
+                        <input
+                            type="number"
+                            name="caseSize"
+                            value={(formData as any).caseSize || 1}
+                            onChange={handleChange}
+                            min="1"
+                            step="1"
+                            placeholder="1 = no DUS tier; 6 = 1 DUS = 6 unit"
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-bbc-primary focus:ring-1 focus:ring-bbc-primary"
+                        />
+                        <p className="text-xs text-gray-400 mt-1">
+                            Kalau barang datang per DUS (mis. susu 1 dus = 6 botol), set 6.
+                            Receive page akan show toggle DUS / {formData.purchaseUnit || formData.unit} otomatis.
+                        </p>
+                    </div>
+
                     {/* Avg Cost */}
                     <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-1">

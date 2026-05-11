@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight, Download, FileImage, History } from "lucide-react";
+import { Wallet, ChevronDown, ChevronUp, Printer, CheckSquare, Square, Loader2, ChevronLeft, ChevronRight, Download, FileImage, History, Edit3 } from "lucide-react";
 import { useAlert } from "@/components/ui/AlertContext";
 import { format, startOfMonth, endOfMonth, subMonths, addMonths } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
-type AttendanceDetail = { date: string; shiftName: string; multiplier: number; latePenalty: number; lateMinutes: number };
+type AttendanceDetail = { date: string; shiftName: string; multiplier: number; mealAmount: number; latePenalty: number; lateMinutes: number };
+
+type KasbonPayment = { id: string; paid: number; remaining: number };
 
 type PayrollPreview = {
     employeeId: string;
@@ -28,6 +30,8 @@ type PayrollPreview = {
     totalCashAdvanceDeduction: number;
     netSalary: number;
     attendanceDetails: AttendanceDetail[];
+    kasbonIds: string[];
+    kasbonPayments: KasbonPayment[];
 };
 
 const fRp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
@@ -54,6 +58,8 @@ export default function PayrollPage() {
     const [paidIds, setPaidIds] = useState<Set<string>>(new Set());
     const [showHistory, setShowHistory] = useState(false);
     const [historyData, setHistoryData] = useState<any[]>([]);
+    const [customKasbonDeductions, setCustomKasbonDeductions] = useState<Record<string, number | undefined>>({});
+    const [editingKasbon, setEditingKasbon] = useState<Set<string>>(new Set());
 
     const periodStart = format(startOfMonth(monthDate), "yyyy-MM-dd");
     const periodEnd = format(new Date() < endOfMonth(monthDate) ? new Date() : endOfMonth(monthDate), "yyyy-MM-dd");
@@ -61,7 +67,19 @@ export default function PayrollPage() {
     const fetchPreview = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/payroll/preview?periodStart=${periodStart}&periodEnd=${periodEnd}`);
+            // Build customKasbonDeductions query param from non-empty values
+            const customDeductions: Record<string, number> = {};
+            for (const [empId, val] of Object.entries(customKasbonDeductions)) {
+                if (val !== undefined && val !== null && !isNaN(val)) {
+                    customDeductions[empId] = val;
+                }
+            }
+            const query = new URLSearchParams({ periodStart, periodEnd });
+            if (Object.keys(customDeductions).length > 0) {
+                query.set("customKasbonDeductions", JSON.stringify(customDeductions));
+            }
+
+            const res = await fetch(`/api/payroll/preview?${query.toString()}`);
             if (!res.ok) throw new Error("Failed to fetch preview");
             const data = await res.json();
             setPreviews(data);
@@ -139,6 +157,15 @@ export default function PayrollPage() {
         );
         if (!confirmed) return;
 
+        // Build customKasbonDeductions from current state for selected employees
+        const customDeductions: Record<string, number> = {};
+        for (const empId of selectedPreviews.map(p => p.employeeId)) {
+            const val = customKasbonDeductions[empId];
+            if (val !== undefined && val !== null && !isNaN(val)) {
+                customDeductions[empId] = val;
+            }
+        }
+
         setPaying(true);
         try {
             const res = await fetch("/api/payroll/bulk", {
@@ -148,6 +175,7 @@ export default function PayrollPage() {
                     periodStart,
                     periodEnd,
                     employeeIds: selectedPreviews.map(p => p.employeeId),
+                    customKasbonDeductions: Object.keys(customDeductions).length > 0 ? customDeductions : undefined,
                 }),
             });
 
@@ -416,6 +444,42 @@ export default function PayrollPage() {
                                                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${POS_COLORS[p.position] || "bg-gray-100 text-gray-600"}`}>
                                                     {p.position} · {p.wageType === "PER_SHIFT" ? "Per Shift" : "Bulanan"}
                                                 </span>
+                                                {/* Kasbon mini summary */}
+                                                {p.unpaidKasbonBalance > 0 && (
+                                                    <div className="mt-1.5 flex items-center gap-1.5">
+                                                        <span className="text-[10px] text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded font-medium">
+                                                            Hutang: {fRp(p.unpaidKasbonBalance)}
+                                                        </span>
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); setEditingKasbon(prev => { const n = new Set(prev); if (n.has(p.employeeId)) n.delete(p.employeeId); else n.add(p.employeeId); return n; }); }}
+                                                            className="text-[10px] text-bbc-primary hover:underline flex items-center gap-0.5"
+                                                        >
+                                                            <Edit3 className="w-3 h-3" /> {editingKasbon.has(p.employeeId) ? "tutup" : "edit"}
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {/* Editable kasbon deduction */}
+                                                {editingKasbon.has(p.employeeId) && p.unpaidKasbonBalance > 0 && (
+                                                    <div className="mt-1.5 flex items-center gap-2">
+                                                        <label className="text-[10px] text-gray-500">Bayar bulan ini:</label>
+                                                        <input
+                                                            type="number"
+                                                            min={0}
+                                                            max={p.unpaidKasbonBalance}
+                                                            value={customKasbonDeductions[p.employeeId] ?? Math.min(p.totalCashAdvanceDeduction, p.unpaidKasbonBalance)}
+                                                            onChange={(e) => {
+                                                                const val = parseFloat(e.target.value);
+                                                                setCustomKasbonDeductions(prev => ({ ...prev, [p.employeeId]: isNaN(val) ? undefined : Math.min(val, p.unpaidKasbonBalance) }));
+                                                            }}
+                                                            onBlur={() => {
+                                                                // Re-fetch preview with new custom deduction
+                                                                fetchPreview();
+                                                            }}
+                                                            className="w-24 text-[11px] px-2 py-1 border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-bbc-primary"
+                                                        />
+                                                        <span className="text-[10px] text-gray-400">max {fRp(p.unpaidKasbonBalance)}</span>
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="text-center px-2 py-3 font-bold text-gray-700">{p.shiftsWorked}</td>
                                             <td className="text-right px-2 py-3 font-mono text-gray-700">{fRpShort(p.shiftEarnings)}</td>
@@ -437,52 +501,86 @@ export default function PayrollPage() {
                         </table>
                     </div>
 
-                    {/* Expanded attendance details as table */}
+                    {/* Expanded attendance details — cards on mobile, table on desktop */}
                     {previews.filter(p => expanded.has(p.employeeId)).map(p => (
                         <div key={`detail-${p.employeeId}`} className="border-t-2 border-bbc-primary/20">
-                            <div className="px-6 py-3 bg-gray-50 border-b border-gray-100">
+                            <div className="px-4 sm:px-6 py-3 bg-gray-50 border-b border-gray-100">
                                 <p className="text-xs font-bold text-bbc-primary uppercase">{p.employeeName} — {p.shiftsWorked} shift · {p.lateCount > 0 ? `${p.lateCount} telat` : "Tidak telat"}</p>
                             </div>
+
+                            {/* Desktop table */}
+                            <div className="hidden sm:block overflow-x-auto">
                             <table className="w-full text-xs">
                                 <thead className="bg-gray-50">
                                     <tr>
-                                        <th className="text-left px-6 py-2 font-semibold text-gray-500">No</th>
-                                        <th className="text-left px-3 py-2 font-semibold text-gray-500">Tanggal</th>
-                                        <th className="text-left px-3 py-2 font-semibold text-gray-500">Hari</th>
-                                        <th className="text-left px-3 py-2 font-semibold text-gray-500">Shift</th>
-                                        <th className="text-center px-3 py-2 font-semibold text-gray-500">Rate</th>
-                                        <th className="text-right px-3 py-2 font-semibold text-gray-500">Gaji Shift</th>
-                                        <th className="text-right px-3 py-2 font-semibold text-gray-500">Makan</th>
-                                        <th className="text-right px-3 py-2 font-semibold text-gray-500">Telat</th>
-                                        <th className="text-right px-6 py-2 font-semibold text-gray-500">Denda</th>
+                                        <th className="text-left px-4 py-2 font-semibold text-gray-500">No</th>
+                                        <th className="text-left px-2 py-2 font-semibold text-gray-500">Tanggal</th>
+                                        <th className="text-left px-2 py-2 font-semibold text-gray-500">Shift</th>
+                                        <th className="text-center px-2 py-2 font-semibold text-gray-500">Rate</th>
+                                        <th className="text-right px-2 py-2 font-semibold text-gray-500">Gaji</th>
+                                        <th className="text-right px-2 py-2 font-semibold text-gray-500">Makan</th>
+                                        <th className="text-right px-2 py-2 font-semibold text-gray-500">Telat</th>
+                                        <th className="text-right px-4 py-2 font-semibold text-gray-500">Denda</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-50">
                                     {p.attendanceDetails.map((att, i) => {
                                         const shiftPay = (p.shiftRate || 0) * att.multiplier;
-                                        const mealPay = 25000 * (att.multiplier >= 2 ? 2 : 1);
+                                        const mealPay = att.mealAmount || 0;
                                         return (
                                             <tr key={i} className={att.latePenalty > 0 ? "bg-red-50/50" : ""}>
-                                                <td className="px-6 py-2 text-gray-400">{i + 1}</td>
-                                                <td className="px-3 py-2 font-medium text-gray-700">{format(new Date(att.date), "dd MMM yyyy")}</td>
-                                                <td className="px-3 py-2 text-gray-500">{format(new Date(att.date), "EEEE", { locale: localeId })}</td>
-                                                <td className="px-3 py-2 font-medium text-gray-700">{att.shiftName}</td>
-                                                <td className="px-3 py-2 text-center">
+                                                <td className="px-4 py-2 text-gray-400">{i + 1}</td>
+                                                <td className="px-2 py-2 font-medium text-gray-700">{format(new Date(att.date), "dd MMM")}</td>
+                                                <td className="px-2 py-2 font-medium text-gray-700">{att.shiftName}</td>
+                                                <td className="px-2 py-2 text-center">
                                                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                                         att.multiplier > 1 ? "bg-orange-100 text-orange-700" :
                                                         att.multiplier < 1 ? "bg-blue-100 text-blue-700" :
                                                         "bg-gray-100 text-gray-600"
                                                     }`}>{att.multiplier}x</span>
                                                 </td>
-                                                <td className="px-3 py-2 text-right font-mono text-gray-700">{p.wageType === "PER_SHIFT" ? fRp(shiftPay) : "—"}</td>
-                                                <td className="px-3 py-2 text-right font-mono text-gray-700">{fRp(mealPay)}</td>
-                                                <td className="px-3 py-2 text-right text-gray-500">{att.lateMinutes > 0 ? `${att.lateMinutes} mnt` : "—"}</td>
-                                                <td className="px-6 py-2 text-right font-mono font-bold text-red-500">{att.latePenalty > 0 ? `-${fRp(att.latePenalty)}` : "—"}</td>
+                                                <td className="px-2 py-2 text-right font-mono text-gray-700">{p.wageType === "PER_SHIFT" ? fRp(shiftPay) : "—"}</td>
+                                                <td className="px-2 py-2 text-right font-mono text-gray-700">{fRp(mealPay)}</td>
+                                                <td className="px-2 py-2 text-right text-gray-500">{att.lateMinutes > 0 ? `${att.lateMinutes} mnt` : "—"}</td>
+                                                <td className="px-4 py-2 text-right font-mono font-bold text-red-500">{att.latePenalty > 0 ? `-${fRp(att.latePenalty)}` : "—"}</td>
                                             </tr>
                                         );
                                     })}
                                 </tbody>
                             </table>
+                            </div>
+
+                            {/* Mobile cards */}
+                            <div className="sm:hidden divide-y divide-gray-100">
+                                {p.attendanceDetails.map((att, i) => {
+                                    const shiftPay = (p.shiftRate || 0) * att.multiplier;
+                                    const mealPay = att.mealAmount || 0;
+                                    return (
+                                        <div key={i} className={`px-4 py-2.5 text-xs ${att.latePenalty > 0 ? "bg-red-50/50" : ""}`}>
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-gray-400 font-mono w-5">{i + 1}</span>
+                                                    <span className="font-medium text-gray-700">{format(new Date(att.date), "dd MMM")}</span>
+                                                    <span className="font-medium text-gray-800">{att.shiftName}</span>
+                                                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                                        att.multiplier > 1 ? "bg-orange-100 text-orange-700" :
+                                                        att.multiplier < 1 ? "bg-blue-100 text-blue-700" :
+                                                        "bg-gray-100 text-gray-600"
+                                                    }`}>{att.multiplier}x</span>
+                                                </div>
+                                                {att.latePenalty > 0 && (
+                                                    <span className="font-mono font-bold text-red-500">-{fRp(att.latePenalty)}</span>
+                                                )}
+                                            </div>
+                                            <div className="flex gap-4 mt-1 text-[11px] text-gray-500">
+                                                {p.wageType === "PER_SHIFT" && <span>Gaji: {fRp(shiftPay)}</span>}
+                                                <span>Makan: {fRp(mealPay)}</span>
+                                                {att.lateMinutes > 0 && <span>Telat: {att.lateMinutes} mnt</span>}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     ))}
                 </div>

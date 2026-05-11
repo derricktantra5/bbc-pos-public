@@ -16,7 +16,7 @@ export default function CashWithdrawalsPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [formData, setFormData] = useState({
         date: new Date().toISOString().split('T')[0],
-        ledgerGroup: "OPERATIONAL",
+        ledgerGroup: "EQUITY",
         accountName: "",
         amount: "",
         description: ""
@@ -44,11 +44,14 @@ export default function CashWithdrawalsPage() {
         fetchExpenses();
     }, []);
 
-    const filteredExpenses = expenses.filter((exp) => 
-        Object.values(exp).some(val => 
-            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
-        )
-    );
+    // Withdrawals: only EQUITY-group entries (dividends, owner draws, capital injections) — NOT P&L expenses
+    const filteredExpenses = expenses
+        .filter((exp) => exp.ledgerGroup === "EQUITY")
+        .filter((exp) =>
+            !searchQuery || Object.values(exp).some(val =>
+                val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+            )
+        );
 
     const totalOutflow = filteredExpenses.reduce((sum, item) => sum + Number(item.amount), 0);
 
@@ -72,7 +75,7 @@ export default function CashWithdrawalsPage() {
                 setIsModalOpen(false);
                 setFormData({
                     date: new Date().toISOString().split('T')[0],
-                    ledgerGroup: "OPERATIONAL",
+                    ledgerGroup: "EQUITY",
                     accountName: "",
                     amount: "",
                     description: ""
@@ -92,8 +95,8 @@ export default function CashWithdrawalsPage() {
         <div className="p-8 max-w-7xl mx-auto space-y-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold font-open-sauce text-gray-900">Cash Withdrawals & OPEX</h1>
-                    <p className="text-gray-500 text-sm mt-1">Record manual operational expenses, dividends, and non-barista payroll directly to Ledger</p>
+                    <h1 className="text-2xl font-bold font-open-sauce text-gray-900">Cash Withdrawals</h1>
+                    <p className="text-gray-500 text-sm mt-1">Owner drawings, dividen, capital injection — non-P&L equity flows. Untuk OPEX harian, pake page <a href="/finance/opex" className="text-bbc-primary underline">OPEX Tracker</a>.</p>
                 </div>
                 <div className="bg-red-50 border border-red-100 p-4 rounded-xl shadow-sm min-w-[200px] text-right">
                     <p className="text-xs text-red-600 font-semibold uppercase tracking-wider">Total Cash Outflow</p>
@@ -209,18 +212,14 @@ export default function CashWithdrawalsPage() {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Ledger Group</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Withdrawal Type</label>
                                     <select
                                         required
                                         value={formData.ledgerGroup}
                                         onChange={(e) => setFormData({...formData, ledgerGroup: e.target.value})}
                                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-bbc-primary"
                                     >
-                                        <option value="OPERATIONAL">Operational (OPEX)</option>
-                                        <option value="MARKETING">Marketing (Ads, KOL)</option>
-                                        <option value="HR">HR (Payroll, Allowance)</option>
-                                        <option value="ASSET">Asset / Equipment</option>
-                                        <option value="EQUITY">Equity (Dividends / Prive)</option>
+                                        <option value="EQUITY">Equity (Dividends / Owner Draw / Prive)</option>
                                     </select>
                                 </div>
                                 <div>

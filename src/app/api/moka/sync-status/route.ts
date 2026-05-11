@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 /**
  * Lightweight health check for the auto-sync flow.
  * Reads from stock_ledgers (MOKA_SALE) — no Moka API call.
@@ -11,6 +13,7 @@ import { prisma } from "@/lib/prisma";
  *   critical > 30h  (multiple missed cycles, investigate)
  */
 export async function GET() {
+  try {
   const last = await prisma.stockLedger.findFirst({
     where: { transactionType: "MOKA_SALE" },
     orderBy: { date: "desc" },
@@ -46,4 +49,7 @@ export async function GET() {
       cogsDeducted: Math.round(cogsDeducted),
     },
   });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
 }

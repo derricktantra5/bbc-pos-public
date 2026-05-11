@@ -56,11 +56,28 @@ export async function GET(request: Request) {
             }
         });
 
-        // 1. Overview Metrics
-        const totalGross = transactions.reduce((sum, t) => sum + t.totalGross, 0);
-        const totalDiscount = transactions.reduce((sum, t) => sum + (t.discountAmount || 0), 0);
-        const netSales = totalGross - totalDiscount;
+        // 1. Overview Metrics — include Moka sync revenue (REV-01 credits) on top of POS transactions
+        const transactionsGross = transactions.reduce((sum, t) => sum + t.totalGross, 0);
+        const transactionsDiscount = transactions.reduce((sum, t) => sum + (t.discountAmount || 0), 0);
         const totalTransactions = transactions.length;
+
+        // Moka sync entries: revenue not in `transactions` table — read from journal lines REV-01 credits
+        const mokaRevLines = await prisma.journalLine.findMany({
+            where: {
+                journalEntry: {
+                    date: dateFilter,
+                    referenceId: { startsWith: "moka-sync-" },
+                },
+                coa: { code: "REV-01" },
+                credit: { gt: 0 },
+            },
+        });
+        const mokaRevenue = mokaRevLines.reduce((sum, l) => sum + l.credit, 0);
+        const mokaSyncRefIds = Array.from(new Set(mokaRevLines.map(l => l.id))); // unique sync runs
+
+        const totalGross = transactionsGross + mokaRevenue;
+        const totalDiscount = transactionsDiscount; // Moka discount handled internally before posting
+        const netSales = totalGross - totalDiscount;
 
         // Items Breakdown
         const productSales: Record<string, { id: string, name: string, quantity: number, revenue: number, category: string }> = {};
@@ -120,6 +137,8 @@ export async function GET(request: Request) {
                 totalTransactions,
                 totalCups,
                 avgPerTransaction: totalTransactions > 0 ? Math.round(netSales / totalTransactions) : 0,
+                mokaRevenue,
+                posRevenue: transactionsGross - transactionsDiscount,
             },
             topProducts,
             categorySummary: categoryList,

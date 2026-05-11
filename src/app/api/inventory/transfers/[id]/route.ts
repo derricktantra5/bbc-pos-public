@@ -10,6 +10,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   try {
     const { id } = params;
 
+    // Optional backdate (transfer received earlier but forgot to mark received).
+    const body = await request.json().catch(() => ({}));
+    const receivedAt: Date | undefined = body?.date ? new Date(body.date) : undefined;
+    if (body?.date && isNaN(receivedAt!.getTime())) {
+      return NextResponse.json({ error: "Invalid date" }, { status: 400 });
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       const transfer = await tx.stockTransfer.findUnique({
         where: { id },
@@ -63,7 +70,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
             referenceId: transfer.id,
             quantityChange: item.quantity,
             balance: newQty,
-            costAtTime: item.inventoryItem.averageCost || 0
+            costAtTime: item.inventoryItem.averageCost || 0,
+            ...(receivedAt ? { date: receivedAt } : {}),
           }
         });
       }
@@ -71,7 +79,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       // Mark as Received
       const updatedTransfer = await tx.stockTransfer.update({
         where: { id },
-        data: { status: "RECEIVED" },
+        data: {
+          status: "RECEIVED",
+          ...(receivedAt ? { updatedAt: receivedAt } : {}),
+        },
       });
 
       return { updatedTransfer, items: transfer.items };

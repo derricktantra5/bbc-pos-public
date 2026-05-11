@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendWhatsappMessage } from "@/lib/fonnte";
+import { sendWhatsappMessage, sendWhatsappMedia } from "@/lib/fonnte";
 
 const CAFE_LAT = -6.29054877320715;
 const CAFE_LNG = 106.63303639560576;
@@ -166,6 +166,12 @@ export async function POST(request: Request) {
       }
 
       sendWhatsappMessage(lines.join("\n"), process.env.OPENCLAW_WA_BARISTA).catch(() => {});
+      if (photoUrl) {
+        console.log(`[Attendance] Sending photo, photoUrl length: ${photoUrl.length}, starts with: ${photoUrl.slice(0, 50)}`);
+        sendWhatsappMedia("📸 Selfie clock-in", photoUrl, "barista").catch((err) => {
+          console.error("[Attendance] Photo send failed:", err);
+        });
+      }
     }
 
     return NextResponse.json(attendance, { status: 201 });

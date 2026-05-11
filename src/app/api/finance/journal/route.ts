@@ -2,18 +2,54 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
+export async function GET(request: Request) {
     try {
-        const journals = await prisma.journalEntry.findMany({
-            orderBy: { date: 'desc' },
-            include: {
-                lines: {
-                    include: { coa: true }
-                }
-            },
-            take: 100
+        const { searchParams } = new URL(request.url);
+        const from = searchParams.get("from"); // YYYY-MM-DD
+        const to = searchParams.get("to");
+        const coaCode = searchParams.get("coa"); // filter by COA code
+        const search = searchParams.get("search"); // description contains
+        const page = Math.max(1, Number(searchParams.get("page") || 1));
+        const pageSize = Math.min(200, Math.max(10, Number(searchParams.get("pageSize") || 50)));
+
+        const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+        const where: any = {};
+        if (from || to) {
+            where.date = {};
+            if (from) {
+                const [y, m, d] = from.split("-").map(Number);
+                where.date.gte = new Date(Date.UTC(y, m - 1, d) - JAKARTA_OFFSET_MS);
+            }
+            if (to) {
+                const [y, m, d] = to.split("-").map(Number);
+                where.date.lte = new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - JAKARTA_OFFSET_MS);
+            }
+        }
+        if (search) {
+            where.description = { contains: search };
+        }
+        if (coaCode) {
+            where.lines = { some: { coa: { code: coaCode } } };
+        }
+
+        const [total, journals] = await Promise.all([
+            prisma.journalEntry.count({ where }),
+            prisma.journalEntry.findMany({
+                where,
+                orderBy: { date: 'desc' },
+                include: { lines: { include: { coa: true } } },
+                skip: (page - 1) * pageSize,
+                take: pageSize,
+            }),
+        ]);
+
+        return NextResponse.json({
+            journals,
+            page,
+            pageSize,
+            total,
+            totalPages: Math.ceil(total / pageSize),
         });
-        return NextResponse.json(journals);
     } catch (error) {
         console.error("Failed to fetch journals:", error);
         return NextResponse.json({ error: "Failed to fetch journals" }, { status: 500 });

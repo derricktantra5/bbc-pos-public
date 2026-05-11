@@ -39,7 +39,7 @@ export default function PosTerminal() {
     const [modifiers, setModifiers] = useState<DBModifier[]>([]);
     const [promos, setPromos] = useState<any[]>([]);
     const [taxes, setTaxes] = useState<any[]>([]);
-    const [storeSettings, setStoreSettings] = useState<{ taxRate: number; baristaDiscountRate: number } | null>(null);
+    const [storeSettings, setStoreSettings] = useState<{ taxRate: number; baristaDiscountRate: number; ppnEnabled?: boolean; ppnRate?: number; serviceChargeEnabled?: boolean; serviceChargeRate?: number } | null>(null);
     const [appliedPromo, setAppliedPromo] = useState<any | null>(null);
     const [activeCategory, setActiveCategory] = useState<string>("All Items");
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -172,15 +172,23 @@ export default function PosTerminal() {
 
     const finalSubtotal = Math.max(0, subtotal - loyaltyDiscount - promoDiscount - rewardDiscount);
     
+    // PPN: only when ppnEnabled in tax-settings AND rate > 0
     const taxRate = useMemo(() => {
-        // Priority: StoreSetting.taxRate > Tax table > fallback 11%
-        if (storeSettings && storeSettings.taxRate !== undefined) return storeSettings.taxRate / 100;
-        if (taxes.length > 0) return taxes.reduce((sum: number, t: any) => sum + (t.isActive ? t.rate : 0), 0) / 100;
-        return 0.11; // Fallback to 11% PPN
-    }, [storeSettings, taxes]);
+        const r = storeSettings?.ppnRate ?? 0;
+        if (storeSettings?.ppnEnabled && r > 0) return r / 100;
+        return 0;
+    }, [storeSettings]);
+
+    // Service charge: only when serviceChargeEnabled AND rate > 0
+    const serviceRate = useMemo(() => {
+        const r = storeSettings?.serviceChargeRate ?? 0;
+        if (storeSettings?.serviceChargeEnabled && r > 0) return r / 100;
+        return 0;
+    }, [storeSettings]);
 
     const tax = finalSubtotal * taxRate;
-    const total = finalSubtotal + tax;
+    const serviceCharge = finalSubtotal * serviceRate;
+    const total = finalSubtotal + tax + serviceCharge;
 
     const grabSubtotal = useMemo(() => {
         return cartItems.reduce((total, item) => {
@@ -608,10 +616,18 @@ export default function PosTerminal() {
                                 <span className="font-bold">- Rp {Math.round(rewardDiscount).toLocaleString("id-ID")}</span>
                             </div>
                         )}
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-gray-500">PPN ({Math.round(taxRate * 100)}%)</span>
-                            <span className="font-semibold text-gray-800">Rp {Math.round(tax).toLocaleString("id-ID")}</span>
-                        </div>
+                        {tax > 0 && (
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-gray-500">PPN ({Math.round(taxRate * 100)}%)</span>
+                                <span className="font-semibold text-gray-800">Rp {Math.round(tax).toLocaleString("id-ID")}</span>
+                            </div>
+                        )}
+                        {serviceCharge > 0 && (
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-gray-500">Service ({Math.round(serviceRate * 100)}%)</span>
+                                <span className="font-semibold text-gray-800">Rp {Math.round(serviceCharge).toLocaleString("id-ID")}</span>
+                            </div>
+                        )}
                         <div className="flex justify-between items-center pt-3 border-t border-gray-100">
                             <span className="font-bold text-lg text-gray-900">Total</span>
                             <span className="font-bold text-2xl text-bbc-primary">Rp {total.toLocaleString("id-ID")}</span>

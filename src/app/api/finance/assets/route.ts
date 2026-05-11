@@ -2,9 +2,6 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-// Items still being counted — stock not yet confirmed
-const PENDING_COUNT_ITEMS = ['Rich Milk', 'DRIPP Pistachio', 'DRIPP Hazelnut', 'Monin - Tiramisu'];
-
 export async function GET() {
   try {
     // 1. COA balances (existing)
@@ -61,7 +58,7 @@ export async function GET() {
         total,
         items: itemList,
         excludedItems,
-        pendingCountItems: PENDING_COUNT_ITEMS,
+        pendingCountItems: [],
       },
     });
   } catch (error: unknown) {

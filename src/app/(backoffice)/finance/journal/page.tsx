@@ -12,6 +12,12 @@ export default function JournalPage() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
+    const [filterCoa, setFilterCoa] = useState("");
+    const [filterFrom, setFilterFrom] = useState("");
+    const [filterTo, setFilterTo] = useState("");
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [total, setTotal] = useState(0);
 
     // Modal State
     const [isOpen, setIsOpen] = useState(false);
@@ -26,18 +32,20 @@ export default function JournalPage() {
         ]
     });
 
-    const fetchInitialData = async () => {
+    const fetchJournals = async () => {
         setLoading(true);
         try {
-            const [jRes, cRes] = await Promise.all([
-                fetch("/api/finance/journal"),
-                fetch("/api/finance/coa")
-            ]);
-            
-            if (!jRes.ok || !cRes.ok) throw new Error("Failed to fetch data");
-            
-            setJournals(await jRes.json());
-            setCoas(await cRes.json());
+            const params = new URLSearchParams({ page: String(page), pageSize: "50" });
+            if (searchQuery) params.set("search", searchQuery);
+            if (filterCoa) params.set("coa", filterCoa);
+            if (filterFrom) params.set("from", filterFrom);
+            if (filterTo) params.set("to", filterTo);
+            const jRes = await fetch(`/api/finance/journal?${params.toString()}`);
+            if (!jRes.ok) throw new Error("Failed to fetch journals");
+            const data = await jRes.json();
+            setJournals(data.journals || []);
+            setTotal(data.total || 0);
+            setTotalPages(data.totalPages || 1);
         } catch (err: any) {
             setError(err.message);
         } finally {
@@ -45,9 +53,23 @@ export default function JournalPage() {
         }
     };
 
+    const fetchCoas = async () => {
+        try {
+            const cRes = await fetch("/api/finance/coa");
+            if (cRes.ok) setCoas(await cRes.json());
+        } catch { /* ignore */ }
+    };
+
+    const fetchInitialData = async () => { await Promise.all([fetchJournals(), fetchCoas()]); };
+
+    useEffect(() => { fetchCoas(); }, []);
+    useEffect(() => { fetchJournals(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [page, filterCoa, filterFrom, filterTo]);
+    // Debounced search
     useEffect(() => {
-        fetchInitialData();
-    }, []);
+        const t = setTimeout(() => { setPage(1); fetchJournals(); }, 400);
+        return () => clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchQuery]);
 
     const handleAddLine = () => {
         setForm({
@@ -273,16 +295,49 @@ export default function JournalPage() {
                 </div>
             )}
 
-            {/* Search */}
-            <div className="relative w-full max-w-sm mt-6">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input
-                    type="text"
-                    placeholder="Cari deskripsi, referensi..."
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20 focus:border-bbc-primary"
-                />
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 mt-6 grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="md:col-span-4 relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                        type="text"
+                        placeholder="Cari deskripsi..."
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20 focus:border-bbc-primary"
+                    />
+                </div>
+                <div className="md:col-span-3">
+                    <select
+                        value={filterCoa}
+                        onChange={e => { setFilterCoa(e.target.value); setPage(1); }}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-bbc-primary/20"
+                    >
+                        <option value="">Semua Akun</option>
+                        {coas.map(c => (
+                            <option key={c.id} value={c.code}>{c.code} - {c.name}</option>
+                        ))}
+                    </select>
+                </div>
+                <div className="md:col-span-2">
+                    <input
+                        type="date"
+                        value={filterFrom}
+                        onChange={e => { setFilterFrom(e.target.value); setPage(1); }}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none"
+                    />
+                </div>
+                <div className="md:col-span-2">
+                    <input
+                        type="date"
+                        value={filterTo}
+                        onChange={e => { setFilterTo(e.target.value); setPage(1); }}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none"
+                    />
+                </div>
+                <div className="md:col-span-1 flex items-center justify-center text-xs text-gray-500 font-semibold">
+                    {total.toLocaleString("id-ID")} JE
+                </div>
             </div>
 
             {/* List */}
@@ -299,12 +354,7 @@ export default function JournalPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 text-sm bg-white">
-                            {journals
-                              .filter(j => !searchQuery ||
-                                j.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                j.referenceId?.toLowerCase().includes(searchQuery.toLowerCase())
-                              )
-                              .map((j) => (
+                            {journals.map((j) => (
                                 <React.Fragment key={j.id}>
                                     <tr className="hover:bg-gray-50 transition-colors group">
                                         <td className="px-6 py-4 align-top pt-4 font-bold text-gray-900 whitespace-nowrap" rowSpan={j.lines.length}>
@@ -342,6 +392,29 @@ export default function JournalPage() {
                         </tbody>
                     </table>
                 </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div className="flex justify-between items-center p-4 border-t border-gray-100 bg-gray-50">
+                        <button
+                            disabled={page <= 1 || loading}
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                            className="px-4 py-2 bg-white border border-gray-300 rounded-lg disabled:opacity-40 hover:bg-gray-50 text-sm font-semibold"
+                        >
+                            ← Prev
+                        </button>
+                        <span className="text-sm text-gray-600 font-medium">
+                            Halaman {page} dari {totalPages}
+                        </span>
+                        <button
+                            disabled={page >= totalPages || loading}
+                            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                            className="px-4 py-2 bg-white border border-gray-300 rounded-lg disabled:opacity-40 hover:bg-gray-50 text-sm font-semibold"
+                        >
+                            Next →
+                        </button>
+                    </div>
+                )}
             </div>
         </div>
     );

@@ -66,7 +66,8 @@ export async function POST(req: Request) {
             // 2. shift_earnings: isLongShift ? shiftRate*2 : shiftRate
             for (const att of attendances) {
                 const tmpl = (att as any).shiftTemplate;
-                const baseMultiplier = tmpl?.wageMultiplier ?? (tmpl?.isLongShift ? 2 : 1);
+                const isLongShift = tmpl?.isLongShift || (tmpl?.wageMultiplier ?? 1) > 1;
+                const baseMultiplier = isLongShift ? (tmpl?.wageMultiplier ?? 2) : (tmpl?.wageMultiplier ?? 1);
                 const hoursWorked = (att as any).hoursWorked;
                 const hoursFraction = hoursWorked != null ? hoursWorked / 8 : 1;
                 const multiplier = baseMultiplier * hoursFraction;
@@ -158,11 +159,17 @@ export async function POST(req: Request) {
         }
 
         // 10. Compute net salary
-        // netSalary = shiftEarnings + mealAllowance + transportAllowance + revenueBonusAmount + punctualityBonusAmount + tunjangan - totalLateDeduction - totalCashAdvanceDeduction
+        // netSalary = shiftEarnings + mealAllowance + transportAllowance + revenueBonusAmount + punctualityBonusAmount + tunjangan - totalLateDeduction - totalCashAdvanceDeduction - PPh21
         const totalEarnings = shiftEarnings + mealAllowance + transportAllowance + revenueBonusAmount + punctualityBonusAmount + tunjangan;
-        const netSalary = totalEarnings - totalLateDeduction - totalCashAdvanceDeduction;
 
-        // 11. Create Payroll
+        // PPh 21 (employee income tax) — only if enabled in tax settings
+        const settings = await prisma.storeSetting.findFirst();
+        const pphEnabled = settings?.pphEnabled && (settings?.pphRate || 0) > 0;
+        const pphAmount = pphEnabled ? Math.round(totalEarnings * (settings!.pphRate / 100)) : 0;
+
+        const netSalary = totalEarnings - totalLateDeduction - totalCashAdvanceDeduction - pphAmount;
+
+        // 11. Create Payroll + journal entry
         const payroll = await prisma.$transaction(async (tx) => {
             if (kasbonsToPay.length > 0) {
                 await tx.cashAdvance.updateMany({
@@ -171,12 +178,12 @@ export async function POST(req: Request) {
                 });
             }
 
-            return await tx.payroll.create({
+            const created = await tx.payroll.create({
                 data: {
                     employeeId,
                     periodStart: startDate,
                     periodEnd: endDate,
-                    baseSalary: totalEarnings, // includes all earnings
+                    baseSalary: totalEarnings,
                     totalLateDeduction,
                     totalCashAdvanceDeduction,
                     netSalary,
@@ -185,9 +192,65 @@ export async function POST(req: Request) {
                     transportAllowance,
                     revenueBonusAmount,
                     punctualityBonusAmount,
+                    pphDeducted: pphAmount,
                 },
                 include: { employee: true },
             });
+
+            // Journal Entry: Dr Salary Expense / Cr CASH-01 (net) [+ Cr LI-PPH-21-01 if PPh enabled]
+            try {
+                let salaryExpenseCoa = await tx.chartOfAccount.findFirst({ where: { code: "OPEX-SALARY-01" } })
+                    ?? await tx.chartOfAccount.create({ data: { code: "OPEX-SALARY-01", name: "Salary Expense", ledgerGroup: "HR" } });
+                const cashCoa = await tx.chartOfAccount.findFirst({ where: { code: "CASH-01" } });
+
+                if (cashCoa && totalEarnings > 0) {
+                    const lines: { coaId: string; debit: number; credit: number }[] = [
+                        { coaId: salaryExpenseCoa.id, debit: totalEarnings, credit: 0 },
+                    ];
+                    if (pphAmount > 0) {
+                        let pphCoa = await tx.chartOfAccount.findFirst({ where: { code: "LI-PPH-21-01" } })
+                            ?? await tx.chartOfAccount.create({ data: { code: "LI-PPH-21-01", name: "PPh 21 Payable", ledgerGroup: "LIABILITY" } });
+                        lines.push({ coaId: pphCoa.id, debit: 0, credit: pphAmount });
+                    }
+                    if (totalCashAdvanceDeduction > 0) {
+                        // Kasbon outstanding being settled — credit LI-02
+                        const kasbonCoa = await tx.chartOfAccount.findFirst({ where: { code: "LI-02" } });
+                        if (kasbonCoa) {
+                            lines.push({ coaId: kasbonCoa.id, debit: 0, credit: totalCashAdvanceDeduction });
+                        }
+                    }
+                    lines.push({ coaId: cashCoa.id, debit: 0, credit: netSalary });
+
+                    // Total debit must equal total credit. Verify.
+                    const totalDebit = lines.reduce((s, l) => s + l.debit, 0);
+                    const totalCredit = lines.reduce((s, l) => s + l.credit, 0);
+                    // late deduction reduces salary expense → not balanced unless we account for it
+                    if (Math.abs(totalDebit - totalCredit) > 0.01 && totalLateDeduction > 0) {
+                        // Adjust salary expense down by late deduction (denda); add late penalty income offset
+                        // Simpler: reduce salary debit by late deduction, treat as never expensed
+                        lines[0].debit -= totalLateDeduction;
+                    }
+
+                    const tdebit = lines.reduce((s, l) => s + l.debit, 0);
+                    const tcredit = lines.reduce((s, l) => s + l.credit, 0);
+                    if (Math.abs(tdebit - tcredit) < 0.01) {
+                        await tx.journalEntry.create({
+                            data: {
+                                date: new Date(),
+                                referenceId: `payroll-${created.id}`,
+                                description: `Payroll ${created.employee.name} ${startDate.toISOString().slice(0, 10)} → ${endDate.toISOString().slice(0, 10)}`,
+                                payrollId: created.id,
+                                lines: { create: lines },
+                            },
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error("[Payroll JE]", e);
+                // Don't fail payroll create on journal error
+            }
+
+            return created;
         });
 
         return NextResponse.json(payroll);

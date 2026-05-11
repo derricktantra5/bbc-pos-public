@@ -27,10 +27,18 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { fromLocationId, toLocationId, items } = body;
+    const { fromLocationId, toLocationId, items, date, autoReceive } = body;
 
     if (!fromLocationId || !toLocationId || !items || items.length === 0) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    // Optional backdate. Falls back to NOW. Used when a transfer was physically
+    // done earlier but forgot to be input (otherwise next opname misreads it as
+    // shrinkage/gain).
+    const transferAt: Date | undefined = date ? new Date(date) : undefined;
+    if (date && isNaN(transferAt!.getTime())) {
+      return NextResponse.json({ error: "Invalid date" }, { status: 400 });
     }
 
     // Pre-check: fetch all inventory items + current warehouse stock
@@ -86,7 +94,8 @@ export async function POST(request: Request) {
           data: {
             fromLocationId,
             toLocationId,
-            status: "IN_TRANSIT",
+            status: autoReceive ? "RECEIVED" : "IN_TRANSIT",
+            ...(transferAt ? { createdAt: transferAt, updatedAt: transferAt } : {}),
             items: {
               create: transferItems.map(i => ({
                 inventoryItemId: i.inventoryItemId,
@@ -116,8 +125,44 @@ export async function POST(request: Request) {
               quantityChange: -item.quantity,
               balance: updatedSource.quantity,
               costAtTime: item.inventoryItem.averageCost || 0,
+              ...(transferAt ? { date: transferAt } : {}),
             }
           });
+
+          // When autoReceive: also bump destination stock + emit TRANSFER_IN ledger
+          // in the same transaction so the transfer lands as RECEIVED with no
+          // intermediate IN_TRANSIT step. Used by /mobile/direct-receive "Dari
+          // Gudang" mode where the goods are already at the destination.
+          if (autoReceive) {
+            const destStock = await tx.stock.findUnique({
+              where: { locationId_inventoryItemId: { locationId: toLocationId, inventoryItemId: item.inventoryItemId } }
+            });
+            let destQty: number;
+            if (destStock) {
+              const updatedDest = await tx.stock.update({
+                where: { id: destStock.id },
+                data: { quantity: { increment: item.quantity } }
+              });
+              destQty = updatedDest.quantity;
+            } else {
+              const created = await tx.stock.create({
+                data: { locationId: toLocationId, inventoryItemId: item.inventoryItemId, quantity: item.quantity, bufferLimit: 0 }
+              });
+              destQty = created.quantity;
+            }
+            await tx.stockLedger.create({
+              data: {
+                inventoryItemId: item.inventoryItemId,
+                locationId: toLocationId,
+                transactionType: "TRANSFER_IN",
+                referenceId: newTransfer.id,
+                quantityChange: item.quantity,
+                balance: destQty,
+                costAtTime: item.inventoryItem.averageCost || 0,
+                ...(transferAt ? { date: transferAt } : {}),
+              }
+            });
+          }
         }
 
         return newTransfer;

@@ -13,11 +13,14 @@ export default function OpexPage() {
 
     const [searchQuery, setSearchQuery] = useState("");
     
-    const filteredData = expenses.filter((item: any) => 
-        Object.values(item).some(val => 
-            val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
-        )
-    );
+    // OPEX page: P&L expenses only (OPERATIONAL/MARKETING/HR/ASSET). EQUITY withdrawals live in /finance/withdrawals.
+    const filteredData = expenses
+        .filter((item: any) => item.ledgerGroup !== "EQUITY")
+        .filter((item: any) =>
+            !searchQuery || Object.values(item).some(val =>
+                val !== null && val !== undefined && String(val).toLowerCase().includes(searchQuery.toLowerCase())
+            )
+        );
 
     const { showConfirm, showAlert } = useAlert();
 

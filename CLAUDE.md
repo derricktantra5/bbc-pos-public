@@ -1,5 +1,7 @@
 # Project: BBC Integrated Ecosystem (Micro-ERP)
 
+> **Note:** This is the public snapshot of a thesis project (Big Brew Coffee Integrated Ecosystem). For the full project context, see [README.md](./README.md).
+
 ## Commands
 ```bash
 npm run dev           # Start dev server (Next.js)
@@ -70,17 +72,6 @@ docs/                 # Architecture rules — read before changing anything
 - Revenue = `SUM(Transaction.totalGross)`, COGS snapshotted into `Transaction.cogsTotal` at checkout
 - Financial statements read purely from `JournalEntry` / `JournalLine`
 
-## AGENTS.md — Wajib Di-update
-
-Setiap kali ada perubahan yang relevan untuk WA bot atau agent internal, **selalu update `AGENTS.md`**:
-- Endpoint API baru atau berubah
-- Field DB baru (schema change)
-- Perubahan business logic (satuan, harga, konversi)
-- Token / auth mechanism berubah
-- Bug fix yang mengubah cara data dibaca
-
-`AGENTS.md` adalah referensi utama untuk semua agent/bot yang consume BBC POS API.
-
 ## Watch Out For
 
 - **No cash drawer.** The café is 100% cashless. Never implement cash float logic or open-tab flows
@@ -91,18 +82,54 @@ Setiap kali ada perubahan yang relevan untuk WA bot atau agent internal, **selal
 - **Static assets:** Use `<Image />` from `next/image`. Logo paths: `/assets/images/bbc_logo_white.png` (dark bg), `/assets/images/bbc_logo_dark.png` (light bg)
 - **TypeScript:** Strict mode is on — no unused imports, ever
 - **Buffer threshold is strict `<`**, never `<=` — item exactly at buffer is NOT under-buffer
-- **Stock unit display:** always show `purchaseUnit` (BOTTLE/KG/GALON), not `unit` (gram) — in WA messages, UI labels, PO items
+- **Stock unit display:** show `purchaseUnit` (BOTTLE/KG/GALON) when set, fall back to `unit`
 - **Per-location buffer:** use `Stock.bufferLimit` first, fall back to `InventoryItem.minStock` — never use only global minStock for location-aware alerts
 - **Member phone format:** DB stores phones as `62XXXXXXXXXX` — always normalize `08xxx` → `62xxx` before any DB lookup (QR scan, search, etc.)
 - **Search APIs return arrays always** — never return a single object; return `[]` not 404 when nothing found
 - **React hooks before early return:** all `useEffect` / `useRef` / `useCallback` must be declared before any `if (!isOpen) return null` guard
-- **MySQL ALTER TABLE:** VPS MySQL version does not support `IF NOT EXISTS` in `ALTER TABLE` — omit it in migration SQL
-- **WA sends via OpenClaw first** (group broadcasts, no target param) → falls back to Fonnte; set `OPENCLAW_WA_GROUP` env var on VPS
+- **MySQL ALTER TABLE:** Some MySQL 8.0.x versions do not support `IF NOT EXISTS` in `ALTER TABLE` — omit it in migration SQL
+- **WhatsApp sends:** primary channel via local CLI agent (env: `OPENCLAW_WA_GROUP`), falls back to Fonnte (env: `FONNTE_TOKEN`)
 - **PO source tagging:** pass `source: "replenishment"` when creating POs from the replenishment page so they show the badge in PO list
 - **useEffect dependency arrays:** include all variables read inside the effect to avoid stale closure bugs
 
-## Current Status
+## Inventory Conventions
 
-Phases 1–8 complete (membership + QR scanner done). Active work:
-- **Phase 9:** CI/CD (GitHub Actions → Hostinger VPS), Capacitor Android build, offline caching, UAT
-- **Replenishment page** live at `/inventory/replenishment` — transfer + PO suggestion flow fully operational
+- `unit` = recipe unit (gram/ml/pcs) — used for recipe deduction calc
+- `purchaseUnit` = display label in UI (PCS/BOTTLE/PACK/etc) — falls back to `unit` if null
+- `unitsPerPkg` = recipe units per `purchaseUnit` (e.g., 1000g per pcs for 1L bottle items)
+- `caseSize` = `purchaseUnit`s per case/dus. 1 = no case tier
+- Stock storage at smallest unit (`purchaseUnit`); recipe deduction divides by `unitsPerPkg`
+- Receive flow uses `caseSize` to allow DUS-input with auto-conversion
+
+## Variant Modifier Wiring (Example)
+
+When a single product SKU varies via modifier options (e.g., "Hot Tea" with Earl Grey / Green Tea / Mixed Berry tea bag variants), the recipe deduction goes through the **modifier option → inventory item** mapping rather than the product recipe. This avoids double-deduct when the product's base recipe and the variant both define the same item.
+
+Pattern:
+- Product has NO recipe entry for the variant item
+- Modifier option carries the `inventoryItemId` + `qty` to deduct
+- Use this for any future product where the SKU varies but the base product is shared
+
+## Inventory COA Mapping (Location-Aware)
+
+Inventory journal entries use location-aware COAs:
+- `AS-07 Inventory Cafe` for cafe-location operations
+- `AS-08 Inventory Gudang` for warehouse-location operations
+- `AS-09 Prepaid Inventory` for advance payment to suppliers
+- Legacy `INV-01 Inventory Asset` is fallback only — newly written code should NOT post to INV-01
+
+Balance sheet API (`/api/finance/balance-sheet`) buckets `INV-01 + AS-07 + AS-08` together as "inventory".
+
+## Direct Receive (Off-PO)
+
+`/mobile/direct-receive` page lets barista receive walk-in deliveries that bypass PO flow. Posts to `/api/inventory/direct-receive` which auto-creates synthetic `PurchaseOrder` (source=`direct_receive`, isPrepaid=true) + `POReceipt` + journal (Dr AS-07/AS-08 / Cr CASH-01).
+
+## Environment Variables
+
+Required for runtime:
+- `DATABASE_URL` — MySQL connection string for primary DB
+- `MEMBER_DB_HOST`, `MEMBER_DB_USER`, `MEMBER_DB_PASSWORD`, `MEMBER_DB_NAME` — separate membership DB
+- `NEXTAUTH_SECRET`, `NEXTAUTH_URL` — NextAuth configuration
+- `OPENCLAW_WA_GROUP`, `OPENCLAW_WA_INVENTORY`, `OPENCLAW_WA_BARISTA` — WhatsApp routing per channel (optional)
+- `FONNTE_TOKEN` — fallback WhatsApp provider token (optional)
+- `MEMBERSHIP_API_URL` — base URL of membership sync endpoint

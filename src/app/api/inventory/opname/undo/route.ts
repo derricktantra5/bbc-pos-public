@@ -49,15 +49,18 @@ export async function POST() {
                 where: { description: { startsWith: "Stock Opname" }, date: { gte: dayStart, lte: dayEnd } },
             });
 
-            // 4. Save backup to draft (so barista can re-submit without re-counting)
-            const draftData: Record<string, number> = {};
+            // 4. Merge undo data into existing draft (existing wins to preserve barista's in-progress work)
+            const undoData: Record<string, number> = {};
             for (const op of opnames) {
-                draftData[op.inventoryItemId] = op.physicalQty;
+                undoData[op.inventoryItemId] = op.physicalQty;
             }
+            const existingDraft = await tx.opnameDraft.findUnique({ where: { locationId: newest.locationId } });
+            const existingData = (existingDraft?.data as Record<string, number>) || {};
+            const merged = { ...undoData, ...existingData };
             await tx.opnameDraft.upsert({
                 where: { locationId: newest.locationId },
-                create: { locationId: newest.locationId, data: draftData, savedAt: new Date() },
-                update: { data: draftData, savedAt: new Date() },
+                create: { locationId: newest.locationId, data: merged, savedAt: new Date() },
+                update: { data: merged, savedAt: new Date() },
             });
 
             // 5. Delete opname records

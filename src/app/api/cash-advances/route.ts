@@ -1,6 +1,7 @@
-export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
@@ -18,19 +19,22 @@ export async function GET() {
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        const { employeeId, amount, description, date } = body;
+        const { employeeId, totalAmount, monthlyDeduction, description, date } = body;
         
-        if (!employeeId || !amount) {
+        if (!employeeId || !totalAmount) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
         }
 
         const cashAdvance = await prisma.cashAdvance.create({
             data: {
                 employeeId,
-                amount: parseFloat(amount),
+                amount: parseFloat(totalAmount),
+                totalAmount: parseFloat(totalAmount),
+                monthlyDeduction: monthlyDeduction ? parseFloat(monthlyDeduction) : null,
                 description,
                 date: date ? new Date(date) : new Date(),
-                status: "UNPAID"
+                status: "UNPAID",
+                paidAmount: 0,
             }
         });
 

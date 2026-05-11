@@ -11,9 +11,9 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "periodStart, periodEnd, and employeeIds[] required" }, { status: 400 });
         }
 
-        const startDate = new Date(periodStart);
-        const endDate = new Date(periodEnd);
-        endDate.setHours(23, 59, 59, 999);
+        // Keep dates as midnight UTC — payrollCalc handles the +1 day internally
+        const startDate = new Date(periodStart + "T00:00:00.000Z");
+        const endDate = new Date(periodEnd + "T00:00:00.000Z");
 
         const results = await prisma.$transaction(async (tx) => {
             const payrolls = [];
@@ -22,12 +22,17 @@ export async function POST(req: Request) {
                 const customKasbon = customKasbonDeductions?.[empId] ?? undefined;
                 const calc = await calculatePayroll(tx, empId, startDate, endDate, customKasbon);
 
-                // Mark kasbons as PAID
-                if (calc.kasbonIds.length > 0) {
-                    await tx.cashAdvance.updateMany({
-                        where: { id: { in: calc.kasbonIds } },
-                        data: { status: "PAID" },
-                    });
+                // Apply partial payments to kasbons
+                if (calc.kasbonPayments.length > 0) {
+                    for (const kp of calc.kasbonPayments) {
+                        await tx.cashAdvance.update({
+                            where: { id: kp.id },
+                            data: {
+                                paidAmount: { increment: kp.paid },
+                                status: kp.remaining <= 0.01 ? "PAID" : "PARTIAL",
+                            },
+                        });
+                    }
                 }
 
                 // Create payroll record

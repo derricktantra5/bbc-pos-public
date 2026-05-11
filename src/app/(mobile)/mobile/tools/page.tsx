@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Beaker, ClipboardCopy, Camera, PackageCheck } from "lucide-react";
+import { ArrowLeft, Beaker, ClipboardCopy, Camera, PackageCheck, PackagePlus } from "lucide-react";
 
 export default function ToolsHubPage() {
   return (
@@ -42,8 +42,16 @@ export default function ToolsHubPage() {
             <div className="w-16 h-16 bg-teal-100 text-teal-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <PackageCheck className="w-8 h-8" />
             </div>
-            <h3 className="font-bold text-gray-900 mb-1">Terima Barang</h3>
-            <p className="text-xs text-gray-500">Terima barang dari supplier & gudang.</p>
+            <h3 className="font-bold text-gray-900 mb-1">Terima Barang (PO)</h3>
+            <p className="text-xs text-gray-500">Terima barang dari supplier & gudang via PO.</p>
+          </Link>
+
+          <Link href="/mobile/direct-receive" className="group flex flex-col items-center text-center p-6 border-2 border-gray-100 rounded-xl hover:border-orange-500 hover:bg-orange-50 transition-all">
+            <div className="w-16 h-16 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <PackagePlus className="w-8 h-8" />
+            </div>
+            <h3 className="font-bold text-gray-900 mb-1">Terima Barang Custom</h3>
+            <p className="text-xs text-gray-500">Walk-in delivery / barang di luar PO (pastry, dll).</p>
           </Link>
         </div>
       </div>

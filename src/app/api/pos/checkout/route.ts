@@ -224,24 +224,57 @@ export async function POST(request: Request) {
             const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } }) || await tx.chartOfAccount.create({ data: { code: "CASH-01", name: "Cash & Bank", ledgerGroup: "CASH" } });
             const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } }) || await tx.chartOfAccount.create({ data: { code: "REV-01", name: "Sales Revenue", ledgerGroup: "REVENUE" } });
             const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } }) || await tx.chartOfAccount.create({ data: { code: "COGS-01", name: "Cost of Goods Sold", ledgerGroup: "COGS" } });
-            const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } }) || await tx.chartOfAccount.create({ data: { code: "INV-01", name: "Inventory Asset", ledgerGroup: "ASSET" } });
+            // Location-aware inventory COA (POS sales = cafe by default)
+            const txLoc = await tx.location.findUnique({ where: { id: locationId } });
+            const invCoaCode = txLoc?.type === "CAFE" ? "AS-07" : txLoc?.type === "WAREHOUSE" ? "AS-08" : "INV-01";
+            const invCoa = await tx.chartOfAccount.findFirst({ where: { code: invCoaCode } })
+                ?? await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } })
+                ?? await tx.chartOfAccount.create({ data: { code: "INV-01", name: "Inventory Asset", ledgerGroup: "ASSET" } });
             const discCoa = await tx.chartOfAccount.findUnique({ where: { code: "DISC-01" } }) || await tx.chartOfAccount.create({ data: { code: "DISC-01", name: "Sales Discount", ledgerGroup: "REVENUE_CONTRA" } });
 
             const journalLines = [];
             const grossSale = Number(totalGross);
             const discAmt = discountAmount ? Number(discountAmount) : 0;
-            const revenueAmt = grossSale + discAmt;
+            const revenueAmtTotal = grossSale + discAmt;
 
-            // Debit Cash/Bank equivalent to final amount received
+            // Read tax settings — only split if any tax is ON
+            const settings = await tx.storeSetting.findFirst();
+            const ppnEnabled = settings?.ppnEnabled && (settings?.ppnRate || 0) > 0;
+            const serviceEnabled = settings?.serviceChargeEnabled && (settings?.serviceChargeRate || 0) > 0;
+            const ppnRate = ppnEnabled ? (settings!.ppnRate / 100) : 0;
+            const serviceRate = serviceEnabled ? (settings!.serviceChargeRate / 100) : 0;
+
+            // Debit Cash/Bank equivalent to final amount received (already includes tax+service from client)
             journalLines.push({ coaId: cashCoa.id, debit: grossSale, credit: 0 });
-            
+
             if (discAmt > 0) {
-                // Debit Sales Discount (Contra-Revenue)
                 journalLines.push({ coaId: discCoa.id, debit: discAmt, credit: 0 });
             }
 
-            // Credit Revenue with base gross
-            journalLines.push({ coaId: revCoa.id, debit: 0, credit: revenueAmt });
+            if (ppnEnabled || serviceEnabled) {
+                // Back out tax + service from inclusive total to get base revenue
+                // Inclusive: total = base × (1 + ppn + service)
+                const totalMultiplier = 1 + ppnRate + serviceRate;
+                const baseRevenue = revenueAmtTotal / totalMultiplier;
+                const ppnAmount = baseRevenue * ppnRate;
+                const serviceAmount = baseRevenue * serviceRate;
+
+                journalLines.push({ coaId: revCoa.id, debit: 0, credit: baseRevenue });
+
+                if (ppnEnabled && ppnAmount > 0) {
+                    let ppnOutCoa = await tx.chartOfAccount.findFirst({ where: { code: "LI-PPN-OUT-01" } })
+                        ?? await tx.chartOfAccount.create({ data: { code: "LI-PPN-OUT-01", name: "PPN Keluaran (Output Tax)", ledgerGroup: "LIABILITY" } });
+                    journalLines.push({ coaId: ppnOutCoa.id, debit: 0, credit: ppnAmount });
+                }
+                if (serviceEnabled && serviceAmount > 0) {
+                    let svcCoa = await tx.chartOfAccount.findFirst({ where: { code: "REV-SERVICE-01" } })
+                        ?? await tx.chartOfAccount.create({ data: { code: "REV-SERVICE-01", name: "Service Charge Revenue", ledgerGroup: "REVENUE" } });
+                    journalLines.push({ coaId: svcCoa.id, debit: 0, credit: serviceAmount });
+                }
+            } else {
+                // Tax OFF: revenue = gross + discount (legacy behavior)
+                journalLines.push({ coaId: revCoa.id, debit: 0, credit: revenueAmtTotal });
+            }
 
             if (totalCogs > 0) {
                 // Debit COGS

@@ -39,13 +39,13 @@ async function main() {
 
     // 2. Seed real employees (idempotent — skip if already exist)
     const empSeedList = [
-      { name: "Suji",    position: "HEADBAR",  wageType: "PER_SHIFT", shiftRate: 125000, baseSalary: 125000, pin: "1234" },
-      { name: "Vera",    position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
-      { name: "Antoni",  position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
-      { name: "Steven",  position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
-      { name: "Adellyo", position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
-      { name: "Ezra",    position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
-      { name: "Wen",     position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Employee 1",    position: "HEADBAR",  wageType: "PER_SHIFT", shiftRate: 125000, baseSalary: 125000, pin: "1234" },
+      { name: "Employee 2",    position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Employee 3",  position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Employee 4",  position: "FULLTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Employee 5", position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Employee 6",    position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
+      { name: "Employee 7",     position: "PARTTIME",  wageType: "PER_SHIFT", shiftRate: 100000, baseSalary: 100000, pin: "1234" },
     ];
     for (const e of empSeedList) {
       const existing = await prisma.employee.findFirst({ where: { name: e.name } });
@@ -235,7 +235,7 @@ async function main() {
                 username: "barista",
                 passwordHash: await bcrypt.hash("1234", 10),
                 role: "BARISTA",
-                employeeId: (await prisma.employee.findFirst({ where: { name: "Suji" } }))?.id ?? undefined,
+                employeeId: (await prisma.employee.findFirst({ where: { name: "Employee 1" } }))?.id ?? undefined,
             },
         });
         console.log("Default barista user created. username=barista PIN=1234");
@@ -278,7 +278,7 @@ async function main() {
     console.log("LatePenaltyRules seeded.");
 
     // 10. Seed EmployeeAllowance + defaultDays for real employees
-    // Real employees: Suji (HEADBAR), Vera/Antoni/Steven (FULLTIME), Adellyo/Ezra/Wen (PARTTIME)
+    // Real employees: Employee 1 (HEADBAR), Employee 2/3/4 (FULLTIME), Employee 5/6/7 (PARTTIME)
     const allEmployees = await prisma.employee.findMany({ where: { deletedAt: null } });
 
     const DAYS_ALL = JSON.stringify(["MON","TUE","WED","THU","FRI","SAT","SUN"]);

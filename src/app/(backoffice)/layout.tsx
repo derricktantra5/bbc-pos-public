@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-    Home, MapPin, Package, Users, Warehouse, ChefHat, Award, Truck,
+    Home, MapPin, Package, PackagePlus, Users, Warehouse, ChefHat, Award, Truck,
     TrendingUp, TrendingDown, ReceiptText, Menu, X, BookMarked, Scale,
     ChevronDown, ChevronUp, Layers, SlidersHorizontal, Tag, Store,
     ClipboardCheck, CreditCard, FileText, Building2, LineChart,
@@ -43,6 +43,7 @@ const navGroups = [
             { label: "Opname History", href: "/inventory/opname-history", icon: ClipboardCheck },
             { label: "Suppliers", href: "/suppliers", icon: Store },
             { label: "Purchase Orders", href: "/inventory/purchase-orders", icon: Truck },
+            { label: "Direct Receives", href: "/inventory/direct-receives", icon: PackagePlus },
             { label: "Moka Sync", href: "/moka-sync", icon: RefreshCw },
         ]
     },
@@ -67,8 +68,11 @@ const navGroups = [
             { label: "Manual Journal", href: "/finance/journal", icon: BookMarked },
             { label: "OPEX Tracker", href: "/finance/opex", icon: ReceiptText },
             { label: "Asset & Capital", href: "/finance/assets", icon: Building2 },
+            { label: "Fixed Asset Register", href: "/finance/fixed-assets", icon: Package },
             { label: "Accounts Payable", href: "/finance/ap", icon: Banknote },
             { label: "Cash Withdrawals", href: "/finance/withdrawals", icon: TrendingDown },
+            { label: "Tax Settings", href: "/finance/tax-settings", icon: Calculator },
+            { label: "Bank Reconciliation", href: "/finance/reconcile-bank", icon: Banknote },
         ]
     },
     {

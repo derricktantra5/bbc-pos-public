@@ -9,14 +9,24 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const periodStart = searchParams.get("periodStart");
         const periodEnd = searchParams.get("periodEnd");
+        const customKasbonDeductionsParam = searchParams.get("customKasbonDeductions");
 
         if (!periodStart || !periodEnd) {
             return NextResponse.json({ error: "periodStart and periodEnd required (YYYY-MM-DD)" }, { status: 400 });
         }
 
-        const startDate = new Date(periodStart);
-        const endDate = new Date(periodEnd);
-        endDate.setHours(23, 59, 59, 999);
+        // Keep dates as midnight UTC — payrollCalc handles the +1 day internally
+        const startDate = new Date(periodStart + "T00:00:00.000Z");
+        const endDate = new Date(periodEnd + "T00:00:00.000Z");
+
+        let customKasbonDeductions: Record<string, number> | undefined;
+        if (customKasbonDeductionsParam) {
+            try {
+                customKasbonDeductions = JSON.parse(customKasbonDeductionsParam);
+            } catch {
+                return NextResponse.json({ error: "Invalid customKasbonDeductions JSON" }, { status: 400 });
+            }
+        }
 
         // Get all active employees
         const employees = await prisma.employee.findMany({
@@ -28,7 +38,8 @@ export async function GET(request: Request) {
         const previews = [];
         for (const emp of employees) {
             try {
-                const preview = await calculatePayroll(prisma, emp.id, startDate, endDate);
+                const customKasbon = customKasbonDeductions?.[emp.id] ?? undefined;
+                const preview = await calculatePayroll(prisma, emp.id, startDate, endDate, customKasbon);
                 previews.push(preview);
             } catch (e) {
                 // Skip employees that fail calculation

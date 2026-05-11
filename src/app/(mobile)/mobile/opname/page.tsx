@@ -17,17 +17,17 @@ const CATEGORIES: { label: string; names: string[] }[] = [
   { label: "OPERASIONAL", names: ["Sedotan Kecil", "Sedotan Besar", "Tissue Livi", "Plastik 10", "Plastik 20", "Plastik 25", "Plastik Panjang (2 Cups)", "Pastry Paper Bag", "Kertas Bulat (Takeaway)", "Kertas Tatakan Pastry", "Cardboard Tray", "Cable Ties", "Thermal Paper Sticker Epson", "Thermal Paper BCA", "Thermal Paper Printer", "Cling Wrap"] },
   { label: "IQOS", names: ["IQOS Iluma I One (Stock)", "Terea Black Green (Stock)", "Terea Black Purple (Stock)", "Terea Black Ruby (Stock)", "Terea Blue (Stock)", "Terea Oasis Pearl (Stock)", "Terea Riviera Pearl (Stock)", "Terea Yugen (Stock)"] },
   { label: "PASTRY", names: ["Almond Croissant", "Butter Croissant", "Smoked Beef & Cheese Croissant", "Pain Suisse", "Blueberry Pie", "Chewy Dubai Cookie", "Butter Tteok", "Banana Bread"] },
-  { label: "FOAM", names: ["Irish Foam", "Kinako Foam", "Mango Foam", "Pistachio Foam", "Sea Salt Foam"] },
+  { label: "FOAM", names: ["Irish Foam", "Kinako Foam", "Mango Foam", "Pistachio Foam", "Sea Salt Foam", "Sour Base"] },
 ];
 
 // Skip non-countable units (shot = espresso dose, serving = old format)
-// Also skip SEMI_FINISHED items that are NOT foam (Simple Syrup, Sour Base, tea bases, espresso)
+// Skip SEMI_FINISHED items that are NOT foam/sour-base (Simple Syrup, tea bases, espresso)
 // — those go directly to opex and don't need physical counting
 const SKIP_UNITS = new Set(["shot", "serving"]);
 const SKIP_ITEMS = new Set(["Es Batu"]);
 const SKIP_SEMI_FINISHED = new Set([
   "Arabica Espresso", "Houseblend Espresso",
-  "Simple Syrup", "Sour Base",
+  "Simple Syrup",
   "Black Tea Base", "Green Tea Base",
   "Es Batu",
 ]);
@@ -62,6 +62,9 @@ export default function StockOpnamePage() {
   const [undoing, setUndoing] = useState(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialized = useRef(false);
+  // Idempotency key: generated on first submit attempt, reused across retries
+  // (504/network errors), cleared after successful submit or hard error.
+  const submissionIdRef = useRef<string | null>(null);
 
   const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371;
@@ -184,6 +187,12 @@ export default function StockOpnamePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    // Stamp count time once per submission attempt; reuse on retry so server can
+    // align Moka sync window to the actual count moment, not the retry moment.
+    if (!submissionIdRef.current) {
+      submissionIdRef.current = crypto.randomUUID();
+    }
+    const opnameDate = new Date().toISOString();
     try {
       if (!locationId) throw new Error("Pilih lokasi terlebih dahulu.");
       const itemsToSubmit = Object.keys(opnameData)
@@ -194,11 +203,28 @@ export default function StockOpnamePage() {
       const res = await fetch("/api/inventory/opname", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locationId, items: itemsToSubmit }),
+        body: JSON.stringify({
+          locationId,
+          items: itemsToSubmit,
+          submissionId: submissionIdRef.current,
+          opnameDate,
+        }),
       });
-      if (!res.ok) { const b = await res.json(); throw new Error(b.error || "Gagal menyimpan opname"); }
+      if (!res.ok) {
+        let errMsg = "Gagal menyimpan opname";
+        try {
+          const b = await res.json();
+          errMsg = b.error || errMsg;
+        } catch {
+          if (res.status === 504 || res.status === 502 || res.status === 503) {
+            errMsg = `Server timeout (HTTP ${res.status}). Submission mungkin sudah tersimpan — JANGAN klik ulang. Cek di History dulu.`;
+          }
+        }
+        throw new Error(errMsg);
+      }
 
-      // Clear draft after successful submit
+      // Success — clear submission key so next opname gets a fresh one
+      submissionIdRef.current = null;
       await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
       showAlert("Opname berhasil disimpan!", { type: "success" });
       setShowUndo(true);
@@ -208,7 +234,18 @@ export default function StockOpnamePage() {
         router.push("/mobile/batch?tab=riwayat");
       }, 15000);
     } catch (err: any) {
-      showAlert(err.message, { type: "error" });
+      // Network failure (TypeError "Failed to fetch") = server might still be processing
+      // Keep submissionIdRef so retry uses same key (server idempotent)
+      const isNetworkErr = err?.name === "TypeError" || /failed to fetch|network/i.test(err?.message ?? "");
+      if (isNetworkErr) {
+        showAlert(
+          "Server timeout / network error. Submission mungkin sudah tersimpan. JANGAN klik ulang. Cek History — kalau ada, anggap sudah berhasil.",
+          { type: "warning" }
+        );
+        setTimeout(() => router.push("/mobile/batch?tab=riwayat"), 4000);
+      } else {
+        showAlert(err.message, { type: "error" });
+      }
     } finally {
       setIsLoading(false);
     }

@@ -133,6 +133,20 @@ export default function CashflowPage() {
                                 <span>{formatRp(data.inflows.sales)}</span>
                             </div>
 
+                            {data.inflows.openingBalance > 0 && (
+                                <div className="flex justify-between items-center py-2 text-gray-700 font-medium px-2 rounded -mx-2">
+                                    <span className="pl-6">Opening Balance / Capital Injection</span>
+                                    <span>{formatRp(data.inflows.openingBalance)}</span>
+                                </div>
+                            )}
+
+                            {data.inflows.other > 0 && (
+                                <div className="flex justify-between items-center py-2 text-gray-700 font-medium px-2 rounded -mx-2">
+                                    <span className="pl-6">Other Inflows</span>
+                                    <span>{formatRp(data.inflows.other)}</span>
+                                </div>
+                            )}
+
                             <div className="flex justify-between items-center py-4 border-b-2 border-gray-300 font-bold text-gray-900">
                                 <span className="pl-6">Total Cash Inflows</span>
                                 <span>{formatRp(data.inflows.total)}</span>

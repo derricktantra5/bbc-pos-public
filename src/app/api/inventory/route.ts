@@ -22,7 +22,7 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { name, type, unit, averageCost, fixedCogs, minStock, deliveryTarget, purchaseUnit, unitsPerPkg } = body;
+        const { name, type, unit, averageCost, fixedCogs, minStock, deliveryTarget, purchaseUnit, unitsPerPkg, caseSize } = body;
 
         if (!name || !type || !unit) {
             return NextResponse.json(
@@ -55,6 +55,7 @@ export async function POST(request: Request) {
                 defaultSource,
                 deliveryTarget: resolvedDeliveryTarget,
                 unitsPerPkg: purchaseUnit ? (Number(unitsPerPkg) || 1) : 1,
+                caseSize: Math.max(1, Number(caseSize) || 1),
             }
         });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Save, ShieldAlert, CheckCircle, MapPinned, CheckSquare, Square, BookmarkCheck, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import PosPageHeader from "@/components/pos/PosPageHeader";
@@ -12,7 +12,8 @@ export default function StockOpnamePage() {
   const [locations, setLocations] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
   const [locationId, setLocationId] = useState("");
-  
+  const submissionIdRef = useRef<string | null>(null);
+
   const [isLoading, setIsLoading] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -197,20 +198,36 @@ export default function StockOpnamePage() {
 
       if (itemsToSubmit.length === 0) throw new Error("Anda belum mengisi stok fisik apa pun.");
 
+      if (!submissionIdRef.current) {
+        submissionIdRef.current = crypto.randomUUID();
+      }
+      const opnameDate = new Date().toISOString();
+
       const res = await fetch("/api/inventory/opname", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           locationId,
           items: itemsToSubmit,
+          submissionId: submissionIdRef.current,
+          opnameDate,
         }),
       });
 
       if (!res.ok) {
-        const body = await res.json();
-        throw new Error(body.error || "Gagal menyimpan stock opname");
+        let errMsg = "Gagal menyimpan stock opname";
+        try {
+          const body = await res.json();
+          errMsg = body.error || errMsg;
+        } catch {
+          if (res.status === 504 || res.status === 502 || res.status === 503) {
+            errMsg = `Server timeout (HTTP ${res.status}). Submission mungkin sudah tersimpan — JANGAN klik ulang.`;
+          }
+        }
+        throw new Error(errMsg);
       }
 
+      submissionIdRef.current = null;
       setSuccess(true);
       await fetch(`/api/inventory/opname/draft?locationId=${locationId}`, { method: "DELETE" });
 

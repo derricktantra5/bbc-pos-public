@@ -37,16 +37,16 @@ export async function GET(request: Request) {
             lte: endDate,
         };
 
-        // 1. Get CASH account
-        const cashCoa = await prisma.chartOfAccount.findFirst({ where: { code: "CASH-01" } });
-        if (!cashCoa) {
-            return NextResponse.json({ error: "Cash Account not configured" }, { status: 500 });
+        // 1. Get all CASH accounts (BCA, Mandiri, etc — any with ledgerGroup="CASH")
+        const cashCoas = await prisma.chartOfAccount.findMany({ where: { ledgerGroup: "CASH" } });
+        if (cashCoas.length === 0) {
+            return NextResponse.json({ error: "No CASH accounts configured" }, { status: 500 });
         }
 
-        // 2. Fetch Journal Lines hitting CASH-01
+        // 2. Fetch Journal Lines hitting any CASH account
         const cashLines = await prisma.journalLine.findMany({
             where: {
-                coaId: cashCoa.id,
+                coaId: { in: cashCoas.map(c => c.id) },
                 journalEntry: { date: dateFilter }
             },
             include: {
@@ -60,17 +60,33 @@ export async function GET(request: Request) {
             }
         });
 
-        let totalInflows = 0;
+        let inflowSales = 0;
+        let inflowOpening = 0;
+        let inflowOther = 0;
         let outflowPO = 0;
         let outflowOpex = 0;
         let outflowAssets = 0;
         let outflowPayroll = 0;
+        let outflowWithdrawal = 0;
 
         for (const line of cashLines) {
+            const desc = (line.journalEntry.description || "").toLowerCase();
+            const isOpening = desc.includes("opening balance") || desc.includes("modal awal") || desc.includes("inject capital");
+
             // Cash increases via Debit, decreases via Credit
             if (line.debit > 0) {
-                totalInflows += line.debit;
+                if (isOpening) {
+                    inflowOpening += line.debit;
+                } else if (desc.includes("moka") || desc.includes("sales") || desc.includes("penjualan")) {
+                    inflowSales += line.debit;
+                } else {
+                    inflowOther += line.debit;
+                }
             } else if (line.credit > 0) {
+                if (desc.includes("withdraw") || desc.includes("dividen")) {
+                    outflowWithdrawal += line.credit;
+                    continue;
+                }
                 const amount = line.credit;
                 
                 // Find offsetting account to classify outflow
@@ -113,7 +129,8 @@ export async function GET(request: Request) {
             }
         }
 
-        const totalOutflows = outflowPO + outflowOpex + outflowAssets + outflowPayroll;
+        const totalInflows = inflowSales + inflowOpening + inflowOther;
+        const totalOutflows = outflowPO + outflowOpex + outflowAssets + outflowPayroll + outflowWithdrawal;
         const netCashflow = totalInflows - totalOutflows;
 
         return NextResponse.json({
@@ -122,7 +139,9 @@ export async function GET(request: Request) {
                 end: endDate.toISOString()
             },
             inflows: {
-                sales: totalInflows, // Assuming all inflows currently are sales
+                sales: inflowSales,
+                openingBalance: inflowOpening,
+                other: inflowOther,
                 total: totalInflows
             },
             outflows: {
@@ -130,6 +149,7 @@ export async function GET(request: Request) {
                 opex: outflowOpex,
                 assets: outflowAssets,
                 payroll: outflowPayroll,
+                withdrawal: outflowWithdrawal,
                 total: totalOutflows
             },
             netCashflow: netCashflow

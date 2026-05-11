@@ -44,3 +44,12 @@ AGENTS.md
 /src/generated/prisma
 .env.production
 android/
+.claude/
+
+# Snapshot-only repo: internal docs / build artifacts that shouldn't ship
+SECURITY-AUDIT.md
+*.rej
+tsconfig.tsbuildinfo
+android/local.properties
+outputs/
+docs/PHASE9_VPS_DEPLOY.md

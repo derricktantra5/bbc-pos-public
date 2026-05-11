@@ -24,30 +24,56 @@ const MIN_SYNC_INTERVAL_MS = 60 * 1000;
 async function fetchMokaTransactionsWindow(sinceUnix: number, untilUnix: number) {
   const { outletId, token, baseUrl } = getMokaConfig();
   const all: any[] = [];
-  let page = 1;
+  // Moka /reports/get_latest_transactions doesn't paginate by `page` — it ignores
+  // the page param and returns the same first 200 every time. Cursor advance via
+  // `since`. Use the last fetched payment's created_at + 1s as the next cursor.
+  // Dedupe by id (since=created_at boundary may include the cursor row).
+  const seenIds = new Set<string>();
+  let cursor = sinceUnix;
+  let iterations = 0;
   while (true) {
-    const url = `${baseUrl}/v3/outlets/${outletId}/reports/get_latest_transactions?per_page=200&page=${page}&since=${sinceUnix}&until=${untilUnix}&reorder_type=ASC`;
+    if (cursor >= untilUnix) break;
+    const url = `${baseUrl}/v3/outlets/${outletId}/reports/get_latest_transactions?per_page=200&since=${cursor}&until=${untilUnix}&reorder_type=ASC`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       throw new Error(`Moka API ${res.status}: ${body.slice(0, 300)}`);
     }
     const j: any = await res.json();
-    const payments = j.data?.payments || [];
-    all.push(...payments);
-    if (payments.length < 200) break;
-    page += 1;
-    if (page > 50) throw new Error("Moka pagination runaway (>50 pages)");
+    const payments: any[] = j.data?.payments || [];
+    let added = 0;
+    for (const p of payments) {
+      if (!p?.id || seenIds.has(p.id)) continue;
+      seenIds.add(p.id);
+      all.push(p);
+      added++;
+    }
+    // Empty page or no progress = end of window
+    if (payments.length === 0 || added === 0) break;
+    // Advance cursor to the latest transaction's created_at (in unix), +1s to skip it
+    const lastCreated = payments[payments.length - 1]?.created_at;
+    if (!lastCreated) break;
+    const nextCursor = Math.floor(new Date(lastCreated).getTime() / 1000) + 1;
+    if (nextCursor <= cursor) break; // safety: cursor must move forward
+    cursor = nextCursor;
+    iterations++;
+    if (iterations > 100) throw new Error("Moka cursor pagination >100 iterations");
   }
   return all;
 }
 
 /**
- * Timestamp-based auto-sync: pulls Moka transactions in window [last_synced_at, NOW]
+ * Timestamp-based auto-sync: pulls Moka transactions in window [last_synced_at, asOf]
  * and deducts inventory + posts journal entries. Throws on Moka API failure so the
  * caller blocks opname submission rather than recording a fake-loss snapshot.
+ *
+ * `asOf` defaults to NOW. Pass an earlier timestamp when reconciling a count taken
+ * at time T but submitted later (e.g. count at 22:41 WIB, submit retried hours later
+ * after 504). Using the count time keeps post-count sales out of the loss/gain
+ * calculation; tomorrow's sync (windowStart = today's stockLedger.date = asOf) will
+ * pick up the missing tail.
  */
-async function autoSyncMokaBeforeOpname(): Promise<{
+async function autoSyncMokaBeforeOpname(asOf?: Date): Promise<{
   syncedTransactions: number;
   deductedItems: number;
   totalCogs: number;
@@ -56,7 +82,7 @@ async function autoSyncMokaBeforeOpname(): Promise<{
   windowEnd: Date;
   refId: string;
 }> {
-  const windowEnd = new Date();
+  const windowEnd = asOf || new Date();
 
   // Determine window start: latest MOKA_SALE ledger entry, or default 30d back
   const lastSync = await prisma.stockLedger.findFirst({
@@ -90,7 +116,8 @@ async function autoSyncMokaBeforeOpname(): Promise<{
   const payments = await fetchMokaTransactionsWindow(sinceUnix, untilUnix);
 
   if (payments.length === 0) {
-    // Still write a marker so windowStart advances even on quiet periods
+    // Still write a marker so windowStart advances even on quiet periods.
+    // date = windowEnd so tomorrow's auto-sync starts from the correct cursor.
     await prisma.stockLedger.create({
       data: {
         inventoryItemId: (await prisma.inventoryItem.findFirst({ select: { id: true } }))?.id || "marker",
@@ -100,6 +127,7 @@ async function autoSyncMokaBeforeOpname(): Promise<{
         quantityChange: 0,
         balance: 0,
         costAtTime: 0,
+        date: windowEnd,
       },
     }).catch(() => {}); // best-effort marker
     return { syncedTransactions: 0, deductedItems: 0, totalCogs: 0, unmappedItems: [], windowStart, windowEnd, refId };
@@ -213,6 +241,7 @@ async function autoSyncMokaBeforeOpname(): Promise<{
           quantityChange: -stockDeductQty,
           balance: updated.quantity,
           costAtTime: data.averageCost,
+          date: windowEnd,
         },
       });
     }
@@ -220,7 +249,9 @@ async function autoSyncMokaBeforeOpname(): Promise<{
     const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } });
     const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } });
     const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } });
-    const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
+    // Moka sync deducts from cafe inventory (AS-07). Fall back to legacy INV-01 if unset.
+    const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "AS-07" } })
+      ?? await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
 
     if (cashCoa && revCoa && cogsCoa && invCoa && totalNet > 0) {
       const lines = [
@@ -236,6 +267,7 @@ async function autoSyncMokaBeforeOpname(): Promise<{
           referenceId: refId,
           description: `Moka POS Sales window ${windowStart.toISOString()} → ${windowEnd.toISOString()} (${payments.length} txns)`,
           lines: { create: lines },
+          date: windowEnd,
         },
       });
     }
@@ -253,39 +285,107 @@ async function autoSyncMokaBeforeOpname(): Promise<{
 }
 
 export async function POST(request: Request) {
+  let submissionIdForCatch: string | undefined;
   try {
     const body = await request.json();
-    const { locationId, items, silent } = body;
+    const { locationId, items, silent, submissionId, opnameDate } = body;
+    submissionIdForCatch = submissionId;
 
     if (!locationId || !items || items.length === 0) {
       return NextResponse.json({ error: "Missing location or items" }, { status: 400 });
     }
 
+    // Optional: physical-count time. When provided, Moka sync windowEnd matches the
+    // count moment (so post-count sales don't bleed into loss/gain) and StockOpname
+    // rows are stamped with that time. Defaults to NOW when absent.
+    const opnameAt: Date = opnameDate ? new Date(opnameDate) : new Date();
+    if (isNaN(opnameAt.getTime())) {
+      return NextResponse.json({ error: "Invalid opnameDate" }, { status: 400 });
+    }
+
+    // Idempotency gate: dedupe retries from 504/network errors.
+    // FE generates submissionId once per page mount; same id on every retry.
+    if (submissionId) {
+      const existing = await prisma.opnameSubmission.findUnique({
+        where: { id: submissionId },
+      });
+      if (existing) {
+        if (existing.status === "done") {
+          return NextResponse.json(
+            { ...(existing.responsePayload as object), idempotent: true, status: "done" },
+            { status: 201 }
+          );
+        }
+        if (existing.status === "pending") {
+          return NextResponse.json(
+            { error: "Submission masih diproses, tunggu beberapa detik dan cek History.", submissionId, status: "pending" },
+            { status: 409 }
+          );
+        }
+        // status === "failed" → allow retry by overwriting
+        await prisma.opnameSubmission.update({
+          where: { id: submissionId },
+          data: { status: "pending", errorMessage: null, responsePayload: undefined },
+        });
+      } else {
+        await prisma.opnameSubmission.create({
+          data: { id: submissionId, locationId, status: "pending" },
+        });
+      }
+    }
+
     // Auto-sync Moka sales before processing opname.
-    // If sync fails (Moka API down, network, etc.), BLOCK opname submit — recording
-    // an opname against stale stock would create fake-loss entries that pollute P&L.
-    let mokaSync: Awaited<ReturnType<typeof autoSyncMokaBeforeOpname>>;
-    try {
-      mokaSync = await autoSyncMokaBeforeOpname();
-    } catch (e: unknown) {
-      const err = e as Error;
-      console.error("[Opname] Moka sync failed — blocking opname submit:", err.message);
-      return NextResponse.json(
-        {
-          error: "Tidak bisa submit opname: Moka sync gagal. Cek Moka API token / koneksi, lalu coba lagi.",
-          mokaSyncError: err.message,
-          hint: "Opname tidak disimpan karena stock state tidak valid tanpa sync Moka terkini. Hubungi admin kalau Moka API memang down.",
-        },
-        { status: 503 }
-      );
+    // Resilience policy (revised): allow opname even if Moka sync fails. Why:
+    // - Hard block makes barista unable to close shift if Moka API down → bad UX
+    // - Stale Moka means some recent sales not deducted yet, but opname physical count
+    //   directly OVERWRITES system qty → so the "loss" gets absorbed into next-cycle
+    //   gain when Moka catches up (just shifts the timing of recognition)
+    // - User can force=true to skip sync entirely (override flag)
+    let mokaSync: Awaited<ReturnType<typeof autoSyncMokaBeforeOpname>> | null = null;
+    let mokaSyncWarning: string | null = null;
+    const force = !!body.force;
+
+    if (!force) {
+      try {
+        mokaSync = await autoSyncMokaBeforeOpname(opnameAt);
+      } catch (e: unknown) {
+        const err = e as Error;
+        console.error("[Opname] Moka sync failed — proceeding with WARNING:", err.message);
+        mokaSyncWarning = `Moka sync gagal: ${err.message}. Opname tetap disimpan, tapi sales Moka terbaru belum ke-deduct dari stock. Coba sync manual setelah Moka API recovered.`;
+        mokaSync = {
+          syncedTransactions: 0,
+          deductedItems: 0,
+          totalCogs: 0,
+          unmappedItems: [],
+          windowStart: new Date(),
+          windowEnd: new Date(),
+          refId: "moka-sync-failed",
+        };
+      }
+    } else {
+      mokaSync = {
+        syncedTransactions: 0,
+        deductedItems: 0,
+        totalCogs: 0,
+        unmappedItems: [],
+        windowStart: new Date(),
+        windowEnd: new Date(),
+        refId: "moka-sync-skipped-force",
+      };
+      mokaSyncWarning = "Moka sync di-skip (force=true). Sales Moka tidak ke-sync — manual sync diperlukan.";
     }
 
     const { records, inventoryItemIds } = await prisma.$transaction(async (tx) => {
       const records = [];
       const inventoryItemIds: string[] = [];
 
-      // Fetch COAs once
-      const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
+      // Resolve inventory COA based on opname location: AS-07 cafe / AS-08 gudang. Fall back to legacy INV-01.
+      const opnameLocation = await tx.location.findUnique({ where: { id: locationId } });
+      const invCoaCode = opnameLocation?.type === "CAFE" ? "AS-07"
+        : opnameLocation?.type === "WAREHOUSE" ? "AS-08"
+        : "INV-01";
+      const invCoa = await tx.chartOfAccount.findFirst({ where: { code: invCoaCode } })
+        ?? await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
       let wasteCoa = await tx.chartOfAccount.findFirst({
         where: { name: "Stock Shrinkage / Waste", ledgerGroup: "OPERATIONAL" }
       });
@@ -300,7 +400,7 @@ export async function POST(request: Request) {
       let totalGainCost = 0;
       const lossLines: string[] = [];
       const gainLines: string[] = [];
-      const batchRefId = `opname-${new Date().toISOString().slice(0, 10)}-${Date.now()}`;
+      const batchRefId = `opname-${opnameAt.toISOString().slice(0, 10)}-${opnameAt.getTime()}`;
 
       for (const item of items) {
         const { inventoryItemId, physicalQty } = item;
@@ -314,7 +414,7 @@ export async function POST(request: Request) {
         const difference = physicalQty - systemQty;
 
         const opname = await tx.stockOpname.create({
-          data: { locationId, inventoryItemId, systemQty, physicalQty, difference }
+          data: { locationId, inventoryItemId, systemQty, physicalQty, difference, date: opnameAt }
         });
 
         if (stock) {
@@ -336,6 +436,7 @@ export async function POST(request: Request) {
               quantityChange: difference,
               balance: physicalQty,
               costAtTime,
+              date: opnameAt,
             }
           });
 
@@ -356,10 +457,10 @@ export async function POST(request: Request) {
 
       // Batched loss: 1 expense + 1 journal
       if (totalLossCost > 0 && invCoa && wasteCoa) {
-        const dateStr = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+        const dateStr = opnameAt.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
         await tx.expense.create({
           data: {
-            date: new Date(),
+            date: opnameAt,
             ledgerGroup: "OPERATIONAL",
             accountName: "Stock Shrinkage / Waste",
             coaId: wasteCoa.id,
@@ -371,6 +472,7 @@ export async function POST(request: Request) {
           data: {
             referenceId: batchRefId,
             description: `Stock Opname Loss ${dateStr} (${lossLines.length} items, Rp ${Math.round(totalLossCost).toLocaleString("id-ID")})`,
+            date: opnameAt,
             lines: {
               create: [
                 { coaId: wasteCoa.id, debit: totalLossCost, credit: 0 },
@@ -383,11 +485,12 @@ export async function POST(request: Request) {
 
       // Batched gain: 1 journal
       if (totalGainCost > 0 && invCoa && wasteCoa) {
-        const dateStr = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+        const dateStr = opnameAt.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
         await tx.journalEntry.create({
           data: {
             referenceId: batchRefId,
             description: `Stock Opname Gain ${dateStr} (${gainLines.length} items, Rp ${Math.round(totalGainCost).toLocaleString("id-ID")})`,
+            date: opnameAt,
             lines: {
               create: [
                 { coaId: invCoa.id, debit: totalGainCost, credit: 0 },
@@ -404,7 +507,7 @@ export async function POST(request: Request) {
     // Background: Send replenishment summary via WA after opname
     // Skip WA notification if silent flag is set (e.g. bot/API calls that shouldn't spam group)
     if (silent) {
-      return NextResponse.json({
+      const payload = {
         success: true,
         records,
         mokaSync: {
@@ -415,7 +518,15 @@ export async function POST(request: Request) {
           windowStart: mokaSync.windowStart,
           windowEnd: mokaSync.windowEnd,
         },
-      }, { status: 201 });
+        mokaSyncWarning,
+      };
+      if (submissionId) {
+        await prisma.opnameSubmission.update({
+          where: { id: submissionId },
+          data: { status: "done", responsePayload: payload as object },
+        }).catch(() => {});
+      }
+      return NextResponse.json(payload, { status: 201 });
     }
     try {
       const cafeLocation = await prisma.location.findUnique({ where: { id: locationId } });
@@ -460,8 +571,6 @@ export async function POST(request: Request) {
           const pendingQty = pendingMap.get(item.id) ?? 0;
           const qtyDisplay = (n: number) => Math.round(n * 100) / 100;
 
-          cafeStockLines.push(`• ${item.name}: *${qtyDisplay(cs.quantity)}* ${unit} (buffer ${buffer})`);
-
           if (whQty > 0) {
             const canTransfer = Math.min(Math.floor(whQty), shortage);
             if (canTransfer > 0) {
@@ -475,25 +584,18 @@ export async function POST(request: Request) {
           }
         }
 
-        if (cafeStockLines.length > 0) {
+        if (transferLines.length > 0 || poUrgentLines.length > 0) {
           let msg = `📋 *HASIL STOCK OPNAME — ${cafeLocation.name}*\n`;
           msg += `${new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}\n\n`;
 
-          msg += `🔴 *STOK CAFE KURANG (${cafeStockLines.length} item):*\n`;
-          msg += cafeStockLines.join("\n") + "\n";
-
           if (transferLines.length > 0) {
-            msg += `\n📦 *KIRIM DARI GUDANG (${transferLines.length} item):*\n`;
+            msg += `📦 *KIRIM DARI GUDANG (${transferLines.length} item):*\n`;
             msg += transferLines.join("\n") + "\n";
           }
 
           if (poUrgentLines.length > 0) {
             msg += `\n🛒 *URGENT — BUAT PO (${poUrgentLines.length} item):*\n`;
             msg += poUrgentLines.join("\n") + "\n";
-          }
-
-          if (transferLines.length === 0 && poUrgentLines.length === 0) {
-            msg += `\n✅ Semua bisa di-cover dari gudang atau PO pending.`;
           }
 
           sendWhatsappMessage(msg, undefined, "inventory").catch(() => {});
@@ -503,7 +605,7 @@ export async function POST(request: Request) {
       console.error("[Opname WA Alert]", e);
     }
 
-    return NextResponse.json({
+    const payload = {
       success: true,
       records,
       mokaSync: {
@@ -514,9 +616,23 @@ export async function POST(request: Request) {
         windowStart: mokaSync.windowStart,
         windowEnd: mokaSync.windowEnd,
       },
-    }, { status: 201 });
+      mokaSyncWarning,
+    };
+    if (submissionId) {
+      await prisma.opnameSubmission.update({
+        where: { id: submissionId },
+        data: { status: "done", responsePayload: payload as object },
+      }).catch(() => {});
+    }
+    return NextResponse.json(payload, { status: 201 });
   } catch (error: unknown) {
     const e = error as Error;
+    if (submissionIdForCatch) {
+      await prisma.opnameSubmission.update({
+        where: { id: submissionIdForCatch },
+        data: { status: "failed", errorMessage: e.message },
+      }).catch(() => {});
+    }
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

@@ -8,7 +8,7 @@ import { format } from "date-fns";
 
 type POItem = {
     id: string;
-    inventoryItem: { name: string; purchaseUnit: string | null; unit: string };
+    inventoryItem: { name: string; purchaseUnit: string | null; unit: string; caseSize?: number };
     quantityOrdered: number;
     quantityReceived: number;
     unitPrice: number;
@@ -56,12 +56,16 @@ export default function MobileReceivePage() {
     const [expandedId, setExpandedId] = useState<string | null>(null);
     const [expandedType, setExpandedType] = useState<"po" | "transfer" | null>(null);
     const [receiveQtys, setReceiveQtys] = useState<Record<string, number>>({});
+    const [receiveModes, setReceiveModes] = useState<Record<string, "case" | "unit">>({});
     const [submitting, setSubmitting] = useState(false);
     const [invoiceNo, setInvoiceNo] = useState("");
     const [photo, setPhoto] = useState<string | null>(null);
     const [cameraActive, setCameraActive] = useState(false);
     const [undoInfo, setUndoInfo] = useState<{ type: "po" | "transfer"; poId?: string; receiptId?: string; transferId?: string; label: string } | null>(null);
     const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Backdate input (datetime-local). Blank = use NOW. Lets barista record a
+    // transfer that arrived earlier but wasn't marked received yet.
+    const [backdate, setBackdate] = useState("");
 
     const startUndoTimer = (info: typeof undoInfo) => {
         if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -253,7 +257,9 @@ export default function MobileReceivePage() {
             const res = await fetch(`/api/inventory/transfers/${transfer.id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({}),
+                body: JSON.stringify({
+                    date: backdate ? new Date(backdate).toISOString() : undefined,
+                }),
             });
 
             if (!res.ok) {
@@ -262,6 +268,7 @@ export default function MobileReceivePage() {
             }
 
             showAlert("Transfer diterima!", { type: "success" });
+            setBackdate("");
             startUndoTimer({ type: "transfer", transferId: transfer.id, label: transfer.fromLocation.name });
             setExpandedId(null);
             setExpandedType(null);
@@ -343,7 +350,12 @@ export default function MobileReceivePage() {
                                             {po.items.map(poItem => {
                                                 const remaining = poItem.quantityOrdered - poItem.quantityReceived;
                                                 const unit = poItem.inventoryItem.purchaseUnit || poItem.inventoryItem.unit;
+                                                const caseSize = poItem.inventoryItem.caseSize ?? 1;
+                                                const hasCase = caseSize > 1;
+                                                const mode = receiveModes[poItem.id] ?? (hasCase ? "case" : "unit");
                                                 const isDone = remaining <= 0;
+                                                const inputValueInUnits = receiveQtys[poItem.id] ?? 0;
+                                                const inputDisplay = mode === "case" ? Math.floor(inputValueInUnits / caseSize) + (inputValueInUnits % caseSize ? "+" : "") : inputValueInUnits;
 
                                                 return (
                                                     <div key={poItem.id} className={`p-3 rounded-xl border ${isDone ? "bg-green-50 border-green-200" : "bg-white border-gray-100"}`}>
@@ -352,6 +364,7 @@ export default function MobileReceivePage() {
                                                                 <p className="font-bold text-sm text-gray-900">{poItem.inventoryItem.name}</p>
                                                                 <p className="text-[10px] text-gray-400">
                                                                     Order: {poItem.quantityOrdered} {unit} · Sudah: {poItem.quantityReceived} {unit}
+                                                                    {hasCase && <span className="block text-[9px] text-bbc-primary font-semibold">(1 DUS = {caseSize} {unit})</span>}
                                                                 </p>
                                                             </div>
                                                             {isDone ? (
@@ -363,18 +376,46 @@ export default function MobileReceivePage() {
                                                             )}
                                                         </div>
                                                         {!isDone && (
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="text-xs text-gray-500 shrink-0">Terima:</span>
-                                                                <input
-                                                                    type="number"
-                                                                    min={0}
-                                                                    max={remaining}
-                                                                    step={1}
-                                                                    value={receiveQtys[poItem.id] ?? 0}
-                                                                    onChange={e => setReceiveQtys(prev => ({ ...prev, [poItem.id]: Math.min(Number(e.target.value), remaining) }))}
-                                                                    className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-center font-bold text-lg focus:outline-none focus:border-bbc-primary"
-                                                                />
-                                                                <span className="text-xs font-bold text-gray-500 shrink-0">{unit}</span>
+                                                            <div className="space-y-2">
+                                                                {hasCase && (
+                                                                    <div className="flex gap-1 text-[10px] font-bold">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setReceiveModes(prev => ({ ...prev, [poItem.id]: "case" }))}
+                                                                            className={`flex-1 py-1 rounded-md transition-colors ${mode === "case" ? "bg-bbc-primary text-white" : "bg-gray-100 text-gray-600"}`}
+                                                                        >
+                                                                            DUS
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setReceiveModes(prev => ({ ...prev, [poItem.id]: "unit" }))}
+                                                                            className={`flex-1 py-1 rounded-md transition-colors ${mode === "unit" ? "bg-bbc-primary text-white" : "bg-gray-100 text-gray-600"}`}
+                                                                        >
+                                                                            {unit}
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="text-xs text-gray-500 shrink-0">Terima:</span>
+                                                                    <input
+                                                                        type="number"
+                                                                        min={0}
+                                                                        step={1}
+                                                                        value={mode === "case"
+                                                                            ? (Math.floor(inputValueInUnits / caseSize) || (inputValueInUnits === 0 ? 0 : ""))
+                                                                            : inputValueInUnits}
+                                                                        onChange={e => {
+                                                                            const raw = Number(e.target.value);
+                                                                            const inUnits = mode === "case" ? raw * caseSize : raw;
+                                                                            setReceiveQtys(prev => ({ ...prev, [poItem.id]: Math.min(inUnits, remaining) }));
+                                                                        }}
+                                                                        className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-center font-bold text-lg focus:outline-none focus:border-bbc-primary"
+                                                                    />
+                                                                    <span className="text-xs font-bold text-gray-500 shrink-0">{mode === "case" ? "DUS" : unit}</span>
+                                                                </div>
+                                                                {hasCase && mode === "case" && inputValueInUnits > 0 && (
+                                                                    <p className="text-[10px] text-bbc-primary font-semibold text-right">= {inputValueInUnits} {unit}</p>
+                                                                )}
                                                             </div>
                                                         )}
                                                     </div>
@@ -477,6 +518,17 @@ export default function MobileReceivePage() {
                                                 </div>
                                             );
                                         })}
+
+                                        <div className="bg-amber-50 rounded-xl p-3 border border-amber-200">
+                                            <label className="block text-[11px] font-bold text-amber-700 uppercase mb-1.5">Tanggal Diterima (opsional)</label>
+                                            <input
+                                                type="datetime-local"
+                                                value={backdate}
+                                                onChange={e => setBackdate(e.target.value)}
+                                                className="w-full border p-2.5 rounded-lg bg-white outline-none text-sm"
+                                            />
+                                            <p className="text-[10px] text-amber-700 mt-1">Kosongkan = pakai waktu sekarang. Isi kalau transfer fisik udah dateng tapi lupa tandai supaya opname yg akan datang gak misread.</p>
+                                        </div>
 
                                         <button
                                             onClick={() => handleTransferReceive(transfer)}

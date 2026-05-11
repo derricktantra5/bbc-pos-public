@@ -41,7 +41,8 @@ export async function GET(request: Request) {
 
             if (group === "CASH") cash += netAmount;
             else if (group === "ASSET") {
-                if (line.coa.code === "INV-01") inventory += netAmount;
+                // Inventory codes: legacy INV-01, plus AS-07 (Cafe) and AS-08 (Gudang) from reset 2026-05-07
+                if (["INV-01", "AS-07", "AS-08"].includes(line.coa.code)) inventory += netAmount;
                 else otherAssets += netAmount;
             }
             else if (group === "LIABILITY") {

@@ -143,7 +143,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                     });
                 }
                 
-                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "INV-01" } });
+                // Location-aware inventory COA (AS-07 cafe / AS-08 gudang), legacy INV-01 fallback
+                const poLoc = await tx.location.findUnique({ where: { id: po.locationId } });
+                const invCoaCode = poLoc?.type === "CAFE" ? "AS-07" : poLoc?.type === "WAREHOUSE" ? "AS-08" : "INV-01";
+                const invCoa = await tx.chartOfAccount.findFirst({ where: { code: invCoaCode } })
+                    ?? await tx.chartOfAccount.findFirst({ where: { code: "INV-01" } });
                 let cashCoa = await tx.chartOfAccount.findFirst({ where: { name: { contains: "Cash" } } });
                 
                 // Determine credit account: prepaid → Cash (already paid), credit → AP, COD → Cash
@@ -153,17 +157,33 @@ export async function POST(req: Request, { params }: { params: { id: string } })
                     : (cashCoa?.id || apCoa.id);
 
                 if (invCoa) {
+                    // PPN Masukan (Input Tax) — only if enabled in tax settings
+                    const settings = await tx.storeSetting.findFirst();
+                    const ppnEnabled = settings?.ppnEnabled && (settings?.ppnRate || 0) > 0;
+                    const ppnRate = ppnEnabled ? (settings!.ppnRate / 100) : 0;
+
+                    const lines: { coaId: string; debit: number; credit: number }[] = [];
+
+                    if (ppnEnabled) {
+                        // Inventory recorded NET of PPN (input tax recoverable)
+                        const baseAmount = amountBilled / (1 + ppnRate);
+                        const ppnAmount = amountBilled - baseAmount;
+                        let ppnInCoa = await tx.chartOfAccount.findFirst({ where: { code: "AS-PPN-IN-01" } })
+                            ?? await tx.chartOfAccount.create({ data: { code: "AS-PPN-IN-01", name: "PPN Masukan (Input Tax)", ledgerGroup: "ASSET" } });
+                        lines.push({ coaId: invCoa.id, debit: baseAmount, credit: 0 });
+                        lines.push({ coaId: ppnInCoa.id, debit: ppnAmount, credit: 0 });
+                        lines.push({ coaId: creditCoa, debit: 0, credit: amountBilled });
+                    } else {
+                        lines.push({ coaId: invCoa.id, debit: amountBilled, credit: 0 });
+                        lines.push({ coaId: creditCoa, debit: 0, credit: amountBilled });
+                    }
+
                     await tx.journalEntry.create({
                         data: {
                             date: new Date(),
                             referenceId: receipt.id,
                             description: `PO Receipt ${po.id.substring(0, 5)} - ${isPrepaid ? "Prepaid" : isCredit ? "Credit" : "Cash"} Goods Arrival`,
-                            lines: {
-                                create: [
-                                    { coaId: invCoa.id, debit: amountBilled, credit: 0 },
-                                    { coaId: creditCoa, debit: 0, credit: amountBilled }
-                                ]
-                            }
+                            lines: { create: lines },
                         }
                     });
                 }

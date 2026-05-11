@@ -40,8 +40,16 @@ model StoreSetting {
   website        String?
   printerAddress String?  @map("printer_address")
   logoUrl        String?  @map("logo_url")
-  taxRate             Float    @default(10) @map("tax_rate") // PPN percentage, default 10%
+  taxRate             Float    @default(10) @map("tax_rate") // PPN percentage (legacy field, kept for compat)
   baristaDiscountRate Float    @default(50) @map("barista_discount_rate") // % discount for barista pricing on Pastry/IQOS
+
+  // Tax module v2 — toggleable, default OFF (rate 0)
+  ppnEnabled          Boolean  @default(false) @map("ppn_enabled")
+  ppnRate             Float    @default(0) @map("ppn_rate") // % e.g. 11
+  pphEnabled          Boolean  @default(false) @map("pph_enabled")
+  pphRate             Float    @default(0) @map("pph_rate") // % e.g. 5
+  serviceChargeEnabled Boolean  @default(false) @map("service_charge_enabled")
+  serviceChargeRate    Float    @default(0) @map("service_charge_rate") // % e.g. 5
   fonnteToken         String?  @map("fonnte_token")     // Fonnte API token for WhatsApp alerts
   fonnteGroupId       String?  @map("fonnte_group_id")  // Default WA group recipient
   posPin              String   @default("1234") @map("pos_pin") // Global POS security PIN
@@ -178,6 +186,7 @@ model InventoryItem {
   defaultSource    String @default("INTERNAL") @map("default_source") // "INTERNAL", "EXTERNAL"
   deliveryTarget   String @default("WAREHOUSE") @map("delivery_target") // "WAREHOUSE" | "CAFE" — where PO is received
   unitsPerPkg      Float  @default(1) @map("units_per_pkg") // recipe units per purchase unit (e.g., 700 ml per BOTTLE of Monin). Used for stock deduction conversion
+  caseSize         Int    @default(1) @map("case_size") // purchase units per case/dus (e.g., 6 PCS per DUS for Brookfarm). 1 = no case-tier, receive direct in purchaseUnit
   supplierId    String? @map("supplier_id")
 
   supplier             Supplier?           @relation(fields: [supplierId], references: [id])
@@ -620,15 +629,34 @@ model StockOpname {
   @@map("stock_opnames")
 }
 
+// Idempotency record for opname submission. FE generates a UUID once per page mount
+// and reuses it on every retry; server uses this to dedupe so 504/network-retry
+// clicks don't create duplicate batches + WA broadcasts.
+model OpnameSubmission {
+  id              String   @id // UUID from frontend, NOT auto-generated
+  locationId      String   @map("location_id")
+  status          String   // "pending" | "done" | "failed"
+  responsePayload Json?    @map("response_payload")
+  errorMessage    String?  @map("error_message") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([locationId, createdAt])
+  @@map("opname_submissions")
+}
+
 // ==========================================
 model CashAdvance {
-  id          String   @id @default(uuid())
-  employeeId  String   @map("employee_id")
-  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  amount      Float
-  status      String   @default("UNPAID") // "UNPAID", "PAID"
-  description String?  @db.Text
-  date        DateTime @default(now())
+  id                String   @id @default(uuid())
+  employeeId        String   @map("employee_id")
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  amount            Float
+  totalAmount       Float    @default(0) @map("total_amount")
+  monthlyDeduction  Float?   @map("monthly_deduction")
+  paidAmount        Float    @default(0) @map("paid_amount")
+  status            String   @default("UNPAID") // "UNPAID", "PARTIAL", "PAID"
+  description       String?  @db.Text
+  date              DateTime @default(now())
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -653,6 +681,7 @@ model Payroll {
   transportAllowance        Float    @default(0) @map("transport_allowance")
   revenueBonusAmount        Float    @default(0) @map("revenue_bonus_amount")
   punctualityBonusAmount    Float    @default(0) @map("punctuality_bonus_amount")
+  pphDeducted               Float    @default(0) @map("pph_deducted")
 
   createdAt    DateTime       @default(now()) @map("created_at")
   JournalEntry JournalEntry[]
@@ -822,4 +851,36 @@ model Shift {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("shifts")
+}
+
+model FixedAsset {
+  id               String    @id @default(uuid())
+  name             String
+  quantity         Int       @default(1)
+  acquisitionCost  Float     @map("acquisition_cost")
+  salvageValue     Float     @default(0) @map("salvage_value")
+  usefulLifeYears  Int       @map("useful_life_years")
+  acquiredAt       DateTime  @map("acquired_at")
+  category         String?
+  notes            String?   @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  @@map("fixed_assets")
+}
+
+model BankStatementEntry {
+  id                   String    @id @default(uuid())
+  cashCoaCode          String    @map("cash_coa_code") // CASH-01 / CASH-02
+  postDate             DateTime  @map("post_date")
+  description          String    @db.Text
+  creditAmount         Float     @default(0) @map("credit_amount") // money IN
+  debitAmount          Float     @default(0) @map("debit_amount") // money OUT
+  closeBalance         Float     @default(0) @map("close_balance")
+  matchedJournalLineId String?   @map("matched_journal_line_id")
+  matchedAt            DateTime? @map("matched_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  @@index([cashCoaCode, postDate])
+  @@map("bank_statement_entries")
 }

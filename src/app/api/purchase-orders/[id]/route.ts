@@ -91,9 +91,12 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       }
 
       // 5. Create proper double-entry journal for the PO receipt
-      // Debit Inventory Asset (INV-01) / Credit Cash & Bank (CASH-01)
-      const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } })
-        || await tx.chartOfAccount.create({ data: { code: "INV-01", name: "Inventory Asset", ledgerGroup: "ASSET" } });
+      // Debit location-aware Inventory (AS-07 cafe / AS-08 gudang) / Credit Cash
+      const poLoc = await tx.location.findUnique({ where: { id: po.locationId } });
+      const invCoaCode = poLoc?.type === "CAFE" ? "AS-07" : poLoc?.type === "WAREHOUSE" ? "AS-08" : "INV-01";
+      const invCoa = await tx.chartOfAccount.findFirst({ where: { code: invCoaCode } })
+        ?? await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } })
+        ?? await tx.chartOfAccount.create({ data: { code: "INV-01", name: "Inventory Asset", ledgerGroup: "ASSET" } });
       const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } })
         || await tx.chartOfAccount.create({ data: { code: "CASH-01", name: "Cash & Bank", ledgerGroup: "CASH" } });
 

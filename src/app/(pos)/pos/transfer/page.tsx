@@ -12,6 +12,7 @@ export default function StockTransferPage() {
 
   const [fromLocationId, setFromLocationId] = useState("");
   const [toLocationId, setToLocationId] = useState("");
+  const [backdate, setBackdate] = useState("");
   const [items, setItems] = useState<any[]>([{ inventoryItemId: "", quantity: 1 }]);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -113,6 +114,7 @@ export default function StockTransferPage() {
         body: JSON.stringify({
           fromLocationId,
           toLocationId,
+          date: backdate ? new Date(backdate).toISOString() : undefined,
           items: items.map(i => ({ ...i, quantity: Number(i.quantity) })),
         }),
       });
@@ -126,6 +128,7 @@ export default function StockTransferPage() {
       setMode("list");
       setFromLocationId("");
       setToLocationId("");
+      setBackdate("");
       setItems([{ inventoryItemId: "", quantity: 1 }]);
       fetchData();
     } catch (err: unknown) {
@@ -211,6 +214,13 @@ export default function StockTransferPage() {
                       <option value="">-- Pilih Tujuan --</option>
                       {locations.map(loc => <option key={loc.id} value={loc.id}>{loc.name}</option>)}
                     </select>
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-2 border-t border-amber-100">
+                    <label className="block text-xs font-bold text-amber-700 uppercase tracking-widest">Tanggal Transfer (opsional)</label>
+                    <input type="datetime-local" value={backdate} onChange={(e) => setBackdate(e.target.value)}
+                      className="w-full border-2 border-amber-200 p-3.5 rounded-xl bg-amber-50 focus:bg-white focus:border-amber-400 transition-colors font-medium outline-none text-gray-800" />
+                    <p className="text-[11px] text-amber-700">Kosongkan untuk pakai waktu sekarang. Isi kalau transfer udah jalan lebih dulu tapi lupa input — supaya opname yg akan datang gak baca sebagai shrinkage/gain.</p>
                   </div>
                 </div>
 

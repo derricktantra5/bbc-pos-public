@@ -287,7 +287,9 @@ export async function POST(request: Request) {
             const cashCoa = await tx.chartOfAccount.findUnique({ where: { code: "CASH-01" } });
             const revCoa = await tx.chartOfAccount.findUnique({ where: { code: "REV-01" } });
             const cogsCoa = await tx.chartOfAccount.findUnique({ where: { code: "COGS-01" } });
-            const invCoa = await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
+            // Moka sales are cafe-side; deduct from AS-07 (Inventory Cafe). Fall back to legacy INV-01.
+            const invCoa = await tx.chartOfAccount.findFirst({ where: { code: "AS-07" } })
+                ?? await tx.chartOfAccount.findUnique({ where: { code: "INV-01" } });
 
             if (cashCoa && revCoa && cogsCoa && invCoa && totalNet > 0) {
                 const journalLines: { coaId: string; debit: number; credit: number }[] = [];
